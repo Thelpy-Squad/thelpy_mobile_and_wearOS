@@ -5,7 +5,7 @@ The loop stops with `NEEDS_HUMAN` only when no other task is eligible.
 
 ## Open
 
-- B-001 · 2026-10-16 · T-010 · human · Team review of `contracts/openapi.yaml` v0 (backend + web). Does not block mobile tasks. · open
+- B-001 · 2026-10-16 · T-010 · human · Team review of `contracts/openapi.yaml` v0 (backend + web). Does not block mobile tasks. Update 2026-10-20: contract written at `contracts/openapi.yaml` (v0.1.0, validated by `:core:network:openApiValidate`); review rules in `contracts/README.md`; additions beyond SPEC §8 to review are listed in DECISIONS D-012. · open
 - B-002 · 2026-10-16 · T-062/T-063 · human · Physical Galaxy Watch 8/9 + team's Wear OS app for end-to-end sensor test. The `:wear` app must use applicationId `pl.thelpy.app` and be signed with the same (shared, out-of-repo) debug keystore as the phone `remote` build, otherwise the Data Layer drops messages. Samsung Health Sensor SDK needs developer mode on the watch (Partner Program for distribution). · open
 - B-003 · 2026-10-16 · SPEC §9.3 · human · Therapists to approve the list of ~15 feelings. · open
 - B-004 · 2026-10-16 · SPEC §9.4 · human · Confirm 116 123 opening hours with the operator before release. · open

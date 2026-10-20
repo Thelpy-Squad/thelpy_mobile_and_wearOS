@@ -127,8 +127,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   responses, examples using persona P-27). Add `contracts/README.md`: owner = shared, changes via PR reviewed by
   mobile + backend. Validate with the openapi-generator `validate` task.
 - Acceptance:
-  - [ ] Validation passes.
-  - [ ] B-001 in BLOCKERS.md (already exists) updated with the contract path and date (do not add a duplicate).
+  - [x] Validation passes.
+  - [x] B-001 in BLOCKERS.md (already exists) updated with the contract path and date (do not add a duplicate).
 
 ---
 
