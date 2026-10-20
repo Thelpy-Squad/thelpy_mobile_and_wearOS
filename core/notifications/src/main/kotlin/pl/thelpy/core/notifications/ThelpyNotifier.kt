@@ -21,7 +21,8 @@ import javax.inject.Singleton
 /**
  * Builds and posts Thelpy's notifications (SPEC §11): channels `reminders` ("Przypomnienia", default importance) and
  * `moments` ("Momenty", low, silent). Every notification is `VISIBILITY_PRIVATE` with a public version that says only
- * "Thelpy · Masz chwilę?", so the lock screen never shows content. Taps open deep links of `MainActivity`.
+ * "Thelpy · Masz chwilę?", so the lock screen never shows content. Taps open deep links of `MainActivity`. Moment
+ * prompts describe the body neutrally (stress is information, not an alarm): no alarm category, no sound, no red.
  */
 @Singleton
 @Suppress("TooManyFunctions") // Show and cancel per notification kind, plus their builders.
@@ -87,6 +88,18 @@ public class ThelpyNotifier
             manager.cancel(RATING_NOTIFICATION_ID)
         }
 
+        /**
+         * P15: "Twoje ciało było przed chwilą bardziej spięte" on the silent `moments` channel, with "Opisz teraz"
+         * (opens P16, `thelpy://moment/{id}`) and "Później" (only dismisses; the moment stays "Do opisu").
+         */
+        public fun showMomentPrompt(momentId: String) {
+            post(momentNotificationId(momentId), momentPrompt(momentId))
+        }
+
+        public fun cancelMomentPrompt(momentId: String) {
+            manager.cancel(momentNotificationId(momentId))
+        }
+
         /** Delete-all and sign-out: nothing of ours stays in the shade. */
         public fun cancelAll() {
             manager.cancelAll()
@@ -119,6 +132,34 @@ public class ThelpyNotifier
                 .setStyle(NotificationCompat.BigTextStyle().bigText(title))
                 .setContentIntent(deepLink("$TASK_DEEP_LINK/${Uri.encode(taskId)}", id))
                 .addAction(0, context.getString(R.string.notifications_task_done), done)
+                .build()
+        }
+
+        internal fun momentPrompt(momentId: String): Notification {
+            val id = momentNotificationId(momentId)
+            val describe = deepLink("$MOMENT_DEEP_LINK/${Uri.encode(momentId)}", id)
+            val later =
+                PendingIntent.getBroadcast(
+                    context,
+                    id,
+                    Intent(context, MomentLaterReceiver::class.java)
+                        .setAction(MomentLaterReceiver.ACTION_LATER)
+                        .putExtra(MomentLaterReceiver.EXTRA_MOMENT_ID, momentId),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            return NotificationCompat
+                .Builder(context, CHANNEL_MOMENTS)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(context.getString(R.string.notifications_moment_title))
+                .setContentText(context.getString(R.string.notifications_moment_text))
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setSilent(true)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicVersion(CHANNEL_MOMENTS))
+                .setContentIntent(describe)
+                .addAction(0, context.getString(R.string.notifications_moment_describe), describe)
+                .addAction(0, context.getString(R.string.notifications_moment_later), later)
+                .setAutoCancel(true)
                 .build()
         }
 
@@ -172,12 +213,18 @@ public class ThelpyNotifier
             public const val CHANNEL_MOMENTS: String = "moments"
             internal const val RATING_DEEP_LINK = "thelpy://rating"
             internal const val TASK_DEEP_LINK = "thelpy://task"
+            internal const val MOMENT_DEEP_LINK = "thelpy://moment"
             internal const val RATING_NOTIFICATION_ID = 1_000
             private const val TASK_NOTIFICATION_BASE = 2_000
-            private const val TASK_NOTIFICATION_RANGE = 1_000_000
+            private const val MOMENT_NOTIFICATION_BASE = 2_000_000
+            private const val NOTIFICATION_RANGE = 1_000_000
 
             /** Stable per task, so a new reminder replaces the previous one and "Zrobione" can cancel it. */
             internal fun taskNotificationId(taskId: String): Int =
-                TASK_NOTIFICATION_BASE + Math.floorMod(taskId.hashCode(), TASK_NOTIFICATION_RANGE)
+                TASK_NOTIFICATION_BASE + Math.floorMod(taskId.hashCode(), NOTIFICATION_RANGE)
+
+            /** Stable per moment and disjoint from the task ids, so "Później" can cancel exactly this one. */
+            internal fun momentNotificationId(momentId: String): Int =
+                MOMENT_NOTIFICATION_BASE + Math.floorMod(momentId.hashCode(), NOTIFICATION_RANGE)
         }
     }

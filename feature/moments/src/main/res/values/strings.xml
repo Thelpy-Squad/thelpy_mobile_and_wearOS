@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Placeholder screens (T-030); P18/P19 are replaced by T-064. -->
-    <string name="moments_placeholder_title">Ten ekran jeszcze powstaje</string>
-    <string name="moments_placeholder_body">Ekran %1$s</string>
-
+    <string name="moments_title_list">Momenty</string>
     <string name="moments_title_describe">Opis momentu</string>
     <string name="moments_title_detail">Szczegóły momentu</string>
     <string name="moments_title_settings">Ustawienia momentów</string>
@@ -50,6 +47,34 @@
     <string name="moments_session_added">Dodano do tematów na sesję</string>
     <string name="moments_session_removed">Usunięto z tematów na sesję</string>
     <string name="moments_session_undo">Cofnij</string>
+
+    <!-- P18 Szczegóły momentu -->
+    <string name="moments_detail_no_description">Nie ma jeszcze opisu.</string>
+    <string name="moments_detail_no_feelings">Nie wybrano uczuć.</string>
+    <string name="moments_detail_edit">Edytuj</string>
+    <string name="moments_detail_describe">Opisz</string>
+    <string name="moments_detail_delete">Usuń</string>
+    <string name="moments_detail_delete_title">Usunąć ten moment?</string>
+    <string name="moments_detail_delete_body">Opis i uczucia znikną z telefonu, a moment przestanie być liczony. Tego nie da się cofnąć.</string>
+    <string name="moments_detail_delete_confirm">Usuń moment</string>
+    <string name="moments_detail_delete_cancel">Anuluj</string>
+    <string name="moments_detail_action_failed">Nie udało się zapisać zmiany. Spróbuj ponownie za chwilę.</string>
+
+    <!-- P19 Ustawienia momentów -->
+    <string name="moments_settings_intro">Momenty z zegarka zawsze się zapisują. Tu decydujesz, kiedy Thelpy może o nie zapytać.</string>
+    <string name="moments_settings_limit_title">Pytania w ciągu dnia</string>
+    <string name="moments_settings_limit_body">Najwyżej tyle razy dziennie pojawi się pytanie o moment z zegarka. 0 oznacza, że Thelpy nie pyta.</string>
+    <string name="moments_settings_only_record">Tylko zapisuj, nie pytaj</string>
+    <string name="moments_settings_only_record_body">Momenty zapiszą się bez powiadomienia. Znajdziesz je w zakładce Momenty.</string>
+    <string name="moments_settings_quiet_title">Godziny ciszy</string>
+    <string name="moments_settings_quiet_body">W tym czasie momenty zapisują się bez powiadomienia.</string>
+    <string name="moments_settings_quiet_from">Od</string>
+    <string name="moments_settings_quiet_to">Do</string>
+    <string name="moments_settings_quiet_from_title">Początek godzin ciszy</string>
+    <string name="moments_settings_quiet_to_title">Koniec godzin ciszy</string>
+    <string name="moments_settings_time_confirm">Gotowe</string>
+    <string name="moments_settings_time_cancel">Anuluj</string>
+    <string name="moments_settings_reset">Przywróć ustawienia terapeuty</string>
 
     <!-- Feelings (SPEC §9.3, keys in :core:model Feelings, D-015). -->
     <string name="moments_feeling_calm">spokój</string>

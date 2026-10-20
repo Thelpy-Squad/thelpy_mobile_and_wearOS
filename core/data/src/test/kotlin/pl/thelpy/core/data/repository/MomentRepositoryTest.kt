@@ -3,13 +3,18 @@ package pl.thelpy.core.data.repository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.thelpy.core.common.AppError
+import pl.thelpy.core.common.WARSAW_ZONE
+import pl.thelpy.core.common.partOfDay
+import pl.thelpy.core.common.warsawDate
 import pl.thelpy.core.data.DataTest
 import pl.thelpy.core.data.json
 import pl.thelpy.core.data.problem
@@ -28,6 +33,7 @@ import pl.thelpy.core.model.PartOfDay
 import pl.thelpy.core.testing.fakes.FakeSettingsStore
 import java.time.Instant
 import java.time.LocalDate
+import java.util.Random
 import java.util.concurrent.atomic.AtomicInteger
 
 class MomentRepositoryTest : DataTest() {
@@ -207,4 +213,64 @@ class MomentRepositoryTest : DataTest() {
                 requests.map { it.path },
             )
         }
+
+    @Test
+    fun weekBucketsEqualCountsDerivedFromTheMoments_alsoAfterDeletes_andThePayloadHasNoTimestamps() =
+        runTest {
+            respond = { json(204) }
+            val week = LocalDate.of(2026, 3, 2)
+            val weekStart = week.atStartOfDay(WARSAW_ZONE).toInstant()
+            val random = Random(SEED)
+            val recorded =
+                (0 until MOMENTS_IN_WEEK).map {
+                    val at = weekStart.plusSeconds(random.nextInt(SECONDS_IN_WEEK).toLong())
+                    repository.record(if (random.nextBoolean()) MomentSource.WATCH else MomentSource.MANUAL, at)
+                }
+            recorded.filterIndexed { index, _ -> index % 3 == 0 }.forEach { repository.delete(it.id) }
+
+            val expected =
+                repository.moments
+                    .first()
+                    .groupingBy { Triple(it.startedAt.warsawDate(), it.startedAt.partOfDay(), it.source) }
+                    .eachCount()
+            val buckets = repository.observeBuckets(week, week.plusDays(6)).first()
+            assertEquals(expected, buckets.filter { it.count > 0 }.associate { it.key() to it.count })
+            // A bucket emptied by deletes stays with count 0, so the server learns about the change.
+            assertTrue(buckets.all { it.count >= 0 })
+
+            uploader.upload().getOrThrow()
+
+            val body = Json.parseToJsonElement(requests.single().bodyText).jsonObject
+            val sent = body.getValue("buckets").jsonArray.map { it.jsonObject }
+            assertTrue(sent.all { it.keys == setOf("date", "partOfDay", "source", "count") })
+            // Dates only (YYYY-MM-DD), never instants or times of day.
+            assertTrue(
+                sent.all {
+                    it
+                        .getValue("date")
+                        .jsonPrimitive.content.length == ISO_DATE_LENGTH
+                },
+            )
+            assertEquals(
+                expected,
+                sent
+                    .filter { it.getValue("count").jsonPrimitive.int > 0 }
+                    .associate {
+                        Triple(
+                            LocalDate.parse(it.getValue("date").jsonPrimitive.content),
+                            PartOfDay.valueOf(it.getValue("partOfDay").jsonPrimitive.content),
+                            MomentSource.valueOf(it.getValue("source").jsonPrimitive.content),
+                        ) to it.getValue("count").jsonPrimitive.int
+                    },
+            )
+        }
+
+    private fun MomentBucket.key() = Triple(date, partOfDay, source)
+
+    private companion object {
+        const val SEED = 27L
+        const val MOMENTS_IN_WEEK = 40
+        const val SECONDS_IN_WEEK = 7 * 24 * 60 * 60
+        const val ISO_DATE_LENGTH = 10
+    }
 }

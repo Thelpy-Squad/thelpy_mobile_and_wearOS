@@ -33,7 +33,7 @@ class MomentDetectionTest : DataTest() {
         MomentDetection(db, NaiveStressDetector(), SignalPipeline(), moments, io)
     }
     private val sensors by lazy {
-        LocalSensorRepository(db, SignalPipeline(), moments, InlineDetectionRequester(detection), clock, io)
+        LocalSensorRepository(db, SignalPipeline(), moments, DetectionRequester { detection.detect(it) }, clock, io)
     }
 
     /** Resting baseline of the default synthetic signal (800 ± 25 ms), with MADs wide enough that rest never qualifies. */

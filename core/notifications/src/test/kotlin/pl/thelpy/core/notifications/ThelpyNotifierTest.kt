@@ -85,6 +85,51 @@ class ThelpyNotifierTest {
     }
 
     @Test
+    fun momentPrompt_contentDeepLinkAndActions() {
+        val notification = notifier.momentPrompt(MOMENT_ID)
+        assertEquals(ThelpyNotifier.CHANNEL_MOMENTS, notification.channelId)
+        assertEquals(
+            "Twoje ciało było przed chwilą bardziej spięte",
+            notification.extras.getCharSequence(NotificationCompat.EXTRA_TITLE).toString(),
+        )
+        assertEquals(
+            "Chcesz zapisać, co się działo?",
+            notification.extras.getCharSequence(NotificationCompat.EXTRA_TEXT).toString(),
+        )
+        assertEquals(Notification.VISIBILITY_PRIVATE, notification.visibility)
+        // Information, not an alarm: no alarm category, no sound.
+        assertTrue(notification.category != Notification.CATEGORY_ALARM)
+        assertNull(notification.sound)
+        assertEquals("thelpy://moment/$MOMENT_ID", shadowOf(notification.contentIntent).savedIntent.dataString)
+
+        val (describe, later) = notification.actions.toList()
+        assertEquals("Opisz teraz", describe.title.toString())
+        val open = shadowOf(describe.actionIntent).savedIntent
+        assertEquals(Intent.ACTION_VIEW, open.action)
+        assertEquals("thelpy://moment/$MOMENT_ID", open.dataString)
+        assertEquals(app.packageName, open.`package`)
+        assertEquals("Później", later.title.toString())
+        assertTrue(shadowOf(later.actionIntent).isBroadcast)
+        val laterIntent = shadowOf(later.actionIntent).savedIntent
+        assertEquals(MomentLaterReceiver::class.java.name, laterIntent.component?.className)
+        assertEquals(MOMENT_ID, laterIntent.getStringExtra(MomentLaterReceiver.EXTRA_MOMENT_ID))
+    }
+
+    @Test
+    fun momentPrompt_publicVersionHasNoContent() {
+        assertPublicVersionWithoutContent(notifier.momentPrompt(MOMENT_ID), "spięte")
+    }
+
+    @Test
+    fun momentPrompt_showAndCancel() {
+        notifier.showMomentPrompt(MOMENT_ID)
+        notifier.showTaskReminder(TASK_ID, TASK_TITLE)
+        assertEquals(2, shadowOf(manager).allNotifications.size)
+        notifier.cancelMomentPrompt(MOMENT_ID)
+        assertEquals(listOf(ThelpyNotifier.CHANNEL_REMINDERS), shadowOf(manager).allNotifications.map { it.channelId })
+    }
+
+    @Test
     fun show_postsAndCancelRemoves() {
         notifier.showTaskReminder(TASK_ID, TASK_TITLE)
         notifier.showRatingReminder()
@@ -139,5 +184,6 @@ class ThelpyNotifierTest {
     private companion object {
         const val TASK_ID = "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e01"
         const val TASK_TITLE = "Oddech 4-7-8"
+        const val MOMENT_ID = "0b7e3c1a-2f4d-4e5a-9b6c-7d8e9f0a1b2c"
     }
 }

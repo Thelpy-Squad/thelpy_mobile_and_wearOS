@@ -15,7 +15,11 @@ import kotlinx.coroutines.launch
 import pl.thelpy.app.debug.DebugSensorControls
 import pl.thelpy.app.debug.SensorSimulationState
 import pl.thelpy.core.common.DefaultDispatcher
+import pl.thelpy.core.common.today
+import pl.thelpy.core.data.repository.ConfigRepository
+import pl.thelpy.core.data.repository.LearningPeriodRepository
 import pl.thelpy.core.data.repository.SensorRepository
+import pl.thelpy.core.data.repository.SettingsRepository
 import pl.thelpy.core.model.WatchConnection
 import java.time.Clock
 import javax.inject.Inject
@@ -23,8 +27,8 @@ import javax.inject.Singleton
 
 /**
  * Debug menu controls of the simulated watch. A scenario keeps playing after the debug menu is closed (own scope,
- * cancelled by [stop] or by starting another scenario). Without a baseline the detector finds nothing, so the
- * simulator's resting baseline is seeded first (instead of simulating the 7 learning days).
+ * cancelled by [stop] or by starting another scenario). Without a baseline the detector finds nothing and during the
+ * learning period no automatic moments are created, so [prepareSimulatedDetection] runs first.
  */
 @Singleton
 internal class MockSensorControls
@@ -32,6 +36,8 @@ internal class MockSensorControls
     constructor(
         private val simulator: SimulatedSensorSource,
         private val sensorRepository: SensorRepository,
+        private val settingsRepository: SettingsRepository,
+        private val configRepository: ConfigRepository,
         private val clock: Clock,
         @DefaultDispatcher dispatcher: CoroutineDispatcher,
     ) : DebugSensorControls {
@@ -52,9 +58,7 @@ internal class MockSensorControls
             job?.cancel()
             job =
                 scope.launch {
-                    if (sensorRepository.latestBaseline.first() == null) {
-                        sensorRepository.saveBaseline(SimulatedSensorSource.simulatedBaseline(clock.instant()))
-                    }
+                    prepareSimulatedDetection(sensorRepository, settingsRepository, configRepository, clock)
                     state.value = SensorSimulationState.Running(selected.id, 0, selected.batchCount)
                     val stored =
                         simulator.play(selected, SimulationPace.ACCELERATED) { sent ->
@@ -74,3 +78,26 @@ internal class MockSensorControls
             simulator.setConnected(connected)
         }
     }
+
+/**
+ * Instead of simulating the learning period (SPEC §10.3): seeds the simulator's resting baseline and moves the start of
+ * the learning period back so that it has ended today. Mock flavor only.
+ */
+internal suspend fun prepareSimulatedDetection(
+    sensorRepository: SensorRepository,
+    settingsRepository: SettingsRepository,
+    configRepository: ConfigRepository,
+    clock: Clock,
+) {
+    if (sensorRepository.latestBaseline.first() == null) {
+        sensorRepository.saveBaseline(SimulatedSensorSource.simulatedBaseline(clock.instant()))
+    }
+    val days =
+        (configRepository.config.first()?.learningPeriodDays ?: LearningPeriodRepository.DEFAULT_LEARNING_PERIOD_DAYS)
+            .toLong()
+    val ended = clock.today().minusDays(days)
+    settingsRepository.update { settings ->
+        val start = settings.learningStartDate
+        if (start != null && !start.isAfter(ended)) settings else settings.copy(learningStartDate = ended)
+    }
+}

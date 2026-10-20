@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +24,7 @@ import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.SensorRepository
 import pl.thelpy.core.data.repository.TakeToSession
 import pl.thelpy.core.model.Moment
-import pl.thelpy.feature.moments.common.TensionSeries
+import pl.thelpy.feature.moments.common.observeTension
 import pl.thelpy.feature.moments.describe.DescribeMomentUiState.Content
 import java.time.Clock
 import javax.inject.Inject
@@ -55,21 +54,7 @@ internal class DescribeMomentViewModel
         private val moment: Flow<Moment?> =
             if (momentId.isEmpty()) flowOf(null) else momentRepository.observeMoment(momentId)
 
-        @OptIn(ExperimentalCoroutinesApi::class)
-        private val tension: Flow<List<Float>?> =
-            moment
-                .map { it?.startedAt }
-                .distinctUntilChanged()
-                .flatMapLatest { startedAt ->
-                    if (startedAt == null) {
-                        flowOf(null)
-                    } else {
-                        combine(
-                            sensorRepository.observeWindows(TensionSeries.from(startedAt), TensionSeries.to(startedAt)),
-                            sensorRepository.latestBaseline,
-                        ) { windows, baseline -> TensionSeries.build(windows, baseline, startedAt) }
-                    }
-                }
+        private val tension: Flow<List<Float>?> = sensorRepository.observeTension(moment.map { it?.startedAt })
 
         val uiState: StateFlow<DescribeMomentUiState> =
             combine(moment, tension, draft, saving) { moment, tension, draft, saving ->

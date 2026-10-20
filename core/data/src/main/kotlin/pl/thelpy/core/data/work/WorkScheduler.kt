@@ -115,4 +115,5 @@ public object WorkNames {
     public const val SYNC: String = "sync"
     public const val RETENTION_PERIODIC: String = "retention-periodic"
     public const val BASELINE_PERIODIC: String = "baseline-periodic"
+    public const val DETECTION: String = "detection"
 }

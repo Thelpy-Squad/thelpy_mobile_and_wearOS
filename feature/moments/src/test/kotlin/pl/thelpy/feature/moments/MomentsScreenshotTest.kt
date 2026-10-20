@@ -8,11 +8,20 @@ import pl.thelpy.core.testing.captureAllVariants
 import pl.thelpy.feature.moments.describe.DescribeMomentPreviewData
 import pl.thelpy.feature.moments.describe.DescribeMomentScreen
 import pl.thelpy.feature.moments.describe.DescribeMomentUiState
+import pl.thelpy.feature.moments.detail.MomentDetailPreviewData
+import pl.thelpy.feature.moments.detail.MomentDetailScreen
+import pl.thelpy.feature.moments.detail.MomentDetailUiState
 import pl.thelpy.feature.moments.list.MomentListPreviewData
 import pl.thelpy.feature.moments.list.MomentListScreen
 import pl.thelpy.feature.moments.list.MomentListUiState
+import pl.thelpy.feature.moments.settings.MomentSettingsPreviewData
+import pl.thelpy.feature.moments.settings.MomentSettingsScreen
+import pl.thelpy.feature.moments.settings.MomentSettingsUiState
 
-/** Roborazzi baselines for the states of SPEC §5.2: P16 (empty, filled) and P17 (list, empty, learning banner). */
+/**
+ * Roborazzi baselines for the states of SPEC §5.2: P16 (empty, filled), P17 (list, empty, learning banner), P18
+ * (described, not described) and P19 (default, plus the patient's own choices).
+ */
 @RunWith(AndroidJUnit4::class)
 class MomentsScreenshotTest {
     @Test
@@ -29,6 +38,36 @@ class MomentsScreenshotTest {
 
     @Test
     fun p17_moments_learning() = list("p17_moments_learning", MomentListPreviewData.learning)
+
+    @Test
+    fun p18_detail_described() = detail("p18_detail_described", MomentDetailPreviewData.described)
+
+    @Test
+    fun p18_detail_not_described() = detail("p18_detail_not_described", MomentDetailPreviewData.notDescribed)
+
+    @Test
+    fun p19_settings_default() = settings("p19_settings_default", MomentSettingsPreviewData.default)
+
+    @Test
+    fun p19_settings_customized() = settings("p19_settings_customized", MomentSettingsPreviewData.customized)
+
+    private fun detail(
+        name: String,
+        state: MomentDetailUiState,
+    ) = captureAllVariants(name) {
+        ThelpyTheme {
+            MomentDetailScreen(state = state, onEvent = {}, onBack = {}, onOpenHelp = {}, onOpenProfile = {})
+        }
+    }
+
+    private fun settings(
+        name: String,
+        state: MomentSettingsUiState,
+    ) = captureAllVariants(name) {
+        ThelpyTheme {
+            MomentSettingsScreen(state = state, onEvent = {}, onBack = {}, onOpenHelp = {}, onOpenProfile = {})
+        }
+    }
 
     private fun describe(
         name: String,
