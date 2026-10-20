@@ -1,0 +1,7 @@
+{
+  "type": "about:blank",
+  "title": "Gone",
+  "status": 410,
+  "detail": "Link code has expired.",
+  "code": "EXPIRED_CODE"
+}

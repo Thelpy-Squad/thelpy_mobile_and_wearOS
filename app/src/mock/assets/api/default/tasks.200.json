@@ -1,0 +1,46 @@
+{
+  "tasks": [
+    {
+      "id": "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e01",
+      "title": "Oddech 4-7-8",
+      "description": "Wieczorem, przed snem, 3 rundy.",
+      "kind": "RECURRING",
+      "daysOfWeek": [
+        "MON",
+        "TUE",
+        "WED",
+        "THU",
+        "FRI",
+        "SAT",
+        "SUN"
+      ],
+      "dueDate": null,
+      "reminderTime": "21:00",
+      "active": true
+    },
+    {
+      "id": "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e02",
+      "title": "Zapisz jedną sytuację, w której udało się powiedzieć „nie”",
+      "description": "Wystarczy kilka zdań.",
+      "kind": "ONCE",
+      "daysOfWeek": null,
+      "dueDate": "{{nextThursday}}",
+      "reminderTime": null,
+      "active": true
+    },
+    {
+      "id": "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e03",
+      "title": "Spacer bez telefonu",
+      "description": "Co najmniej 20 minut.",
+      "kind": "RECURRING",
+      "daysOfWeek": [
+        "MON",
+        "WED",
+        "FRI"
+      ],
+      "dueDate": null,
+      "reminderTime": null,
+      "active": true
+    }
+  ]
+}

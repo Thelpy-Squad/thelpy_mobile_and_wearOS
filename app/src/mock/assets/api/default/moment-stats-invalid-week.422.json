@@ -1,0 +1,7 @@
+{
+  "type": "about:blank",
+  "title": "Unprocessable Entity",
+  "status": 422,
+  "detail": "weekStart must be a Monday.",
+  "code": "INVALID_WEEK"
+}

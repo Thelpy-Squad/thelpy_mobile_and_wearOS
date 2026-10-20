@@ -1,0 +1,7 @@
+{
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "No such endpoint in contract v0.",
+  "code": "NOT_FOUND"
+}

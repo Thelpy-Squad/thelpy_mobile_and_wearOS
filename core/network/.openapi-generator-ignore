@@ -1,0 +1,35 @@
+# openapi-generator ignore rules for :core:network (T-022). Patterns start with `**/` because the generator
+# resolves them against the directory of this override file, not the output directory.
+# Keep only DTOs (model/), Retrofit interfaces (api/) and the infrastructure they reference. Retrofit, OkHttp and
+# Json are built by hand in NetworkModule, so the generated ApiClient (pulls logging-interceptor and other
+# converters), its auth helpers and the global Serializer singleton are not generated.
+
+# Gradle project scaffolding and docs.
+**/build.gradle
+**/build.gradle.kts
+**/settings.gradle
+**/settings.gradle.kts
+**/proguard-rules.pro
+**/README.md
+**/docs/**
+**/gradle/**
+**/gradlew
+**/gradlew.bat
+**/src/test/**
+
+# Hand-built client.
+**/generated/infrastructure/ApiClient.kt
+**/generated/infrastructure/ResponseExt.kt
+**/generated/infrastructure/Serializer.kt
+**/generated/auth/**
+
+# Adapters for types the contract does not use (the contract needs LocalDate, OffsetDateTime and UUID only).
+**/generated/infrastructure/AtomicBooleanAdapter.kt
+**/generated/infrastructure/AtomicIntegerAdapter.kt
+**/generated/infrastructure/AtomicLongAdapter.kt
+**/generated/infrastructure/BigDecimalAdapter.kt
+**/generated/infrastructure/BigIntegerAdapter.kt
+**/generated/infrastructure/LocalDateTimeAdapter.kt
+**/generated/infrastructure/StringBuilderAdapter.kt
+**/generated/infrastructure/URIAdapter.kt
+**/generated/infrastructure/URLAdapter.kt

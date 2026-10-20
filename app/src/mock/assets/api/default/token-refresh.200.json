@@ -1,0 +1,5 @@
+{
+  "accessToken": "mock-access-token-p27-refreshed",
+  "refreshToken": "mock-refresh-token-p27-refreshed",
+  "expiresIn": 900
+}

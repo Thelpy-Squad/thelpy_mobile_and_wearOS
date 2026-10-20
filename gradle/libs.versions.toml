@@ -41,7 +41,8 @@ kotlinxSerialization = "1.11.0"
 
 # Other libraries
 javaxInject = "1"
-okhttp = "5.5.0"
+# 5.5.0 needs compileSdk 37 (okhttp-android AAR metadata); 5.4.0 needs 36 (D-004 cap).
+okhttp = "5.4.0"
 retrofit = "3.0.0"
 sqlcipher = "4.19.1"
 timber = "5.0.1"
