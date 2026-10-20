@@ -9,6 +9,7 @@ The loop stops with `NEEDS_HUMAN` only when no other task is eligible.
 - B-002 · 2026-10-16 · T-062/T-063 · human · Physical Galaxy Watch 8/9 + team's Wear OS app for end-to-end sensor test. The `:wear` app must use applicationId `pl.thelpy.app` and be signed with the same (shared, out-of-repo) debug keystore as the phone `remote` build, otherwise the Data Layer drops messages. Samsung Health Sensor SDK needs developer mode on the watch (Partner Program for distribution). · open
 - B-003 · 2026-10-16 · SPEC §9.3 · human · Therapists to approve the list of ~15 feelings. · open
 - B-004 · 2026-10-16 · SPEC §9.4 · human · Confirm 116 123 opening hours with the operator before release. · open
+- B-005 · 2026-10-20 · T-008 · human · Roborazzi baselines (`core/testing/src/test/screenshots`, `app/src/test/screenshots`) were recorded on Windows; CLAUDE.md wants Linux. If CI `verifyRoborazzi*` fails on Linux, run `./gradlew recordRoborazziDebug recordRoborazziMockDebug` on Linux and commit the PNGs (later tasks recording on Windows have the same issue). · open
 
 ## Resolved
 

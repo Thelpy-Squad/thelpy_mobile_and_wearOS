@@ -10,6 +10,9 @@ import pl.thelpy.convention.pluginId
 /**
  * JVM-side Android tests: JUnit 4 + Robolectric + Roborazzi + Turbine. Apply together with an Android plugin.
  * Screenshot baselines are committed in `src/test/screenshots/`.
+ *
+ * Every module except `:core:testing` itself also gets `testImplementation(project(":core:testing"))`: it carries the
+ * shared `robolectric.properties` (SDK, `graphicsMode=NATIVE`), `MainDispatcherRule`, Roborazzi helpers and fakes.
  */
 class AndroidTestConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
@@ -30,6 +33,7 @@ class AndroidTestConventionPlugin : Plugin<Project> {
                 add("testImplementation", libs.lib("roborazzi"))
                 add("testImplementation", libs.lib("roborazzi-compose"))
                 add("testImplementation", libs.lib("roborazzi-junit-rule"))
+                if (path != TESTING_MODULE) add("testImplementation", project(TESTING_MODULE))
             }
 
             pluginManager.withPlugin(libs.pluginId("kotlin-compose")) {
@@ -38,5 +42,9 @@ class AndroidTestConventionPlugin : Plugin<Project> {
                 }
             }
         }
+    }
+
+    private companion object {
+        const val TESTING_MODULE = ":core:testing"
     }
 }

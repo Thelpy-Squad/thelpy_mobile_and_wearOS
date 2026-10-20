@@ -109,8 +109,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   whenever a module binds something that cannot run on the JVM (Keystore `CryptoProvider` T-024, `DatabaseFactory`
   T-025/T-070, WorkManager T-027), that task adds a `@TestInstallIn` replacement in `:core:testing`.
 - Acceptance:
-  - [ ] Sample ViewModel test and sample Roborazzi test (library and `:app`) pass; baselines land in `src/test/screenshots/`.
-  - [ ] `recordRoborazziDebug`, `verifyRoborazziDebug`, `recordRoborazziMockDebug`, `verifyRoborazziMockDebug` exist and
+  - [x] Sample ViewModel test and sample Roborazzi test (library and `:app`) pass; baselines land in `src/test/screenshots/`.
+  - [x] `recordRoborazziDebug`, `verifyRoborazziDebug`, `recordRoborazziMockDebug`, `verifyRoborazziMockDebug` exist and
         are appended to the gate where applicable.
 
 ### T-009 App shell
