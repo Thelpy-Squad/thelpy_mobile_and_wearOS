@@ -149,7 +149,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: `ThelpyTheme(darkTheme = isSystemInDarkTheme())`, `ThelpySpacing`, `ThelpyShapes`, `ThelpySizes`, reduced-motion
   helper `rememberReducedMotion()`.
 - Acceptance:
-  - [ ] All tokens accessible via `ThelpyTheme.colors/spacing/shapes/typography`.
+  - [x] All tokens accessible via `ThelpyTheme.colors/spacing/shapes/typography`.
 
 ### T-013 Components A — actions and navigation
 - Depends: T-012, T-008

@@ -4,14 +4,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import pl.thelpy.core.designsystem.theme.ThelpyTheme
 
 /**
- * Root of the UI, hosted by [MainActivity]. ThelpyTheme wraps this in T-012; real navigation arrives in T-030.
+ * Root of the UI, hosted by [MainActivity], wrapped in [ThelpyTheme]; real navigation arrives in T-030.
  * Until then the window background (Theme.Thelpy, `background` token) shows through the placeholder.
  */
 @Composable
 internal fun ThelpyApp(modifier: Modifier = Modifier) {
-    ThelpyNavHost(modifier = modifier.fillMaxSize())
+    ThelpyTheme {
+        ThelpyNavHost(modifier = modifier.fillMaxSize())
+    }
 }
 
 @Preview(name = "light")
