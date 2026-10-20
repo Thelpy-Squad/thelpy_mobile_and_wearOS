@@ -96,4 +96,7 @@ internal object SessionPreviewPreviewData {
             moments = PreviewMoments.Sent(emptyList()),
             tasks = emptyList(),
         )
+
+    /** Therapy ended mid-cycle (T-054). */
+    val therapyEnded: SessionPreviewUiState.Content = noSession.copy(schedule = PreviewSchedule.Ended)
 }

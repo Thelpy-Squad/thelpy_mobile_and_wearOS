@@ -46,6 +46,21 @@ public class FakeNotesRepository(
         return newCycle(sessionId)
     }
 
+    override suspend fun retarget(
+        cycleId: String,
+        sessionId: String?,
+    ) {
+        updateNote(cycleId) { note ->
+            if (note.cycle.isActive) {
+                note.copy(
+                    cycle = note.cycle.copy(sessionId = sessionId, shareMode = NoteShareMode.NONE, sharedAt = null),
+                )
+            } else {
+                note
+            }
+        }
+    }
+
     private fun newCycle(sessionId: String?): NoteCycle {
         val cycle = NoteCycle(UUID.randomUUID().toString(), sessionId, clock.instant(), null, NoteShareMode.NONE, null)
         notesFlow.update { it + Note(cycle, emptyList(), emptyList()) }

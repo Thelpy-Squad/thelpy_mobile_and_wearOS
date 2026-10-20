@@ -30,8 +30,11 @@ internal sealed interface SessionPreviewUiState {
 
 /** When the therapist sees it: SPEC §5.2 P27 "before session day" / "on session day". */
 internal sealed interface PreviewSchedule {
-    /** No session in the config (none scheduled, cancelled or therapy ended). */
+    /** No session in the config (none scheduled yet, or cancelled). */
     data object None : PreviewSchedule
+
+    /** Therapy ended (P32): no session is coming, whatever the config lists (T-054). */
+    data object Ended : PreviewSchedule
 
     data class Upcoming(
         val date: LocalDate,

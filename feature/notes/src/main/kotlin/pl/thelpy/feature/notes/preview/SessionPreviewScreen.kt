@@ -124,6 +124,10 @@ private fun scheduleText(
             stringResource(R.string.notes_preview_when_none)
         }
 
+        PreviewSchedule.Ended -> {
+            stringResource(R.string.notes_preview_when_ended)
+        }
+
         is PreviewSchedule.Today -> {
             stringResource(R.string.notes_preview_when_today, formatTime(schedule.time))
         }

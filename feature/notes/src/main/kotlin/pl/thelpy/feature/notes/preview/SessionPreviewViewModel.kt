@@ -34,6 +34,7 @@ import pl.thelpy.core.model.NoteShareMode
 import pl.thelpy.core.model.PatientConfig
 import pl.thelpy.core.model.Session
 import pl.thelpy.core.model.TaskCompletion
+import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.core.model.WidgetType
 import java.time.Clock
 import java.time.LocalDate
@@ -126,7 +127,12 @@ internal class SessionPreviewViewModel
             val widgets = config?.widgets.orEmpty()
             return SessionPreviewUiState.Content(
                 today = clock.today(),
-                schedule = schedule(calendar.nextSession(config?.sessions.orEmpty())),
+                schedule =
+                    if (config?.therapyStatus == TherapyStatus.ENDED) {
+                        PreviewSchedule.Ended
+                    } else {
+                        schedule(calendar.nextSession(config?.sessions.orEmpty()))
+                    },
                 from = from,
                 to = to,
                 moments =

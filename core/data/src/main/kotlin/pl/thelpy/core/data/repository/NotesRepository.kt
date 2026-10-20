@@ -41,6 +41,7 @@ public data class SharedNotePayload(
  * Private notes per cycle. Local only, with one explicit exception: [share] on session day, started by the patient
  * (SPEC §7.1). Sending goes through a single narrow interface, so the local part has no network dependency (tested).
  */
+@Suppress("TooManyFunctions") // One operation per note action (P24–P27, TakeToSession, NoteCycleSync).
 public interface NotesRepository {
     /** The active cycle with its content, `null` before the first cycle exists. */
     public val activeNote: Flow<Note?>
@@ -55,6 +56,16 @@ public interface NotesRepository {
 
     /** Archives the active cycle (now read-only) and starts a new one for [sessionId] (T-052). */
     public suspend fun startNewCycle(sessionId: String?): NoteCycle
+
+    /**
+     * Points the active cycle [cycleId] at [sessionId] when the next session changed (cancelled, moved or added) and
+     * resets its session-day choice to [NoteShareMode.NONE]: a choice belongs to the session it was made for (T-054).
+     * Content stays. Archived cycles are never changed.
+     */
+    public suspend fun retarget(
+        cycleId: String,
+        sessionId: String?,
+    )
 
     /** Autosave of one section of the active cycle (creates the cycle if needed). */
     public suspend fun saveSection(
@@ -141,6 +152,13 @@ internal class LocalNotesRepository
             val cycle = newCycle(sessionId)
             cycleDao.startNewCycle(cycle, archivedAt = clock.instant())
             return cycle.toModel()
+        }
+
+        override suspend fun retarget(
+            cycleId: String,
+            sessionId: String?,
+        ) {
+            cycleDao.retarget(cycleId, sessionId)
         }
 
         private fun newCycle(sessionId: String?): NoteCycleEntity =

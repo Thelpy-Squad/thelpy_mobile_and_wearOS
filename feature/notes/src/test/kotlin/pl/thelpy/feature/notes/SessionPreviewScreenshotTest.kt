@@ -41,6 +41,9 @@ class SessionPreviewScreenshotTest {
     @Test
     fun p27_no_session() = preview("p27_no_session", SessionPreviewPreviewData.noSession)
 
+    @Test
+    fun p27_therapy_ended() = preview("p27_therapy_ended", SessionPreviewPreviewData.therapyEnded)
+
     private fun archive(
         name: String,
         state: ArchiveUiState,

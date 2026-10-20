@@ -48,6 +48,19 @@ public abstract class NoteCycleDao {
         sharedAt: Instant?,
     ): Int
 
+    /**
+     * Points the active cycle [id] at another session (the next one was cancelled, moved or added, T-054) and clears
+     * the session-day choice, which belonged to the previous session.
+     */
+    @Query(
+        "UPDATE note_cycle SET session_id = :sessionId, share_mode = 'NONE', shared_at = NULL " +
+            "WHERE id = :id AND archived_at IS NULL",
+    )
+    public abstract suspend fun retarget(
+        id: String,
+        sessionId: String?,
+    ): Int
+
     @Insert
     public abstract suspend fun insert(cycle: NoteCycleEntity)
 

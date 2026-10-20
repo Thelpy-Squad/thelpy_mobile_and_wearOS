@@ -57,6 +57,7 @@
     <string name="notes_preview_when_upcoming">Terapeuta zobaczy to %1$s, %2$s, o %3$s.</string>
     <string name="notes_preview_when_today">Dziś sesja o %1$s. Terapeuta widzi to w widoku sesji.</string>
     <string name="notes_preview_when_none">Nie ma zaplanowanej sesji. Terapeuta zobaczy to na następnej sesji.</string>
+    <string name="notes_preview_when_ended">Terapia została zakończona. Nie ma zaplanowanej sesji.</string>
     <string name="notes_preview_on_monday">w poniedziałek</string>
     <string name="notes_preview_on_tuesday">we wtorek</string>
     <string name="notes_preview_on_wednesday">w środę</string>

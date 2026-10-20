@@ -449,7 +449,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Depends: T-052
 - Scope: tests only: DST days, two sessions in one week, session cancelled (removed from config), therapy ended mid-cycle.
 - Acceptance:
-  - [ ] All edge-case tests pass; behaviours documented in DECISIONS.md.
+  - [x] All edge-case tests pass; behaviours documented in DECISIONS.md.
 
 ---
 

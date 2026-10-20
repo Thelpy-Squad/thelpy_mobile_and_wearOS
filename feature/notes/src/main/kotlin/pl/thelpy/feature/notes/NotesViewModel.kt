@@ -24,6 +24,7 @@ import pl.thelpy.core.common.AppError
 import pl.thelpy.core.common.SessionCalendar
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.today
+import pl.thelpy.core.common.warsawDate
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.NoteCycleSync
@@ -159,14 +160,17 @@ internal class NotesViewModel
             }
         }
 
-        /** Today's session before its start, for a note that can be edited (else `null`: no card, no sheet). */
+        /**
+         * The next session if it starts later today, for a note that can be edited (else `null`: no card, no sheet).
+         * With two sessions on one day the second one gets its own card and sheet once the first has started (T-054).
+         */
         private fun sessionDayFor(
             config: PatientConfig,
             shareMode: NoteShareMode,
         ): SessionDayUi? {
             val editable = config.therapyStatus != TherapyStatus.ENDED && NotesTab.NOTE in tabsFor(config.widgets)
             val session =
-                calendar.sessionOn(config.sessions)?.takeIf { editable && clock.instant().isBefore(it.startsAt) }
+                calendar.nextSession(config.sessions)?.takeIf { editable && it.startsAt.warsawDate() == clock.today() }
             return session?.let { SessionDayUi(it.id, it.startsAt.atZone(WARSAW_ZONE).toLocalTime(), shareMode) }
         }
 
