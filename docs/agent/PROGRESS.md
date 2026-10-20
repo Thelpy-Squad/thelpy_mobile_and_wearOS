@@ -32,22 +32,22 @@ Update this file in the last commit of every task.
 | T-025 | Room database | done | 2026-10-20 | `:core:database`: Room schema v1 (exported in `core/database/schemas/`), DAOs, `DatabaseFactory` (SQLCipher-ready seam). D-025. Commit 8e5e9c3. |
 | T-026 | Repositories | done | 2026-10-20 | `:core:data` repositories (Session, Settings, Config, Helpline, Rating, Task, Notes, Moment, Sensor, Watch), outbox uploaders, `AuthTokenStore` impl, fakes + P-27 `TestData` in `:core:testing`; `AppSettings`/`Consents`/notes models moved to `:core:model`. D-026. Commit 30128be. |
 | T-027 | Workers | done | 2026-10-20 | WorkManager workers + `WorkScheduler` (outbox upload, config/tasks refresh, retention), no expedited work (API 30), hilt-work. D-026. Commit 2dd038e; merged ff60307, gate green. |
-| T-028 | Debug menu | todo | | |
-| T-030 | Navigation | todo | | |
-| T-031 | Onboarding P01–P05 | todo | | |
-| T-032 | Today P10 and P20 | todo | | |
-| T-033 | Rating flow P11–P13 | todo | | |
-| T-034 | Help P28 | todo | | |
-| T-035a | Moments PoC — simulated pipeline | todo | | |
-| T-035b | Moments PoC — screens P16 and P17 | todo | | |
-| T-036 | PoC UI flows | todo | | |
-| M3-GATE | PoC report | todo | | |
+| T-028 | Debug menu | done | 2026-10-20 | Extends `DebugMenuActivity`: mock scenario/latency/forced error, simulated watch (connected, play/stop accelerated), `DebugClock` (-1 d/+1 h/+1 d/Thu 16:30/system, persisted), "Symuluj moment", seed data, wipe, catalog link; `DebugSensorControls` (mock impl, remote no-op); test that release sources never reference debug classes. D-029. Commit 5a88cea. |
+| T-030 | Navigation | done | 2026-10-20 | Type-safe routes + `xxxGraph()` per feature, placeholders, config-driven bottom bar (only on tab roots with >= 2 tabs), deep link `thelpy://moment/{id}` -> P16 (not BROWSABLE), `MainActivity` singleTop, `docs/agent/NAVIGATION.md`. D-028. Commit d8af81c. |
+| T-031 | Onboarding P01–P05 | done | 2026-10-20 | P01–P05 with all SPEC states (invalid/expired code, loading, network, 429), manual code path (QR = T-080), P05 lists the four pilot widgets; mock flow K7M4QX -> P05 "Marta Wiśniewska". 42 screenshots. D-030. Commit 0e636e7. |
+| T-032 | Today P10 and P20 | done | 2026-10-20 | Dziś driven only by enabled config widgets (fixed card order), single-widget + unknown types handled, session day, therapy-ended, error; snackbar "Opisz" -> P16; P20. 11 VM tests. Learning state needs `learningStartDate` (T-066 / T-043). D-031. Commit 5980b12. |
+| T-033 | Rating flow P11–P13 | done | 2026-10-20 | Feelings -> face -> saved with last 7 days; rates the day opened (editable until midnight); persistence flow test; extra P13 link to P14. D-032. Commit ff4b87f. |
+| T-034 | Help P28 | done | 2026-10-20 | Helplines with 112 first, works offline (HelpOfflineTest). Commit 0920c0d. |
+| T-035a | Moments PoC — simulated pipeline | done | 2026-10-20 | Simulated watch (calm-day, three-moments, bus-run) -> `SensorBatchSink`; `MomentDetection` in `:core:data` runs the detector over the last 2 h; idempotent moment ids (detector version + start). D-029. Commit a72837e. |
+| T-035b | Moments PoC — screens P16 and P17 | done | 2026-10-20 | P16 describe (tension chart, text <= 1000, feelings, take-to-session), P17 list grouped by Warsaw day with filter + learning banner. 26 tests. D-033. Commit 2741bf0. |
+| T-036 | PoC UI flows | done | 2026-10-20 | `PocFlowsTest` (6 flows, mock): link -> Dziś, single-widget, rating across recreate/relaunch, mark -> describe moment, simulated watch moments, help offline. D-034. Commit df79894; full PoC merged into agent/mobile + integration fix 91db87c. |
+| M3-GATE | PoC report | done | 2026-10-20 | `docs/agent/reports/POC_REPORT.md`. needs-human: first CI run (agent never pushes), Linux re-record of screenshots (B-005), on-device smoke test. |
 | T-040 | Remote flavor wiring | todo | | |
 | T-041 | Homework P21–P22 | todo | | |
 | T-042 | Notifications and reminders | todo | | |
 | T-043 | Onboarding P06–P09 | todo | | |
-| T-044 | Rating history P14 | todo | | |
-| T-045 | Session expiry | todo | | |
+| T-044 | Rating history P14 | done | 2026-10-20 | 7/30-day switch, MoodHistory, top-5 feelings with day counts, empty state below 3 rated days. Commit ae506ea. |
+| T-045 | Session expiry | done | 2026-10-20 | Refresh moved to the outermost interceptor (mock short-circuited the Authenticator), `SessionExpiry` flag set before tokens are cleared, P03 expiry banner (no back), `session-expired` mock scenario, flow test (data kept, relink works). D-035. Commit 318e0a4. |
 | T-050 | Notes P24 | todo | | |
 | T-051 | Take to session | todo | | |
 | T-052 | Session day and sharing | todo | | |
@@ -55,11 +55,11 @@ Update this file in the last commit of every task.
 | T-054 | Session-day edge cases | todo | | |
 | T-060 | Signal pipeline | done | 2026-10-20 | `:core:sensing` IBI cleaning (status≠0 dropped, jump rejection with reference reset) and epoch-aligned 60 s windows (HRV/HR/EDA/motion, accepted ratio); `SensorWindow`/`Baseline`/`MomentCandidate` in `:core:model`; synthetic converters in `:core:testing-jvm`. 20 tests. D-018. Commit 4f92952. |
 | T-061 | Detector interface, naive detector, golden tests | done | 2026-10-20 | `StressDetector` interface, `NaiveStressDetector` (median + k·1.4826·MAD, explicit thresholds, no ML), golden runner + 2 deterministic vectors, `core/sensing/README.md`, `.github/CODEOWNERS`. D-019; thresholds need tuning (B-006). Commit babd7e7; merged f92ce94, gate green. |
-| T-062 | Wear data receiver | todo | | |
+| T-062 | Wear data receiver | done | 2026-10-20 | `:core:sensors/wear`: JSON parser (malformed dropped), `SensorBatchSink` ingest, ack via MessageClient only after store, duplicates re-acked, connection via capability `thelpy_watch`, `WearSensorListenerService` only in `:app/src/remote` (@EntryPoint); `play-services-wearable` 20.0.1. needs-human: on-device test with the team's `:wear` (B-002). D-036. Commit 12d78fe. |
 | T-063 | Detection orchestration and moment notifications | todo | | |
 | T-064 | Moment detail, settings, buckets | todo | | |
 | T-065 | Debug CSV export | todo | | |
-| T-066 | Baseline and retention scheduling | todo | | |
+| T-066 | Baseline and retention scheduling | done | 2026-10-20 | `LearningPeriodRepository`, nightly `BaselineWorker` (24 h, device idle, no backoff): learning period -> first baseline, then rolling 14 days; retention from T-027. D-036. Commit 39bfe63 (+ test fix 91db87c). |
 | T-070 | Encrypted database | todo | | |
 | T-071 | App lock | todo | | |
 | T-072 | Privacy hardening | todo | | |

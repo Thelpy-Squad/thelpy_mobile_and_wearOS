@@ -352,15 +352,15 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: check the PoC definition of done below; write `docs/agent/reports/POC_REPORT.md` (what works, screenshots list,
   known gaps, decisions); status `MILESTONE M-3`.
 - PoC definition of done:
-  - [ ] All modules exist and build locally with `./scripts/verify.sh`; CI workflow defined (first CI run is
+  - [x] All modules exist and build locally with `./scripts/verify.sh`; CI workflow defined (first CI run is
         `needs-human`: the agent never pushes); boundary check enforced.
-  - [ ] ThelpyTheme light/dark; ≥ 8 components with screenshots.
-  - [ ] Link with `K7M4QX` (mock), errors handled, tokens stored.
-  - [ ] Bottom bar and Dziś driven by config; `single-widget` scenario hides tabs.
-  - [ ] Rating persists across restarts.
-  - [ ] Help screen works offline.
-  - [ ] ViewModel tests for onboarding, Dziś, rating; 3 UI flows.
-  - [ ] `mockDebug` APK builds locally (path in the report); CI artifact upload configured.
+  - [x] ThelpyTheme light/dark; ≥ 8 components with screenshots.
+  - [x] Link with `K7M4QX` (mock), errors handled, tokens stored.
+  - [x] Bottom bar and Dziś driven by config; `single-widget` scenario hides tabs.
+  - [x] Rating persists across restarts.
+  - [x] Help screen works offline.
+  - [x] ViewModel tests for onboarding, Dziś, rating; 3 UI flows.
+  - [x] `mockDebug` APK builds locally (path in the report); CI artifact upload configured.
 
 ---
 
