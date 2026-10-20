@@ -17,6 +17,9 @@ dependencies {
     implementation(project(":core:common"))
     // Fakes and @TestInstallIn modules for bindings that cannot run on the JVM.
     api(project(":core:datastore"))
+    api(project(":core:database"))
+    // ThelpyDatabase is a RoomDatabase; InMemoryDatabaseFactory builds it with Room.
+    api(libs.androidx.room.runtime)
 
     api(libs.junit4)
     api(libs.kotlinx.coroutines.test)

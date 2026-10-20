@@ -251,8 +251,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: SPEC §7.3 entities, DAOs with `Flow` queries, type converters, `DatabaseFactory` (unencrypted for now; interface
   ready for SQLCipher), exported schema v1.
 - Acceptance:
-  - [ ] DAO tests (in-memory, Robolectric) for each entity; outbox queries return PENDING rows; retention delete by timestamp.
-  - [ ] `@TestInstallIn` module in `:core:testing` provides an in-memory `DatabaseFactory`.
+  - [x] DAO tests (in-memory, Robolectric) for each entity; outbox queries return PENDING rows; retention delete by timestamp.
+  - [x] `@TestInstallIn` module in `:core:testing` provides an in-memory `DatabaseFactory`.
 
 ### T-026 Repositories
 - Depends: T-022, T-023, T-024, T-025
