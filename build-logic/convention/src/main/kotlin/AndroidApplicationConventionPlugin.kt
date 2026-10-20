@@ -26,9 +26,22 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                     create("mock") {
                         dimension = FLAVOR_DIMENSION
                         applicationIdSuffix = ".mock"
+                        resValue("string", "app_name", "Thelpy Mock")
                     }
                     create("remote") {
                         dimension = FLAVOR_DIMENSION
+                        resValue("string", "app_name", "Thelpy")
+                    }
+                }
+
+                buildTypes {
+                    getByName("release") {
+                        isMinifyEnabled = true
+                        isShrinkResources = true
+                        proguardFiles(
+                            getDefaultProguardFile("proguard-android-optimize.txt"),
+                            "proguard-rules.pro",
+                        )
                     }
                 }
 

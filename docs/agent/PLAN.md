@@ -60,9 +60,9 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   placeholder, `ThelpyApplication` with `@HiltAndroidApp`, `MainActivity : FragmentActivity` (needed by
   BiometricPrompt; edge-to-edge, single Compose root).
 - Acceptance:
-  - [ ] `assembleMockDebug`, `assembleRemoteDebug`, `assembleRemoteRelease` (with `-Pthelpy.baseUrl=https://example.invalid/`) succeed.
-  - [ ] A unit test asserts `BuildConfig.BASE_URL` differs per flavor.
-  - [ ] `assembleMockDebug` succeeds **without** `thelpy.baseUrl` set.
+  - [x] `assembleMockDebug`, `assembleRemoteDebug`, `assembleRemoteRelease` (with `-Pthelpy.baseUrl=https://example.invalid/`) succeed.
+  - [x] A unit test asserts `BuildConfig.BASE_URL` differs per flavor.
+  - [x] `assembleMockDebug` succeeds **without** `thelpy.baseUrl` set.
 
 ### T-005 Static analysis
 - Depends: T-003

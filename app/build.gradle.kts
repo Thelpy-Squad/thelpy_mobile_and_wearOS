@@ -1,3 +1,5 @@
+import com.android.build.api.variant.BuildConfigField
+
 plugins {
     id("thelpy.android.application")
     id("thelpy.android.hilt")
@@ -12,6 +14,41 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+}
+
+// BASE_URL per variant (SPEC §2.2). Read lazily: a missing property must never fail configuration.
+val mockBaseUrl = "https://mock.thelpy.local/"
+val remoteDebugDefaultBaseUrl = "http://10.0.2.2:4010/"
+val baseUrlProperty: Provider<String> = providers.gradleProperty("thelpy.baseUrl")
+
+androidComponents {
+    onVariants { variant ->
+        val baseUrl: Provider<String> =
+            when {
+                variant.flavorName == "mock" -> provider { mockBaseUrl }
+                variant.buildType == "debug" -> baseUrlProperty.orElse(remoteDebugDefaultBaseUrl)
+                else -> baseUrlProperty.orElse("")
+            }
+        variant.buildConfigFields?.put(
+            "BASE_URL",
+            baseUrl.map { BuildConfigField("String", "\"$it\"", "Backend base URL (SPEC §2.2)") },
+        )
+    }
+}
+
+// remoteRelease requires an HTTPS thelpy.baseUrl; checked at execution time only.
+val validateRemoteReleaseBaseUrl =
+    tasks.register("validateRemoteReleaseBaseUrl") {
+        val url = baseUrlProperty.orElse("")
+        doLast {
+            val value = url.get()
+            require(value.startsWith("https://") && value.endsWith("/")) {
+                "remoteRelease needs -Pthelpy.baseUrl=https://.../ (HTTPS, trailing slash), got: \"$value\""
+            }
+        }
+    }
+tasks.named { it == "preRemoteReleaseBuild" }.configureEach {
+    dependsOn(validateRemoteReleaseBaseUrl)
 }
 
 dependencies {
@@ -32,4 +69,8 @@ dependencies {
     implementation(project(":core:notifications"))
     implementation(project(":core:sensors"))
     implementation(project(":core:network"))
+
+    implementation(libs.androidx.activity.compose)
+    // MainActivity : FragmentActivity (BiometricPrompt, SPEC §12).
+    implementation(libs.androidx.fragment.ktx)
 }

@@ -17,3 +17,5 @@
 help
 :build-logic:convention:check
 assembleDebug
+testMockDebugUnitTest
+:app:testRemoteDebugUnitTest
