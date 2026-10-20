@@ -24,7 +24,6 @@ import pl.thelpy.core.common.AppError
 import pl.thelpy.core.common.SessionCalendar
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.today
-import pl.thelpy.core.common.warsawDate
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.NoteCycleSync
@@ -344,7 +343,7 @@ internal class NotesViewModel
                 }
             }
 
-            private fun NoteItem.toUi(moments: List<Moment>): NoteItemUi {
+            fun NoteItem.toUi(moments: List<Moment>): NoteItemUi {
                 val moment = momentId?.let { id -> moments.firstOrNull { it.id == id } }
                 val startedAt = moment?.startedAt?.atZone(WARSAW_ZONE)
                 return NoteItemUi(
@@ -355,12 +354,6 @@ internal class NotesViewModel
                     momentTime = startedAt?.toLocalTime(),
                     momentDescription = moment?.description,
                 )
-            }
-
-            private fun NoteCycle.toArchiveUi(config: PatientConfig?): ArchivedCycleUi {
-                val session = config?.sessions?.firstOrNull { it.id == sessionId }
-                val date = session?.startsAt?.warsawDate() ?: (archivedAt ?: startedAt).warsawDate()
-                return ArchivedCycleUi(id = id, sessionDate = date)
             }
         }
     }

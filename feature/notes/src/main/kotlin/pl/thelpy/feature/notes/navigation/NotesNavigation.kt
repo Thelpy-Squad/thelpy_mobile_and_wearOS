@@ -4,16 +4,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
 import pl.thelpy.feature.notes.NotesTab
-import pl.thelpy.feature.notes.R
 import pl.thelpy.feature.notes.NotesRoute as NotesRouteScreen
+import pl.thelpy.feature.notes.archive.ArchiveRoute as ArchiveRouteScreen
+import pl.thelpy.feature.notes.archive.ArchivedCycleRoute as ArchivedCycleRouteScreen
+import pl.thelpy.feature.notes.preview.SessionPreviewRoute as SessionPreviewRouteScreen
 
 /** P24 Notes: bottom tab, shown when NOTES or MOMENTS is enabled (T-050). P25 is a sheet shown by this screen. */
 @Serializable
@@ -68,30 +68,25 @@ public fun NavGraphBuilder.notesGraph(
         )
     }
     composable<ArchiveRoute> {
-        PlaceholderScreen(
-            title = stringResource(R.string.notes_title_archive),
-            screenId = "P26",
+        ArchiveRouteScreen(
             onBack = { navController.popBackStack() },
-            onHelp = onOpenHelp,
-            onProfile = onOpenProfile,
+            onOpenCycle = { cycleId -> navController.navigate(ArchivedCycleRoute(cycleId)) },
+            onOpenHelp = onOpenHelp,
+            onOpenProfile = onOpenProfile,
         )
     }
-    composable<ArchivedCycleRoute> { entry ->
-        PlaceholderScreen(
-            title = stringResource(R.string.notes_title_archive),
-            screenId = "P26 · ${entry.toRoute<ArchivedCycleRoute>().cycleId}",
+    composable<ArchivedCycleRoute> {
+        ArchivedCycleRouteScreen(
             onBack = { navController.popBackStack() },
-            onHelp = onOpenHelp,
-            onProfile = onOpenProfile,
+            onOpenHelp = onOpenHelp,
+            onOpenProfile = onOpenProfile,
         )
     }
     composable<SessionPreviewRoute> {
-        PlaceholderScreen(
-            title = stringResource(R.string.notes_title_session_preview),
-            screenId = "P27",
+        SessionPreviewRouteScreen(
             onBack = { navController.popBackStack() },
-            onHelp = onOpenHelp,
-            onProfile = onOpenProfile,
+            onOpenHelp = onOpenHelp,
+            onOpenProfile = onOpenProfile,
         )
     }
 }

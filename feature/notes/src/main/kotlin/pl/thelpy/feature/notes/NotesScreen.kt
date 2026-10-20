@@ -53,6 +53,7 @@ import pl.thelpy.core.designsystem.component.ThelpyTopBar
 import pl.thelpy.core.designsystem.icon.ThelpyIcons
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.core.model.NoteItemKind
+import java.time.LocalDate
 
 /**
  * P24 destination: wires [NotesViewModel] to [NotesScreen]. [requestedTab] comes from `showNotesTab` (another screen
@@ -275,7 +276,7 @@ private fun NoteTabContent(
         )
         state.sections.forEach { section ->
             val title = section.title ?: stringResource(defaultSectionTitle(section.key))
-            val items = section.items.map { noteItem(it, state) }
+            val items = section.items.map { noteItem(it, state.today) }
             if (state.readOnly) {
                 ReadOnlySection(title = title, text = section.text, items = items)
             } else {
@@ -315,7 +316,7 @@ internal fun TabColumn(
     )
 }
 
-private fun defaultSectionTitle(key: String): Int =
+internal fun defaultSectionTitle(key: String): Int =
     when (key) {
         "week" -> R.string.notes_section_week
         "feelings" -> R.string.notes_section_feelings
@@ -323,15 +324,15 @@ private fun defaultSectionTitle(key: String): Int =
     }
 
 @Composable
-private fun noteItem(
+internal fun noteItem(
     item: NoteItemUi,
-    state: NotesUiState.Content,
+    today: LocalDate,
 ): NoteItem {
     val date = item.momentDate
     val time = item.momentTime
     val text =
         if (item.kind == NoteItemKind.MOMENT && date != null && time != null) {
-            val whenLabel = stringResource(R.string.notes_day_time, formatDayMonth(date, state.today), formatTime(time))
+            val whenLabel = stringResource(R.string.notes_day_time, formatDayMonth(date, today), formatTime(time))
             val description = item.momentDescription
             if (description.isNullOrBlank()) {
                 stringResource(R.string.notes_item_moment, whenLabel)
@@ -348,9 +349,9 @@ private fun noteItem(
     )
 }
 
-/** A section of an ended therapy (P32): title and text, no field. */
+/** A section of an ended therapy (P32) or an archived cycle (P26): title and text, no field. */
 @Composable
-private fun ReadOnlySection(
+internal fun ReadOnlySection(
     title: String,
     text: String,
     items: List<NoteItem>,
