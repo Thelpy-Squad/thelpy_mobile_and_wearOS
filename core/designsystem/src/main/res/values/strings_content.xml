@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Content components (T-015): WidgetCard, SessionCard, MomentCard, TaskItem, HelplineRow. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pl">
+    <!-- WidgetCard (C05): calm "done", no rewards. -->
+    <string name="widget_card_done">Zrobione</string>
+    <string name="widget_card_learning">Pierwszy tydzień</string>
+
+    <!-- SessionCard (C15), SPEC §6 session_locked / session_today. -->
+    <string name="session_card_label">Najbliższa sesja</string>
+    <string name="session_card_date_time">%1$s · %2$s</string>
+    <string name="session_locked">Widok sesji odblokuje się w dniu sesji</string>
+    <string name="session_today">%1$s widzi dziś widok sesji</string>
+
+    <!-- MomentCard (C10). -->
+    <string name="moment_source_watch">Zegarek</string>
+    <string name="moment_source_manual">Ręcznie</string>
+    <string name="moment_status_to_describe">Do opisu</string>
+    <string name="moment_status_described">Opisany</string>
+    <string name="moment_status_for_session">Na sesję</string>
+
+    <!-- TaskItem (C12): overdue is "Czeka", never red. -->
+    <string name="task_waiting_tag">Czeka</string>
+    <string name="task_state_done">Zrobione</string>
+    <string name="task_state_todo">Do zrobienia</string>
+
+    <!-- HelplineRow (C18). -->
+    <string name="helpline_call">Zadzwoń</string>
+    <string name="helpline_call_cd">Zadzwoń pod numer %1$s</string>
+    <string name="helpline_chat">Czat: %1$s</string>
+</resources>

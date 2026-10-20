@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Data viz components (T-016): TensionChart (C11), MoodHistory (C09). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pl">
+    <!-- TensionChart axis: the window spans 15 minutes before and after the moment. -->
+    <string name="tension_axis_before">−15 min</string>
+    <string name="tension_axis_moment">moment</string>
+    <string name="tension_axis_after">+15 min</string>
+    <!-- Spoken summary; levels are relative words, never numbers or alarm wording. -->
+    <string name="tension_chart_cd">Napięcie ciała w ciągu 30 minut wokół momentu. Przed: %1$s, w momencie: %2$s, po: %3$s.</string>
+    <string name="tension_chart_cd_time">Napięcie ciała w ciągu 30 minut wokół momentu z %1$s. Przed: %2$s, w momencie: %3$s, po: %4$s.</string>
+    <string name="tension_chart_cd_empty">Brak danych o napięciu.</string>
+    <string name="tension_level_low">małe</string>
+    <string name="tension_level_mid">średnie</string>
+    <string name="tension_level_high">większe</string>
+    <string name="tension_level_none">brak danych</string>
+
+    <!-- MoodHistory: face labels match FaceScale (SPEC §6 face_1…face_5). -->
+    <string name="mood_face_1">Bardzo trudny</string>
+    <string name="mood_face_2">Trudny</string>
+    <string name="mood_face_3">Różnie</string>
+    <string name="mood_face_4">Dość dobry</string>
+    <string name="mood_face_5">Dobry</string>
+    <string name="mood_no_rating">bez oceny</string>
+    <string name="mood_history_cd">Ocenione dni: %1$d z %2$d. %3$s.</string>
+    <string name="mood_history_cd_day">%1$s: %2$s</string>
+    <string name="mood_history_cd_count">%1$s: %2$d</string>
+    <string name="mood_history_cd_empty">Brak ocen w tym okresie.</string>
+</resources>

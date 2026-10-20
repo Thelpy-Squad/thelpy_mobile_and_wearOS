@@ -171,13 +171,13 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: C05 `WidgetCard`, C15 `SessionCard`, C10 `MomentCard`, C12 `TaskItem`, C18 `HelplineRow`, C21 `EmptyState`
   (leaf vector), C22 `ThelpyBanner`, C23 `ThelpySnackbarHost`, C17 `ThelpyBottomSheet`.
 - Acceptance:
-  - [ ] Screenshots per state; no `error` color used anywhere in these components (detekt/lint custom check or test).
+  - [x] Screenshots per state; no `error` color used anywhere in these components (detekt/lint custom check or test).
 
 ### T-016 Components D — data viz
 - Depends: T-012, T-008
 - Scope: C11 `TensionChart` (Canvas), C09 `MoodHistory` (week, month).
 - Acceptance:
-  - [ ] Screenshots with sample series; accessibility: chart has a content description summarising the data in words.
+  - [x] Screenshots with sample series; accessibility: chart has a content description summarising the data in words.
 
 ### T-017 Design system catalog
 - Depends: T-013, T-014, T-015, T-016
