@@ -22,20 +22,26 @@ plugins {
 // Formatting for the whole repository (T-005): one root `spotlessCheck` / `spotlessApply`.
 spotless {
     val ktlintVersion = libs.versions.ktlint.get()
-    // Explicit roots: walking `.gradle/` or `build/` breaks the configuration cache (locked files).
+    // Explicit roots, each its own file tree: a root-level pattern target would walk the whole checkout,
+    // including `.gradle/` (locked files) and `.claude/worktrees/` (agent worktrees, full repo copies).
     val roots = listOf("app", "core", "feature", "build-logic")
-    // `.claude/**` holds agent git worktrees (full repo copies); walking them stalls the check for minutes.
-    val excludes = listOf("**/build/**", "**/generated/**", ".claude/**")
+    val excludes = arrayOf("**/build/**", "**/generated/**", "**/.gradle/**")
+
+    fun sources(pattern: String) =
+        roots.map { root ->
+            fileTree(root) {
+                include(pattern)
+                exclude(*excludes)
+            }
+        }
     // .editorconfig mandates LF; also avoids git-attributes lookups during configuration.
     lineEndings = com.diffplug.spotless.LineEnding.UNIX
     kotlin {
-        target(roots.map { "$it/**/*.kt" })
-        targetExclude(excludes)
+        target(*sources("**/*.kt").toTypedArray())
         ktlint(ktlintVersion)
     }
     kotlinGradle {
-        target(listOf("*.gradle.kts") + roots.map { "$it/**/*.gradle.kts" })
-        targetExclude(excludes)
+        target(files("build.gradle.kts", "settings.gradle.kts"), *sources("**/*.gradle.kts").toTypedArray())
         ktlint(ktlintVersion)
     }
 }

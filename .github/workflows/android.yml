@@ -38,7 +38,7 @@ jobs:
         run: bash ./scripts/verify.sh
 
       - name: Upload mockDebug APK
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: app-mock-debug-apk

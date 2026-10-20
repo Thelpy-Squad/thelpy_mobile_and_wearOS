@@ -17,14 +17,14 @@ import java.time.temporal.TemporalAdjusters
 /** Business zone of the app. */
 public val WARSAW_ZONE: ZoneId = ZoneId.of("Europe/Warsaw")
 
-/** Today's calendar date in Europe/Warsaw. */
-public fun Clock.today(): LocalDate = LocalDate.ofInstant(instant(), WARSAW_ZONE)
+/** Today's calendar date in Europe/Warsaw. Avoids `LocalDate.ofInstant` (API 34; minSdk is 30). */
+public fun Clock.today(): LocalDate = instant().atZone(WARSAW_ZONE).toLocalDate()
 
 /** Now as a wall-clock time in Europe/Warsaw. */
 public fun Clock.nowInWarsaw(): ZonedDateTime = instant().atZone(WARSAW_ZONE)
 
 /** Calendar date of this instant in Europe/Warsaw. */
-public fun Instant.warsawDate(): LocalDate = LocalDate.ofInstant(this, WARSAW_ZONE)
+public fun Instant.warsawDate(): LocalDate = atZone(WARSAW_ZONE).toLocalDate()
 
 /** Part of the day of this instant in Europe/Warsaw (moment buckets). */
 public fun Instant.partOfDay(): PartOfDay = PartOfDay.of(atZone(WARSAW_ZONE).toLocalTime())
