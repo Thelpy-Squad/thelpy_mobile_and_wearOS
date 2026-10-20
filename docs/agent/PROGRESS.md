@@ -8,7 +8,7 @@ Update this file in the last commit of every task.
 | Task | Title | Status | Date | Summary / files / follow-ups |
 | --- | --- | --- | --- | --- |
 | T-001 | Gradle project skeleton | done | 2026-10-20 | `settings.gradle.kts` (pluginManagement + `includeBuild("build-logic")`, repos with Google content filter, FAIL_ON_PROJECT_REPOS), root `build.gradle.kts` (all plugins `apply false`), `gradle/libs.versions.toml` (SPEC §2.3 + build-logic plugin artifacts), `build-logic/settings.gradle.kts`, `gradle.properties`, `.editorconfig`, `.gitignore` extended. Versions in D-004 (AGP 8 line, no alpha). Follow-ups: T-002 needs `-Xskip-metadata-version-check` in build-logic for Roborazzi; T-005 detekt 1.23.8 type-resolution caveat (D-004). |
-| T-002 | Convention plugins | todo | | |
+| T-002 | Convention plugins | done | 2026-10-20 | `build-logic/convention`: 8 plugins from SPEC §2.2 (`thelpy.android.application` with `backend` flavors mock/remote + lint checkDependencies, `.library`, `.library.compose`, `.feature`, `.hilt`, `.room`, `.test`, `thelpy.jvm.library` JUnit 5); shared config in `pl/thelpy/convention/` (SDK 36/min 30, JDK 21 toolchain, target 17, Robolectric resources + JVM args, Compose BOM + ui-test-manifest). Verified on throwaway modules (deps, Robolectric+Roborazzi record into `src/test/screenshots`, both flavors assemble), then removed. Gate: `:build-logic:convention:check` appended. D-005. Follow-ups: T-004 BuildConfig/BASE_URL; `createComposeRule` v1 is deprecated in Compose 1.11 (use `junit4.v2.createComposeRule` in T-008). |
 | T-003 | Module skeleton | todo | | |
 | T-004 | Flavors, BuildConfig, manifest baseline | todo | | |
 | T-005 | Static analysis | todo | | |

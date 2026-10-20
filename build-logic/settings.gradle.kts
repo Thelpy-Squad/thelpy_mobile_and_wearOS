@@ -19,4 +19,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "build-logic"
 
-// Convention plugins (`:convention`) are added in T-002.
+include(":convention")

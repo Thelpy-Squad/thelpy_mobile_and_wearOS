@@ -39,8 +39,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   every Compose module (otherwise `createComposeRule()` cannot start `ComponentActivity`). Flavors only in the
   application plugin.
 - Acceptance:
-  - [ ] `build-logic` compiles (`./gradlew :build-logic:convention:compileKotlin` or equivalent).
-  - [ ] Feature plugin adds `:core:data`, `:core:designsystem`, `:core:model`, `:core:common`, Hilt, Navigation, Lifecycle by default.
+  - [x] `build-logic` compiles (`./gradlew :build-logic:convention:compileKotlin` or equivalent).
+  - [x] Feature plugin adds `:core:data`, `:core:designsystem`, `:core:model`, `:core:common`, Hilt, Navigation, Lifecycle by default.
 
 ### T-003 Module skeleton
 - Depends: T-002
