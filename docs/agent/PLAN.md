@@ -301,8 +301,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Depends: T-030, T-014, T-015
 - Scope: SPEC §5.2 P01–P05 (QR button navigates to P04 placeholder until T-080); errors per §6.
 - Acceptance:
-  - [ ] Screenshots for all listed states; ViewModel tests for link success/invalid/expired/network error.
-  - [ ] UI test: enter `K7M4QX` → P05 shows "Marta Wiśniewska" and 4 widgets (unknown not shown).
+  - [x] Screenshots for all listed states; ViewModel tests for link success/invalid/expired/network error.
+  - [x] UI test: enter `K7M4QX` → P05 shows "Marta Wiśniewska" and 4 widgets (unknown not shown).
 
 ### T-032 Today P10 and P20
 - Depends: T-030, T-015

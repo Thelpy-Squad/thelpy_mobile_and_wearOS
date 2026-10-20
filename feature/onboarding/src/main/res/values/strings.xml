@@ -1,25 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Placeholder screens (T-030); replaced by the real screens (T-031, T-043). -->
+    <!-- Placeholder screens (T-030); replaced by the real screens of T-043 (P06–P09). -->
     <string name="onboarding_placeholder_title">Ten ekran jeszcze powstaje</string>
     <string name="onboarding_placeholder_body">Ekran %1$s</string>
 
-    <string name="onboarding_title_welcome">Powitanie</string>
-    <string name="onboarding_title_before_you_start">Zanim zaczniesz</string>
-    <string name="onboarding_title_link">Połącz z terapeutą</string>
-    <string name="onboarding_title_qr">Skanowanie QR</string>
-    <string name="onboarding_title_linked">Połączono</string>
     <string name="onboarding_title_watch">Połącz zegarek</string>
     <string name="onboarding_title_consents">Zgody</string>
     <string name="onboarding_title_app_lock">Blokada aplikacji</string>
     <string name="onboarding_title_learning">Pierwszy tydzień</string>
 
-    <string name="onboarding_action_start">Zaczynamy</string>
     <string name="onboarding_action_next">Dalej</string>
-    <string name="onboarding_action_helplines">Zobacz numery pomocy</string>
-    <string name="onboarding_action_scan_qr">Skanuj kod QR</string>
-    <string name="onboarding_action_connect">Połącz</string>
-    <string name="onboarding_action_type_code">Wpisz kod ręcznie</string>
     <string name="onboarding_action_data_sent">Co jest wysyłane</string>
     <string name="onboarding_action_go_to_app">Przejdź do aplikacji</string>
+
+    <!-- P01 Powitanie (T-031) -->
+    <string name="onboarding_welcome_wordmark" translatable="false">Thelpy</string>
+    <string name="onboarding_welcome_tagline">Spokojna przestrzeń między sesjami</string>
+    <string name="onboarding_welcome_start">Zaczynamy</string>
+
+    <!-- P02 Zanim zaczniesz (T-031) -->
+    <string name="onboarding_before_title">Zanim zaczniesz</string>
+    <string name="onboarding_before_intro">Thelpy pomaga zatrzymać się na chwilę między sesjami. To, co zapisujesz, zostaje na telefonie.</string>
+    <string name="onboarding_before_not_monitored">Thelpy nie jest monitorowane i nie jest usługą ratunkową.</string>
+    <string name="onboarding_before_crisis">W kryzysie zadzwoń pod 112 lub 116 123.</string>
+    <string name="onboarding_before_helplines">Zobacz numery pomocy</string>
+    <string name="onboarding_before_understood">Rozumiem</string>
+
+    <!-- P03 Połącz z terapeutą (T-031) -->
+    <string name="onboarding_link_title">Połącz z terapeutą</string>
+    <string name="onboarding_link_heading">Wpisz kod od terapeuty</string>
+    <string name="onboarding_link_hint">Kod ma 6 znaków. Dostajesz go od terapeuty na sesji.</string>
+    <string name="onboarding_link_privacy">Nie podajesz maila ani numeru telefonu.</string>
+    <string name="onboarding_link_connect">Połącz</string>
+    <string name="onboarding_error_network">Nie udało się połączyć. Spróbuj ponownie za chwilę.</string>
+    <string name="onboarding_error_rate_limited">Było kilka prób z rzędu. Spróbuj ponownie za kilka minut.</string>
+
+    <!-- P04 Skanowanie QR (T-031; camera in T-080) -->
+    <string name="onboarding_qr_title">Skanowanie QR</string>
+    <string name="onboarding_qr_hint">Skieruj aparat na kod QR od terapeuty.</string>
+    <string name="onboarding_qr_manual">Wpisz kod ręcznie</string>
+    <string name="onboarding_qr_denied_title">Bez dostępu do aparatu</string>
+    <string name="onboarding_qr_denied_body">Aby zeskanować kod, zezwól na używanie aparatu w ustawieniach telefonu. Możesz też wpisać kod ręcznie.</string>
+    <string name="onboarding_qr_open_settings">Otwórz ustawienia</string>
+
+    <!-- P05 Połączono (T-031) -->
+    <string name="onboarding_linked_title">Połączono</string>
+    <string name="onboarding_linked_heading">Połączono z: %1$s</string>
+    <string name="onboarding_linked_intro">W aplikacji znajdziesz:</string>
+    <string name="onboarding_linked_profile_hint">Wszystkie ustawienia zobaczysz w Profilu.</string>
+    <string name="onboarding_linked_error_title">Nie udało się pobrać ustawień</string>
+    <string name="onboarding_linked_retry">Spróbuj ponownie</string>
+    <string name="onboarding_widget_moments_title">Momenty</string>
+    <string name="onboarding_widget_moments_body">Zegarek zauważa chwile, gdy ciało jest bardziej spięte. Możesz je opisać albo oznaczyć samodzielnie.</string>
+    <string name="onboarding_widget_rating_title">Ocena dnia</string>
+    <string name="onboarding_widget_rating_body">Raz dziennie zapisujesz, co było obecne i jak oceniasz dzień.</string>
+    <string name="onboarding_widget_homework_title">Zadania domowe</string>
+    <string name="onboarding_widget_homework_body">Ćwiczenia ustalone na sesji. Możesz zaznaczać, co udało się zrobić.</string>
+    <string name="onboarding_widget_notes_title">Notes</string>
+    <string name="onboarding_widget_notes_body">Miejsce na myśli przed sesją. Terapeuta zobaczy notatkę tylko wtedy, gdy ją udostępnisz.</string>
 </resources>

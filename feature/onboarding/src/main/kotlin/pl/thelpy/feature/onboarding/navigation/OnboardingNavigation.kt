@@ -8,6 +8,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import kotlinx.serialization.Serializable
 import pl.thelpy.feature.onboarding.R
+import pl.thelpy.feature.onboarding.beforeyoustart.BeforeYouStartScreenRoute
+import pl.thelpy.feature.onboarding.link.LinkScreenRoute
+import pl.thelpy.feature.onboarding.linked.LinkedScreenRoute
+import pl.thelpy.feature.onboarding.qr.QrScanScreen
+import pl.thelpy.feature.onboarding.qr.QrScanState
+import pl.thelpy.feature.onboarding.welcome.WelcomeScreen
 
 /** Nested graph of the onboarding (SPEC §5.1): the root when no session token is stored. */
 @Serializable
@@ -75,58 +81,38 @@ private fun NavGraphBuilder.linkScreens(
     onFinished: () -> Unit,
 ) {
     composable<WelcomeRoute> {
-        OnboardingPlaceholder(
-            title = stringResource(R.string.onboarding_title_welcome),
-            screenId = "P01",
-            actions =
-                listOf(
-                    placeholderAction(R.string.onboarding_action_start) {
-                        navController.navigate(BeforeYouStartRoute)
-                    },
-                ),
-        )
+        WelcomeScreen(onStart = { navController.navigate(BeforeYouStartRoute) })
     }
     composable<BeforeYouStartRoute> {
-        OnboardingPlaceholder(
-            title = stringResource(R.string.onboarding_title_before_you_start),
-            screenId = "P02",
+        BeforeYouStartScreenRoute(
             onBack = { navController.popBackStack() },
-            actions =
-                listOf(
-                    placeholderAction(R.string.onboarding_action_helplines, onOpenHelp),
-                    placeholderAction(R.string.onboarding_action_next) { navController.navigate(LinkRoute()) },
-                ),
+            onOpenHelp = onOpenHelp,
+            onNext = { navController.navigate(LinkRoute()) },
         )
     }
     composable<LinkRoute> {
-        OnboardingPlaceholder(
-            title = stringResource(R.string.onboarding_title_link),
-            screenId = "P03",
+        LinkScreenRoute(
             onBack = { navController.popBackStack() },
-            actions =
-                listOf(
-                    placeholderAction(R.string.onboarding_action_scan_qr) { navController.navigate(QrScanRoute) },
-                    placeholderAction(R.string.onboarding_action_connect) { navController.navigate(LinkedRoute) },
-                ),
+            onScanQr = { navController.navigate(QrScanRoute) { launchSingleTop = true } },
+            // Linked: the steps before P05 are done, back from P05 leaves the app instead of returning to P03.
+            onLink = {
+                navController.navigate(LinkedRoute) {
+                    popUpTo<OnboardingGraph> { inclusive = false }
+                }
+            },
         )
     }
     composable<QrScanRoute> {
-        OnboardingPlaceholder(
-            title = stringResource(R.string.onboarding_title_qr),
-            screenId = "P04",
+        // Camera, decoding and the permission flow come with T-080; until then only the manual path works.
+        QrScanScreen(
+            state = QrScanState.Scanning,
             onBack = { navController.popBackStack() },
-            actions =
-                listOf(
-                    placeholderAction(R.string.onboarding_action_type_code) { navController.popBackStack() },
-                ),
+            onEnterCode = { navController.popBackStack() },
+            onOpenSettings = {},
         )
     }
     composable<LinkedRoute> {
-        OnboardingPlaceholder(
-            title = stringResource(R.string.onboarding_title_linked),
-            screenId = "P05",
-            actions = listOf(placeholderAction(R.string.onboarding_action_next, onFinished)),
-        )
+        LinkedScreenRoute(onNext = onFinished)
     }
 }
 
