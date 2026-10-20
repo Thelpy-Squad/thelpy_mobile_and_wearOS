@@ -1,0 +1,70 @@
+package pl.thelpy.app.debug
+
+import android.app.Application
+import android.provider.Settings
+import androidx.compose.runtime.Composable
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import pl.thelpy.app.debug.catalog.CatalogEntryScreen
+import pl.thelpy.app.debug.catalog.CatalogScreen
+import pl.thelpy.core.designsystem.catalog.ThelpyCatalog
+import pl.thelpy.core.designsystem.theme.ThelpyTheme
+import pl.thelpy.core.testing.captureDark
+import pl.thelpy.core.testing.captureLight
+
+/**
+ * T-017 baselines in `app/src/test/screenshots/`: the debug menu placeholder, the whole catalog list (tall frame) and
+ * one component page, light and dark. The component showcases themselves have their baselines in `:core:designsystem`.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(application = Application::class)
+internal class DebugCatalogScreenshotTest {
+    @Before
+    fun disableAnimations() {
+        Settings.Global.putFloat(
+            ApplicationProvider.getApplicationContext<Application>().contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            0f,
+        )
+    }
+
+    @Test
+    fun debugMenu() {
+        capture("debug_menu") { DebugMenuScreen(onOpenCatalog = {}) }
+    }
+
+    @Test
+    fun catalog() {
+        capture("debug_catalog", heightDp = CATALOG_HEIGHT_DP) { CatalogScreen(onOpenEntry = {}, onBack = {}) }
+    }
+
+    @Test
+    fun catalogEntry() {
+        val entry = requireNotNull(ThelpyCatalog.entry("widget_card"))
+        capture("debug_catalog_widget_card", heightDp = ENTRY_HEIGHT_DP) {
+            CatalogEntryScreen(entry = entry, onBack = {})
+        }
+    }
+
+    private fun capture(
+        name: String,
+        heightDp: Int = PHONE_HEIGHT_DP,
+        content: @Composable () -> Unit,
+    ) {
+        captureLight(name, heightDp = heightDp) { ThelpyTheme { content() } }
+        captureDark(name, heightDp = heightDp) { ThelpyTheme { content() } }
+    }
+
+    private companion object {
+        const val PHONE_HEIGHT_DP = 915
+
+        /** Tall enough for the whole list, so one image documents every entry. */
+        const val CATALOG_HEIGHT_DP = 2400
+
+        const val ENTRY_HEIGHT_DP = 1100
+    }
+}

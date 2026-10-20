@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: the debug menu placeholder with the design system catalog (T-017), own launcher entry. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <activity
+            android:name=".debug.DebugMenuActivity"
+            android:exported="true"
+            android:label="@string/debug_menu_launcher_label"
+            android:taskAffinity="pl.thelpy.app.debugmenu"
+            android:theme="@style/Theme.Thelpy">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>
