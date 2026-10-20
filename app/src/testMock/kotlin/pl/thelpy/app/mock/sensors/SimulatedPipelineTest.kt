@@ -6,6 +6,7 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -72,6 +73,8 @@ internal class SimulatedPipelineTest {
     @Before
     fun inject() {
         hiltRule.inject()
+        // P07 "Dane z czujników": ingestion needs it (T-072); the test without it turns it off again.
+        runBlocking { settingsRepository.update { it.copy(consents = it.consents.copy(sensorData = true)) } }
     }
 
     private suspend fun seedBaseline() {
@@ -101,6 +104,23 @@ internal class SimulatedPipelineTest {
                 val offset = Duration.between(start.plus(episode.from), moment.startedAt).abs()
                 assertTrue("moment $moment too far from $episode", offset <= Duration.ofMinutes(2))
             }
+        }
+
+    @Test
+    fun withoutSensorConsent_theSimulatedWatchIsAcknowledgedButNothingIsStoredOrDetected() =
+        runTest(timeout = 5.minutes) {
+            seedBaseline()
+            settingsRepository.update { it.copy(consents = it.consents.copy(sensorData = false)) }
+
+            val handled = play(SensorScenario.THREE_MOMENTS)
+
+            assertEquals(SensorScenario.THREE_MOMENTS.batchCount, handled)
+            assertEquals(emptyList<Any>(), momentRepository.moments.first())
+            val start = clock.instant().minus(SensorScenario.THREE_MOMENTS.duration)
+            assertEquals(
+                emptyList<Any>(),
+                sensorRepository.windowsBetween(start.minus(Duration.ofHours(1)), clock.instant()),
+            )
         }
 
     @Test

@@ -25,6 +25,7 @@ import pl.thelpy.core.data.sync.SyncRequester
 import pl.thelpy.core.database.model.SensorWindowEntity
 import pl.thelpy.core.model.AppSettings
 import pl.thelpy.core.model.Baseline
+import pl.thelpy.core.model.Consents
 import pl.thelpy.core.model.LearningPeriod
 import pl.thelpy.core.sensing.NaiveStressDetector
 import pl.thelpy.core.sensing.SignalPipeline
@@ -37,7 +38,7 @@ import java.time.LocalDateTime
 /** Baseline schedule and learning period end (T-066) on the real repositories with an in-memory database. */
 class BaselineWorkerTest : DataTest() {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val settings = FakeSettingsRepository(AppSettings())
+    private val settings = FakeSettingsRepository(AppSettings(consents = Consents(sensorData = true)))
     private val config = FakeConfigRepository(TestData.config.copy(learningPeriodDays = 7))
     private val sensors by lazy {
         val moments =
@@ -49,7 +50,7 @@ class BaselineWorkerTest : DataTest() {
                 SyncRequester {},
                 clock,
             )
-        LocalSensorRepository(db, SignalPipeline(), moments, DetectionRequester {}, clock, io)
+        LocalSensorRepository(db, SignalPipeline(), moments, DetectionRequester {}, settings, clock, io)
     }
     private val learningPeriod by lazy { DefaultLearningPeriodRepository(db, settings, config, clock) }
     private val updater by lazy { BaselineUpdater(learningPeriod, sensors, NaiveStressDetector(), clock) }

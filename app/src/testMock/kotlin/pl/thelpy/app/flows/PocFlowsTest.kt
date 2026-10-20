@@ -231,6 +231,7 @@ internal class PocFlowsTest {
     fun simulatedWatchMomentIsDescribedFromTheList() {
         linkPersona()
         runBlocking {
+            settingsRepository.update { it.copy(consents = it.consents.copy(sensorData = true)) }
             prepareSimulatedDetection(sensorRepository, settingsRepository, configRepository, clock)
             simulator.play(SensorScenario.THREE_MOMENTS, SimulationPace.ACCELERATED)
             workManager.awaitDetectionIdle()

@@ -3,6 +3,7 @@ package pl.thelpy.core.data.repository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,16 +13,21 @@ import org.junit.Test
 import pl.thelpy.core.data.DataTest
 import pl.thelpy.core.data.sensing.DetectionRequester
 import pl.thelpy.core.data.sync.SyncRequester
+import pl.thelpy.core.model.AppSettings
 import pl.thelpy.core.model.Baseline
+import pl.thelpy.core.model.Consents
 import pl.thelpy.core.model.EdaSample
 import pl.thelpy.core.model.IbiSample
 import pl.thelpy.core.model.MomentMarkEvent
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.MotionSample
 import pl.thelpy.core.model.SensorBatch
+import pl.thelpy.core.model.SensorWindow
 import pl.thelpy.core.model.WatchConnection
 import pl.thelpy.core.sensing.SignalPipeline
 import pl.thelpy.core.sensors.SensorDataSource
+import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import java.util.Optional
@@ -31,9 +37,21 @@ class SensorRepositoryTest : DataTest() {
     private val moments by lazy {
         LocalMomentRepository(db, db.momentDao(), db.momentBucketDao(), db.noteContentDao(), SyncRequester {}, clock)
     }
-    private val repository by lazy {
-        LocalSensorRepository(db, SignalPipeline(), moments, DetectionRequester {}, clock, io)
-    }
+    private val settings = FakeSettingsRepository(AppSettings(consents = Consents(sensorData = true)))
+    private val detectionRequests = mutableListOf<Instant>()
+    private val repository by lazy { sensorRepository(settings) }
+
+    private fun sensorRepository(settingsRepository: SettingsRepository) =
+        LocalSensorRepository(
+            db,
+            SignalPipeline(),
+            moments,
+            DetectionRequester { detectionRequests += it },
+            settingsRepository,
+            clock,
+            io,
+        )
+
     private val t0 = Instant.parse("2026-03-02T08:00:00Z")
 
     /** Calm signal: a beat every 800 ms, EDA every second, low motion every 5 s, covering `[from, from + seconds)`. */
@@ -60,6 +78,79 @@ class SensorRepositoryTest : DataTest() {
             assertEquals(batch.ibi.size, stored)
             assertEquals(stored, db.sensorSampleDao().ibiBetween(t0, t0.plusSeconds(120)).size)
             assertTrue(db.sensorBatchDao().isStored(batch.batchId.toString()))
+        }
+
+    @Test
+    fun withoutSensorConsent_theBatchIsAcknowledgedButNothingIsStoredOrDetected() =
+        runTest {
+            settings.update { it.copy(consents = Consents(notifications = true, momentCounters = true)) }
+            val batch = batch(t0, seconds = 120)
+
+            // true = handled: the watch may drop the batch instead of resending it (D-036 ack contract).
+            assertTrue(repository.ingest(batch))
+
+            assertFalse(db.sensorBatchDao().isStored(batch.batchId.toString()))
+            assertEquals(emptyList<Any>(), db.sensorSampleDao().ibiBetween(t0, t0.plusSeconds(120)))
+            assertEquals(emptyList<Any>(), db.sensorSampleDao().edaBetween(t0, t0.plusSeconds(120)))
+            assertEquals(emptyList<Any>(), db.sensorSampleDao().motionBetween(t0, t0.plusSeconds(120)))
+            assertEquals(
+                emptyList<SensorWindow>(),
+                repository.windowsBetween(t0.minusSeconds(300), t0.plusSeconds(300)),
+            )
+            assertEquals(emptyList<Instant>(), detectionRequests)
+        }
+
+    @Test
+    fun withdrawingTheConsentStopsIngestion_givingItAgainResumesIt() =
+        runTest {
+            assertTrue(repository.ingest(batch(t0, seconds = 60)))
+            assertEquals(1, detectionRequests.size)
+
+            settings.update { it.copy(consents = it.consents.copy(sensorData = false)) }
+            val discarded = batch(t0.plusSeconds(60), seconds = 60)
+            assertTrue(repository.ingest(discarded))
+            assertFalse(db.sensorBatchDao().isStored(discarded.batchId.toString()))
+            assertEquals(1, detectionRequests.size)
+
+            settings.update { it.copy(consents = it.consents.copy(sensorData = true)) }
+            val resumed = batch(t0.plusSeconds(120), seconds = 60)
+            assertTrue(repository.ingest(resumed))
+            assertTrue(db.sensorBatchDao().isStored(resumed.batchId.toString()))
+            assertEquals(2, detectionRequests.size)
+        }
+
+    @Test
+    fun unreadableConsent_storesNothingAndIsNotAcknowledged() =
+        runTest {
+            val broken =
+                object : SettingsRepository {
+                    override val settings = flow<AppSettings> { throw IOException("datastore") }
+
+                    override suspend fun update(transform: (AppSettings) -> AppSettings) = Unit
+                }
+            val batch = batch(t0, seconds = 60)
+
+            assertFalse(sensorRepository(broken).ingest(batch))
+
+            assertFalse(db.sensorBatchDao().isStored(batch.batchId.toString()))
+            assertEquals(emptyList<Instant>(), detectionRequests)
+        }
+
+    @Test
+    fun watchMarkIsRecordedWithoutSensorConsent() =
+        runTest {
+            // "Oznacz moment" is the patient's own input (like the phone button), not sensor data.
+            settings.update { it.copy(consents = Consents()) }
+
+            repository.mark(MomentMarkEvent(UUID.randomUUID(), t0))
+
+            assertEquals(
+                MomentSource.MANUAL,
+                moments.moments
+                    .first()
+                    .single()
+                    .source,
+            )
         }
 
     @Test

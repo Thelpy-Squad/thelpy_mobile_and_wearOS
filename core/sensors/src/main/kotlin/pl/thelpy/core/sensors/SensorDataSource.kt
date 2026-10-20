@@ -25,8 +25,9 @@ public interface SensorDataSource {
  */
 public interface SensorBatchSink {
     /**
-     * Persists [batch] idempotently by `batchId`. Returns `true` when the batch is stored (now or by an earlier call),
-     * so the source may acknowledge it to the watch; `false` when it could not be stored (the watch resends it).
+     * Persists [batch] idempotently by `batchId`. Returns `true` when the batch is handled — stored (now or by an
+     * earlier call) or deliberately discarded because the patient has not given the sensor-data consent — so the source
+     * may acknowledge it to the watch; `false` when it could not be stored (the watch resends it).
      */
     public suspend fun ingest(batch: SensorBatch): Boolean
 
