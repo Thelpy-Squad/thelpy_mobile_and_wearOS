@@ -345,7 +345,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Depends: T-031, T-032, T-033, T-034, T-035b
 - Scope: Robolectric Compose tests: (1) link → Dziś; (2) rating flow; (3) mark moment → describe → listed as described.
 - Acceptance:
-  - [ ] All 3 flows pass in `testMockDebugUnitTest`.
+  - [x] All 3 flows pass in `testMockDebugUnitTest`.
 
 ### M3-GATE PoC report
 - Depends: T-036, T-017, T-007, T-028
