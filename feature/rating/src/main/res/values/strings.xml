@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Placeholder screens (T-030); replaced by P11–P13 (T-033) and P14 (T-044). -->
+    <string name="rating_placeholder_title">Ten ekran jeszcze powstaje</string>
+    <string name="rating_placeholder_body">Ekran %1$s</string>
+
+    <string name="rating_title_feelings">Ocena dnia</string>
+    <string name="rating_title_face">Ocena dnia</string>
+    <string name="rating_title_saved">Zapisano</string>
+    <string name="rating_title_history">Historia samopoczucia</string>
+
+    <string name="rating_action_next">Dalej</string>
+    <string name="rating_action_save">Zapisz</string>
+    <string name="rating_action_history">Historia samopoczucia</string>
+    <string name="rating_action_back_to_today">Wróć do Dziś</string>
+</resources>

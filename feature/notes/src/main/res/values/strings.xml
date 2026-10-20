@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notes_title_notes">Notes</string>
+
+    <!-- Placeholder screens (T-030); replaced by P24 (T-050) and P26/P27 (T-053). -->
+    <string name="notes_placeholder_title">Ten ekran jeszcze powstaje</string>
+    <string name="notes_placeholder_body">Ekran %1$s</string>
+    <string name="notes_title_archive">Archiwum</string>
+    <string name="notes_title_session_preview">Co zobaczy terapeuta</string>
+    <string name="notes_action_archive">Archiwum</string>
+    <string name="notes_action_session_preview">Co zobaczy terapeuta</string>
+</resources>

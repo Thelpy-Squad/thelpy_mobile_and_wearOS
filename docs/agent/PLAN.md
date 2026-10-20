@@ -294,7 +294,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   `ConfigRepository`; Help & Profile reachable from every top bar; deep links scheme `thelpy://`; feature modules expose
   `xxxGraph()`; placeholder screens where features are not yet built.
 - Acceptance:
-  - [ ] Compose/Robolectric tests: no session → onboarding; session → Dziś; config without HOMEWORK hides Terapia; unknown
+  - [x] Compose/Robolectric tests: no session → onboarding; session → Dziś; config without HOMEWORK hides Terapia; unknown
         widget ignored; `thelpy://help` opens P28.
 
 ### T-031 Onboarding P01–P05

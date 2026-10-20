@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Placeholder screens (T-030); replaced by the real screens (T-031, T-043). -->
+    <string name="onboarding_placeholder_title">Ten ekran jeszcze powstaje</string>
+    <string name="onboarding_placeholder_body">Ekran %1$s</string>
+
+    <string name="onboarding_title_welcome">Powitanie</string>
+    <string name="onboarding_title_before_you_start">Zanim zaczniesz</string>
+    <string name="onboarding_title_link">Połącz z terapeutą</string>
+    <string name="onboarding_title_qr">Skanowanie QR</string>
+    <string name="onboarding_title_linked">Połączono</string>
+    <string name="onboarding_title_watch">Połącz zegarek</string>
+    <string name="onboarding_title_consents">Zgody</string>
+    <string name="onboarding_title_app_lock">Blokada aplikacji</string>
+    <string name="onboarding_title_learning">Pierwszy tydzień</string>
+
+    <string name="onboarding_action_start">Zaczynamy</string>
+    <string name="onboarding_action_next">Dalej</string>
+    <string name="onboarding_action_helplines">Zobacz numery pomocy</string>
+    <string name="onboarding_action_scan_qr">Skanuj kod QR</string>
+    <string name="onboarding_action_connect">Połącz</string>
+    <string name="onboarding_action_type_code">Wpisz kod ręcznie</string>
+    <string name="onboarding_action_data_sent">Co jest wysyłane</string>
+    <string name="onboarding_action_go_to_app">Przejdź do aplikacji</string>
+</resources>

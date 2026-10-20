@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bottom tabs (SPEC §5.1); which ones are shown comes from the therapist's config. -->
+    <string name="tab_today">Dziś</string>
+    <string name="tab_notes">Notes</string>
+    <string name="tab_therapy">Terapia</string>
+</resources>

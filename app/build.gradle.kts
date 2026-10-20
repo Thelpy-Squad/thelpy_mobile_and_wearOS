@@ -77,6 +77,7 @@ dependencies {
     implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     // Logging facade; a tree is planted in debug builds only (SPEC §12).
     implementation(libs.timber)
 }
