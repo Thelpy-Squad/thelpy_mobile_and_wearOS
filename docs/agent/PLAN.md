@@ -324,7 +324,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Depends: T-030, T-015
 - Scope: helplines from `HelplineRepository` (config or bundled fallback), `ACTION_DIAL`, chat links, offline.
 - Acceptance:
-  - [ ] Test: with network error and empty cache, the bundled list (SPEC §9.4) is shown in order with 112 first.
+  - [x] Test: with network error and empty cache, the bundled list (SPEC §9.4) is shown in order with 112 first.
 
 ### T-035a Moments PoC — simulated pipeline
 - Depends: T-026, T-061

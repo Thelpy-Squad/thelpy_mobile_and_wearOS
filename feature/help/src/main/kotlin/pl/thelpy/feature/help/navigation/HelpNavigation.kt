@@ -1,11 +1,10 @@
 package pl.thelpy.feature.help.navigation
 
-import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.navDeepLink
 import kotlinx.serialization.Serializable
-import pl.thelpy.feature.help.R
+import pl.thelpy.feature.help.HelpRoute as HelpRouteScreen
 
 public const val HELP_DEEP_LINK: String = "thelpy://help"
 
@@ -21,11 +20,6 @@ public fun NavGraphBuilder.helpGraph(onBack: () -> Unit) {
     composable<HelpRoute>(
         deepLinks = listOf(navDeepLink<HelpRoute>(basePath = HELP_DEEP_LINK)),
     ) {
-        PlaceholderScreen(
-            title = stringResource(R.string.help_title),
-            screenId = "P28",
-            onBack = onBack,
-            showTopBarActions = false,
-        )
+        HelpRouteScreen(onBack = onBack)
     }
 }
