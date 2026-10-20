@@ -274,7 +274,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   `ksp(androidx.hilt.compiler)`. Tests use `TestListenableWorkerBuilder` with a custom factory; add a `@TestInstallIn`
   WorkManager replacement (test `WorkManagerTestInitHelper`) for app-level Robolectric tests.
 - Acceptance:
-  - [ ] `work-testing` tests: sync marks rows SYNCED on 2xx, keeps PENDING on failure and retries; retention deletes >7 days.
+  - [x] `work-testing` tests: sync marks rows SYNCED on 2xx, keeps PENDING on failure and retries; retention deletes >7 days.
 
 ### T-028 Debug menu
 - Depends: T-023, T-026

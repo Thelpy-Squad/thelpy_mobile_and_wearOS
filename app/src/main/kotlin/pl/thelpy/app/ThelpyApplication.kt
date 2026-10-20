@@ -1,14 +1,31 @@
 package pl.thelpy.app
 
 import android.app.Application
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
+import pl.thelpy.core.data.work.WorkScheduler
 import timber.log.Timber
+import javax.inject.Inject
 
 @HiltAndroidApp
-internal class ThelpyApplication : Application() {
+internal class ThelpyApplication :
+    Application(),
+    Configuration.Provider {
+    @Inject
+    lateinit var workerFactory: HiltWorkerFactory
+
+    @Inject
+    lateinit var workScheduler: WorkScheduler
+
+    /** On-demand WorkManager setup with Hilt workers (the default initializer is removed in the manifest). */
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
+
     override fun onCreate() {
         super.onCreate()
         plantLoggingTrees(isDebug = BuildConfig.DEBUG)
+        workScheduler.scheduleOnAppStart()
     }
 }
 

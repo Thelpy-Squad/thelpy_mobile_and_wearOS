@@ -20,6 +20,9 @@ dependencies {
     api(project(":core:database"))
     // Fakes of the repositories (T-026) for feature tests.
     api(project(":core:data"))
+    // TestWorkManagerModule (T-027): test WorkManager with the Hilt worker factory.
+    api(libs.androidx.work.testing)
+    api(libs.androidx.hilt.work)
     // ThelpyDatabase is a RoomDatabase; InMemoryDatabaseFactory builds it with Room.
     api(libs.androidx.room.runtime)
 

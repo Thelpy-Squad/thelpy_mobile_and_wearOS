@@ -25,7 +25,12 @@ dependencies {
     // ThelpyDatabase is a RoomDatabase (cross-DAO transactions).
     implementation(libs.androidx.room.runtime)
     implementation(libs.kotlinx.serialization.json)
+    // Background work (T-027): Hilt workers, androidx.hilt compiler generates their assisted factories.
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
 
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.retrofit.kotlinx.serialization)
+    testImplementation(libs.androidx.work.testing)
 }

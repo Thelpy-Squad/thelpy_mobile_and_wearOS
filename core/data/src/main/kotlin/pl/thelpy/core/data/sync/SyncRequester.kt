@@ -1,19 +1,11 @@
 package pl.thelpy.core.data.sync
 
 import pl.thelpy.core.common.AppError
-import javax.inject.Inject
 
-/** Asks for the outbox to be uploaded soon (SPEC §11: `SyncWorker` after any outbox write). */
+/** Asks for the outbox to be uploaded soon (SPEC §11: `SyncWorker` after any outbox write; `WorkManagerScheduler`). */
 internal fun interface SyncRequester {
     fun requestSync()
 }
-
-/** Until WorkManager is wired (T-027) the outbox is only uploaded when sync is called directly. */
-internal class NoOpSyncRequester
-    @Inject
-    constructor() : SyncRequester {
-        override fun requestSync(): Unit = Unit
-    }
 
 /**
  * A failure that retrying cannot fix (the server rejected the row itself, e.g. `404 TASK_NOT_FOUND` for a task the

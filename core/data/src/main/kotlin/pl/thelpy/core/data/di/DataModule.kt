@@ -31,9 +31,7 @@ import pl.thelpy.core.data.repository.SettingsRepository
 import pl.thelpy.core.data.repository.SharedNoteSender
 import pl.thelpy.core.data.repository.TaskRepository
 import pl.thelpy.core.data.repository.WatchRepository
-import pl.thelpy.core.data.sync.NoOpSyncRequester
 import pl.thelpy.core.data.sync.RemoteSharedNoteSender
-import pl.thelpy.core.data.sync.SyncRequester
 import pl.thelpy.core.network.auth.AuthTokenStore
 import pl.thelpy.core.sensing.NaiveStressDetector
 import pl.thelpy.core.sensing.SignalPipeline
@@ -90,9 +88,6 @@ internal interface DataBindingsModule {
 
     @Binds
     fun watchRepository(impl: DefaultWatchRepository): WatchRepository
-
-    @Binds
-    fun syncRequester(impl: NoOpSyncRequester): SyncRequester
 
     /** Bound per flavor in `:app` (T-035a, T-062); absent means "no watch". */
     @BindsOptionalOf

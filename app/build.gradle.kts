@@ -77,6 +77,9 @@ dependencies {
     implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.navigation.compose)
+    // ThelpyApplication is the WorkManager Configuration.Provider with the Hilt worker factory (T-027).
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
     // Logging facade; a tree is planted in debug builds only (SPEC §12).
     implementation(libs.timber)
 }
