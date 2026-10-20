@@ -7,8 +7,11 @@ import org.junit.runner.RunWith
 import pl.thelpy.core.designsystem.component.EmotionGroupLayout
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.core.testing.captureAllVariants
+import pl.thelpy.feature.rating.history.RatingHistoryPreviewData
+import pl.thelpy.feature.rating.history.RatingHistoryScreen
+import pl.thelpy.feature.rating.history.RatingHistoryUiState
 
-/** SPEC §5.2 states of P11–P13: `src/test/screenshots/rating_<state>_{light,dark,font2x}.png`. */
+/** SPEC §5.2 states of P11–P14: `src/test/screenshots/rating_<state>_{light,dark,font2x}.png`. */
 @RunWith(AndroidJUnit4::class)
 class RatingScreenshotTest {
     @Test
@@ -49,6 +52,21 @@ class RatingScreenshotTest {
                 onProfile = {},
             )
         }
+
+    @Test
+    fun historyWeek() = capture("rating_p14_history_week") { History(RatingHistoryPreviewData.week()) }
+
+    @Test
+    fun historyMonth() = capture("rating_p14_history_month") { History(RatingHistoryPreviewData.month()) }
+
+    @Test
+    fun historyLittleData() =
+        capture("rating_p14_history_little_data") { History(RatingHistoryPreviewData.littleData()) }
+
+    @Composable
+    private fun History(state: RatingHistoryUiState) {
+        RatingHistoryScreen(state = state, onEvent = {}, onBack = {}, onHelp = {}, onProfile = {})
+    }
 
     @Composable
     private fun FeelingsStep(
