@@ -205,7 +205,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   `NotSessionDay`, `Server`, `Unknown`), `SessionCalendar` (next session, is session day, cycle boundaries, Europe/Warsaw,
   DST-safe), `weekStart(date)` (Monday).
 - Acceptance:
-  - [ ] Tests (using `TestClock` from `:core:testing-jvm`) incl. DST transitions (last Sunday of March/October) and a
+  - [x] Tests (using `TestClock` from `:core:testing-jvm`) incl. DST transitions (last Sunday of March/October) and a
         session at 17:00 vs "now" at 16:59/17:01.
 
 ### T-022 Network layer and code generation
