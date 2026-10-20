@@ -46,7 +46,24 @@ androidComponents {
             apkDirectory.set(variant.artifacts.get(SingleArtifact.APK))
             libraryFileName.set("libsqlcipher.so")
         }
+
+        // T-072: MergedManifestTest checks the merged manifest of the variant under test (exported components,
+        // permissions, backup). The test task depends on the manifest through this input.
+        val mergedManifest = MergedManifestArgument(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+        tasks.withType<Test>().named { it == "test${variantName}UnitTest" }.configureEach {
+            jvmArgumentProviders.add(mergedManifest)
+        }
     }
+}
+
+/** Passes a variant's merged manifest to its unit tests as the system property `thelpy.mergedManifest`. */
+class MergedManifestArgument(
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    val manifest: Provider<RegularFile>,
+) : CommandLineArgumentProvider {
+    override fun asArguments(): Iterable<String> =
+        listOf("-Dthelpy.mergedManifest=${manifest.get().asFile.absolutePath}")
 }
 
 /** Reads every APK of a variant and requires `lib/<abi>/<libraryFileName>` for at least one ABI. */

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.thelpy.core.designsystem.component.EmptyState
+import pl.thelpy.core.designsystem.component.SecureScreen
 import pl.thelpy.core.designsystem.component.TakeToSessionButton
 import pl.thelpy.core.designsystem.component.TensionChart
 import pl.thelpy.core.designsystem.component.ThelpyButton
@@ -61,6 +62,7 @@ internal fun MomentDetailRoute(
     modifier: Modifier = Modifier,
     viewModel: MomentDetailViewModel = hiltViewModel(),
 ) {
+    SecureScreen() // P18 is private: FLAG_SECURE (SPEC §12, T-072).
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val failed = stringResource(R.string.moments_detail_action_failed)

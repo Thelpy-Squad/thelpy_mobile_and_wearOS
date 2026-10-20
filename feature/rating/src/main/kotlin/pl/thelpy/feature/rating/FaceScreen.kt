@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import pl.thelpy.core.designsystem.component.EmotionChip
 import pl.thelpy.core.designsystem.component.FaceScale
+import pl.thelpy.core.designsystem.component.SecureScreen
 import pl.thelpy.core.designsystem.component.StepDots
 import pl.thelpy.core.designsystem.component.ThelpyButton
 import pl.thelpy.core.designsystem.component.ThelpyButtonSize
@@ -39,6 +40,7 @@ internal fun FaceRoute(
     onProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    SecureScreen() // P12 is private: FLAG_SECURE (SPEC §12, T-072).
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
