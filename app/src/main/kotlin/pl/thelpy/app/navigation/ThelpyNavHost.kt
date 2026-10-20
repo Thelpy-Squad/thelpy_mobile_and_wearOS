@@ -9,6 +9,7 @@ import androidx.navigation.compose.navigation
 import kotlinx.serialization.Serializable
 import pl.thelpy.feature.help.navigation.HelpRoute
 import pl.thelpy.feature.help.navigation.helpGraph
+import pl.thelpy.feature.moments.navigation.MomentDescribeRoute
 import pl.thelpy.feature.moments.navigation.MomentsRoute
 import pl.thelpy.feature.moments.navigation.momentsGraph
 import pl.thelpy.feature.notes.navigation.SessionPreviewRoute
@@ -57,6 +58,7 @@ internal fun ThelpyNavHost(
                 onOpenMoments = { navController.navigate(MomentsRoute) },
                 onOpenTherapy = { navController.navigateToTab(TopLevelTab.THERAPY) },
                 onOpenNotes = { navController.navigateToTab(TopLevelTab.NOTES) },
+                onDescribeMoment = { momentId -> navController.navigate(MomentDescribeRoute(momentId)) },
             )
             ratingGraph(
                 navController = navController,
