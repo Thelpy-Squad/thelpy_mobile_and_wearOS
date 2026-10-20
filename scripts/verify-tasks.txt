@@ -28,3 +28,4 @@ detektDebug
 :app:detektMockDebug
 :app:detektRemoteDebug
 lintMockDebug
+checkModuleBoundaries

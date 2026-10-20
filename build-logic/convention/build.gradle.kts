@@ -30,9 +30,16 @@ dependencies {
     compileOnly(libs.roborazzi.gradlePlugin)
     compileOnly(libs.detekt.gradlePlugin)
     compileOnly(libs.kover.gradlePlugin)
+
+    testImplementation(platform(libs.junit5.bom))
+    testImplementation(libs.junit5.jupiter)
+    testRuntimeOnly(libs.junit5.platform.launcher)
 }
 
 tasks {
+    test {
+        useJUnitPlatform()
+    }
     validatePlugins {
         enableStricterValidation = true
         failOnWarning = true
@@ -72,6 +79,10 @@ gradlePlugin {
         register("jvmLibrary") {
             id = "thelpy.jvm.library"
             implementationClass = "JvmLibraryConventionPlugin"
+        }
+        register("moduleBoundaries") {
+            id = "thelpy.module.boundaries"
+            implementationClass = "ModuleBoundariesConventionPlugin"
         }
     }
 }

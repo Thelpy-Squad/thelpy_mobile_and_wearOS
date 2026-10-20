@@ -86,8 +86,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   a feature depending on another feature or on a core module other than data/designsystem/model/common, or a JVM
   module depending on an Android module). Hook it into `check`; append it to `scripts/verify-tasks.txt`.
 - Acceptance:
-  - [ ] Task passes on the current graph.
-  - [ ] Unit test (Gradle TestKit or a plain function test of the rule engine) proves a violation is reported.
+  - [x] Task passes on the current graph.
+  - [x] Unit test (Gradle TestKit or a plain function test of the rule engine) proves a violation is reported.
 
 ### T-007 verify.sh and CI
 - Depends: T-005, T-006

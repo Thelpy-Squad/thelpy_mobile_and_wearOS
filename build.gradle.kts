@@ -15,6 +15,8 @@ plugins {
     alias(libs.plugins.detekt) apply false
     alias(libs.plugins.spotless)
     alias(libs.plugins.openapi.generator) apply false
+    // `checkModuleBoundaries` (T-006): production project dependencies vs. the graph in CLAUDE.md.
+    id("thelpy.module.boundaries")
 }
 
 // Formatting for the whole repository (T-005): one root `spotlessCheck` / `spotlessApply`.

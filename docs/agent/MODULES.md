@@ -1,7 +1,8 @@
 # Modules
 
 Hand-written (T-003). Source: SPEC §2.1 (modules, packages) and CLAUDE.md "Architecture" (allowed dependencies).
-`checkModuleBoundaries` (T-006) enforces the dependency rules on production configurations
+`checkModuleBoundaries` (T-006; rules in `build-logic/.../boundaries/ModuleBoundaries.kt`, keep in sync with
+this file) enforces the dependency rules on production configurations
 (`api`, `implementation`, `compileOnly`, `runtimeOnly` and variant/flavor forms). Test configurations may use
 `:core:testing*`.
 
