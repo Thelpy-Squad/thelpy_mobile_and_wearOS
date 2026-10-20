@@ -28,10 +28,10 @@ Update this file in the last commit of every task.
 | T-021 | Common utilities | done | 2026-10-20 | `:core:common`: `@IoDispatcher`/`@DefaultDispatcher`, `AppError` + `toAppError()`/`appResultOf`, Warsaw clock helpers, `weekStart`, `SessionCalendar`/`Cycle`; new lib `javax.inject` (api). D-016. Commit e253fe5; merged at 02e0d80, gate green. |
 | T-022 | Network layer and code generation | done | 2026-10-20 | `:core:network`: openapi-generator DTOs + API interfaces (generated into build/), hand-built Retrofit/OkHttp, `AuthTokenStore` interface, single-flight token refresh, `AuthEvents.sessionExpired`, Problem JSON → `AppError`. MockWebServer tests. OkHttp 5.4.0 (5.5.0 needs compileSdk 37). D-020. Commit 6214aef. |
 | T-023 | MockInterceptor and fixtures | done | 2026-10-20 | `:app/src/mock` MockInterceptor + P-27 fixtures (`<name>.<status>.json`, scenarios incl. `session-day`, `server-error`), `K7M4QX`→200, `EXP123`→410; strict-decode test over every fixture × 5 clocks (both DST changes). Contract unchanged and now frozen (B-001). D-021. Commit 8218d19; merged fef8754, gate green. |
-| T-024 | DataStore and crypto | todo | | |
-| T-025 | Room database | todo | | |
-| T-026 | Repositories | todo | | |
-| T-027 | Workers | todo | | |
+| T-024 | DataStore and crypto | done | 2026-10-20 | `:core:datastore`: encrypted session + settings JSON documents on Okio storage, `KeystoreCryptoProvider` (AES-256-GCM, version+IV+ciphertext), undecryptable file → signed-out defaults; lib `datastore-core-okio`. D-025. Commit c018b8d. |
+| T-025 | Room database | done | 2026-10-20 | `:core:database`: Room schema v1 (exported in `core/database/schemas/`), DAOs, `DatabaseFactory` (SQLCipher-ready seam). D-025. Commit 8e5e9c3. |
+| T-026 | Repositories | done | 2026-10-20 | `:core:data` repositories (Session, Settings, Config, Helpline, Rating, Task, Notes, Moment, Sensor, Watch), outbox uploaders, `AuthTokenStore` impl, fakes + P-27 `TestData` in `:core:testing`; `AppSettings`/`Consents`/notes models moved to `:core:model`. D-026. Commit 30128be. |
+| T-027 | Workers | done | 2026-10-20 | WorkManager workers + `WorkScheduler` (outbox upload, config/tasks refresh, retention), no expedited work (API 30), hilt-work. D-026. Commit 2dd038e; merged ff60307, gate green. |
 | T-028 | Debug menu | todo | | |
 | T-030 | Navigation | todo | | |
 | T-031 | Onboarding P01–P05 | todo | | |
