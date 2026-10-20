@@ -231,9 +231,9 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   only), `DebugControls` interface in `:app/src/main` with the mock implementation and a no-op in `src/remote`.
   Remote flavor binds the real client.
 - Acceptance:
-  - [ ] Strict-decode test (in `:app/src/testMock`) for every fixture in every scenario passes.
-  - [ ] Link: `K7M4QX` → 200, `EXP123` → 410, other → 404.
-  - [ ] Unknown widget `MEDITATION_V2` present in default config fixture.
+  - [x] Strict-decode test (in `:app/src/testMock`) for every fixture in every scenario passes.
+  - [x] Link: `K7M4QX` → 200, `EXP123` → 410, other → 404.
+  - [x] Unknown widget `MEDITATION_V2` present in default config fixture.
 
 ### T-024 DataStore and crypto
 - Depends: T-021
