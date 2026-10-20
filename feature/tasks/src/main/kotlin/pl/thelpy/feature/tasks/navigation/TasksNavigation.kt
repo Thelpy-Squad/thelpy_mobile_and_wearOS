@@ -1,19 +1,21 @@
 package pl.thelpy.feature.tasks.navigation
 
-import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.navDeepLink
-import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
-import pl.thelpy.feature.tasks.R
+import pl.thelpy.feature.tasks.task.TaskRoute as TaskDestination
+import pl.thelpy.feature.tasks.therapy.TherapyRoute as TherapyDestination
 
 /** P21 Terapia: bottom tab, shown when HOMEWORK is enabled (T-041). */
 @Serializable
 public data object TherapyRoute
 
-/** P22 Zadanie (T-041); deep link `thelpy://task/{taskId}` (task reminder, T-042). */
+/**
+ * P22 Zadanie (T-041); deep link `thelpy://task/{taskId}` (task reminder, T-042). The ViewModel reads [taskId] from
+ * the `SavedStateHandle` by this property name.
+ */
 @Serializable
 public data class TaskRoute(
     val taskId: String,
@@ -30,24 +32,20 @@ public fun NavGraphBuilder.tasksGraph(
     onOpenSessionPreview: () -> Unit,
 ) {
     composable<TherapyRoute> {
-        PlaceholderScreen(
-            title = stringResource(R.string.tasks_title_therapy),
-            screenId = "P21",
-            large = true,
-            onHelp = onOpenHelp,
-            onProfile = onOpenProfile,
-            actions = listOf(placeholderAction(R.string.tasks_action_session_preview, onOpenSessionPreview)),
+        TherapyDestination(
+            onOpenTask = { taskId -> navController.navigate(TaskRoute(taskId)) },
+            onOpenSessionPreview = onOpenSessionPreview,
+            onOpenHelp = onOpenHelp,
+            onOpenProfile = onOpenProfile,
         )
     }
     composable<TaskRoute>(
         deepLinks = listOf(navDeepLink<TaskRoute>(basePath = TASK_DEEP_LINK)),
-    ) { entry ->
-        PlaceholderScreen(
-            title = stringResource(R.string.tasks_title_task),
-            screenId = "P22 · ${entry.toRoute<TaskRoute>().taskId}",
+    ) {
+        TaskDestination(
             onBack = { navController.popBackStack() },
-            onHelp = onOpenHelp,
-            onProfile = onOpenProfile,
+            onOpenHelp = onOpenHelp,
+            onOpenProfile = onOpenProfile,
         )
     }
 }

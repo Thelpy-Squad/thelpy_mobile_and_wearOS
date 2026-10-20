@@ -1,10 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tasks_title_therapy">Terapia</string>
-
-    <!-- Placeholder screens (T-030); replaced by P21/P22 (T-041). -->
-    <string name="tasks_placeholder_title">Ten ekran jeszcze powstaje</string>
-    <string name="tasks_placeholder_body">Ekran %1$s</string>
     <string name="tasks_title_task">Zadanie</string>
     <string name="tasks_action_session_preview">Co zobaczy terapeuta</string>
+
+    <!-- P21 Terapia. -->
+    <string name="tasks_section_homework">Zadania domowe</string>
+    <string name="tasks_progress_today">Zrobione dziś: %1$d z %2$d</string>
+    <string name="tasks_all_done_today">Na dziś wszystko zrobione</string>
+    <string name="tasks_empty_title">Nie ma jeszcze zadań</string>
+    <string name="tasks_empty_body">Zadania od terapeuty pojawią się tutaj.</string>
+    <string name="tasks_therapy_ended">Terapia została zakończona. Twoje dane są tylko do odczytu.</string>
+    <string name="tasks_save_failed">Nie udało się zapisać. Spróbuj ponownie.</string>
+
+    <!-- Session card (C15): relative label of the next session. -->
+    <string name="tasks_session_today">dziś</string>
+    <string name="tasks_session_tomorrow">jutro</string>
+    <plurals name="tasks_session_in_days">
+        <item quantity="one">za %d dzień</item>
+        <item quantity="few">za %d dni</item>
+        <item quantity="many">za %d dni</item>
+        <item quantity="other">za %d dnia</item>
+    </plurals>
+
+    <!-- Recurrence and reminder line of a task. -->
+    <string name="tasks_recurrence_daily">Codziennie</string>
+    <string name="tasks_recurrence_once">Jednorazowe</string>
+    <string name="task_waiting">Czeka do %1$s</string>
+    <string name="tasks_reminder">Przypomnienie %1$s</string>
+    <string name="tasks_day_mon">pn</string>
+    <string name="tasks_day_tue">wt</string>
+    <string name="tasks_day_wed">śr</string>
+    <string name="tasks_day_thu">czw</string>
+    <string name="tasks_day_fri">pt</string>
+    <string name="tasks_day_sat">sob</string>
+    <string name="tasks_day_sun">nd</string>
+
+    <!-- P22 Zadanie. -->
+    <string name="tasks_week_title">W tym tygodniu</string>
+    <string name="tasks_week_day_done">%1$s: zrobione</string>
+    <string name="tasks_week_day_planned">%1$s: zaplanowane</string>
+    <string name="tasks_week_day_free">%1$s: bez zadania</string>
+    <string name="tasks_note_label">Notatka (opcjonalnie)</string>
+    <string name="tasks_note_hint">Notatka trafi do terapeuty razem z informacją, że zadanie jest zrobione.</string>
+    <string name="tasks_done_action">Zrobione</string>
+    <string name="tasks_done_today">Zrobione dziś</string>
+    <string name="tasks_done_on">Zrobione %1$s</string>
+    <string name="tasks_not_found_title">Tego zadania już nie ma</string>
+    <string name="tasks_not_found_body">Terapeuta mógł zmienić listę zadań. Aktualne zadania są w zakładce Terapia.</string>
 </resources>

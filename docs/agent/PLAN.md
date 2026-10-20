@@ -381,7 +381,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: Terapia tab, task detail, completion with optional note → outbox → `SyncWorker`; recurring logic (due today if day
   matches; once-task due date and "Czeka do …" state).
 - Acceptance:
-  - [ ] Tests for "due today" logic across all kinds; screenshots P21 (3 states), P22 (2 states).
+  - [x] Tests for "due today" logic across all kinds; screenshots P21 (3 states), P22 (2 states).
 
 ### T-042 Notifications and reminders
 - Depends: T-041
