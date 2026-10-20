@@ -1,0 +1,14 @@
+{
+    "description": "2 h rest as baseline, then 1 h with two seated stress episodes (5 and 6 min)",
+    "detectFrom": "2026-03-02T10:00:00Z",
+    "baseline": null,
+    "toleranceSeconds": 120,
+    "candidates": [
+        {
+            "startedAt": "2026-03-02T10:15:00Z"
+        },
+        {
+            "startedAt": "2026-03-02T10:40:00Z"
+        }
+    ]
+}

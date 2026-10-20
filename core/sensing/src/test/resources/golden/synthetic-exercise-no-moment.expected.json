@@ -1,0 +1,7 @@
+{
+    "description": "2 h rest as baseline, then 40 min with 15 min of exercise (high HR, low RMSSD, motion)",
+    "detectFrom": "2026-03-02T10:00:00Z",
+    "baseline": null,
+    "toleranceSeconds": 120,
+    "candidates": []
+}
