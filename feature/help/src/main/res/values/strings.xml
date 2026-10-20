@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_title">Pomoc w kryzysie</string>
+
+    <!-- Placeholder screen (T-030); replaced by P28 (T-034). -->
+    <string name="help_placeholder_title">Ten ekran jeszcze powstaje</string>
+    <string name="help_placeholder_body">Ekran %1$s</string>
+</resources>

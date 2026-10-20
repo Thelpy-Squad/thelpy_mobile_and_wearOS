@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_title">Dziś</string>
+
+    <!-- Placeholder screen (T-030); replaced by P10 (T-032). -->
+    <string name="today_placeholder_title">Ten ekran jeszcze powstaje</string>
+    <string name="today_placeholder_body">Ekran %1$s</string>
+    <string name="today_action_rating">Oceń dzień</string>
+    <string name="today_action_moments">Momenty</string>
+    <string name="today_action_therapy">Terapia</string>
+    <string name="today_action_notes">Notes</string>
+</resources>
