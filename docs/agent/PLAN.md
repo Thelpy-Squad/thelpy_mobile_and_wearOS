@@ -48,8 +48,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   with a note) with package dirs, minimal `AndroidManifest.xml` where needed, one placeholder class each, and wire
   dependencies per CLAUDE.md.
 - Acceptance:
-  - [ ] `./gradlew assemble` builds all modules; every convention plugin is applied by at least one module.
-  - [ ] `docs/agent/MODULES.md` lists modules and allowed dependencies (generated or hand-written).
+  - [x] `./gradlew assemble` builds all modules; every convention plugin is applied by at least one module.
+  - [x] `docs/agent/MODULES.md` lists modules and allowed dependencies (generated or hand-written).
 
 ### T-004 Flavors, BuildConfig, manifest baseline
 - Depends: T-003

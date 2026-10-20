@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Baseline only; application class, activity and security attributes come in T-004/T-009. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application android:label="Thelpy" />
+
+</manifest>

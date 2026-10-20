@@ -16,3 +16,4 @@
 #   assembleRemoteDebug
 help
 :build-logic:convention:check
+assembleDebug
