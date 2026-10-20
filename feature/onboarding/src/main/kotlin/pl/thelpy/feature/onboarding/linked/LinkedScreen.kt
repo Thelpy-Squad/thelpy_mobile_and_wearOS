@@ -36,7 +36,7 @@ import pl.thelpy.feature.onboarding.ui.OnboardingScaffold
 /** Test tag of one widget row of P05 (UI test: four widgets for persona P-27). */
 internal const val LINKED_WIDGET_ROW_TAG: String = "onboarding_linked_widget"
 
-/** P05 route: [onNext] continues the onboarding (until T-043: finishes it). */
+/** P05 route: [onNext] continues the onboarding with the setup (P06). */
 @Composable
 internal fun LinkedScreenRoute(
     onNext: () -> Unit,

@@ -1,17 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Placeholder screens (T-030); replaced by the real screens of T-043 (P06–P09). -->
-    <string name="onboarding_placeholder_title">Ten ekran jeszcze powstaje</string>
-    <string name="onboarding_placeholder_body">Ekran %1$s</string>
-
-    <string name="onboarding_title_watch">Połącz zegarek</string>
-    <string name="onboarding_title_consents">Zgody</string>
-    <string name="onboarding_title_app_lock">Blokada aplikacji</string>
-    <string name="onboarding_title_learning">Pierwszy tydzień</string>
-
     <string name="onboarding_action_next">Dalej</string>
-    <string name="onboarding_action_data_sent">Co jest wysyłane</string>
-    <string name="onboarding_action_go_to_app">Przejdź do aplikacji</string>
 
     <!-- P01 Powitanie (T-031) -->
     <string name="onboarding_welcome_wordmark" translatable="false">Thelpy</string>
@@ -61,4 +50,51 @@
     <string name="onboarding_widget_homework_body">Ćwiczenia ustalone na sesji. Możesz zaznaczać, co udało się zrobić.</string>
     <string name="onboarding_widget_notes_title">Notes</string>
     <string name="onboarding_widget_notes_body">Miejsce na myśli przed sesją. Terapeuta zobaczy notatkę tylko wtedy, gdy ją udostępnisz.</string>
+    <!-- P06 Połącz zegarek (T-043) -->
+    <string name="onboarding_watch_title">Połącz zegarek</string>
+    <string name="onboarding_watch_intro">Zegarek zauważa chwile, gdy ciało jest bardziej spięte. Dane z zegarka przetwarza tylko ten telefon.</string>
+    <string name="onboarding_watch_steps_title">Jak połączyć</string>
+    <string name="onboarding_watch_step_pair">Sparuj zegarek z telefonem w aplikacji Galaxy Wearable.</string>
+    <string name="onboarding_watch_step_install">Zainstaluj Thelpy na zegarku.</string>
+    <string name="onboarding_watch_step_wear">Załóż zegarek i trzymaj go blisko telefonu.</string>
+    <string name="onboarding_watch_searching">Szukamy zegarka…</string>
+    <string name="onboarding_watch_connected">Połączono: %1$s</string>
+    <string name="onboarding_watch_not_found_title">Nie widzimy zegarka</string>
+    <string name="onboarding_watch_not_found_body">Możesz połączyć go później w Profilu. Do tego czasu oznaczasz momenty ręcznie.</string>
+    <string name="onboarding_watch_search_again">Szukaj ponownie</string>
+    <string name="onboarding_watch_skip">Pomiń na razie</string>
+
+    <!-- P07 Zgody (T-043) -->
+    <string name="onboarding_consents_title">Zgody</string>
+    <string name="onboarding_consents_intro">Ty decydujesz, na co się zgadzasz. Każdą zgodę możesz później zmienić w Profilu.</string>
+    <string name="onboarding_consent_notifications">Powiadomienia</string>
+    <string name="onboarding_consent_notifications_body">Przypomnienia o ocenie dnia i zadaniach. Na ekranie blokady nie widać ich treści.</string>
+    <string name="onboarding_consent_notifications_blocked">Powiadomienia są wyłączone w ustawieniach telefonu. Możesz je włączyć tam w każdej chwili.</string>
+    <string name="onboarding_consent_open_settings">Otwórz ustawienia</string>
+    <string name="onboarding_consent_sensor_data">Dane z czujników</string>
+    <string name="onboarding_consent_sensor_data_body">Tętno i ruch z zegarka. Przetwarzane tylko na telefonie.</string>
+    <string name="onboarding_consent_moment_counters">Liczniki momentów na serwerze</string>
+    <string name="onboarding_consent_moment_counters_body">Tylko liczba i pora dnia, bez treści; terapeuta widzi je w dniu sesji.</string>
+    <string name="onboarding_consents_data_sent">Co jest wysyłane</string>
+
+    <!-- P08 Blokada aplikacji (T-043; enforcement T-071) -->
+    <string name="onboarding_app_lock_title">Blokada aplikacji</string>
+    <string name="onboarding_app_lock_intro">Notatki i oceny są tylko dla Ciebie. Blokada chroni je, gdy ktoś inny weźmie telefon.</string>
+    <string name="onboarding_app_lock_toggle">Odblokowanie przy otwarciu</string>
+    <string name="onboarding_app_lock_toggle_body">Odciskiem palca, twarzą albo blokadą ekranu telefonu. Także po 5 minutach w tle.</string>
+    <string name="onboarding_app_lock_no_device_lock">Telefon nie ma ustawionej blokady ekranu. Bez niej Thelpy nie poprosi o odblokowanie.</string>
+    <string name="onboarding_app_lock_set_device_lock">Ustaw blokadę ekranu</string>
+
+    <!-- P09 Pierwszy tydzień (T-043) -->
+    <string name="onboarding_learning_title">Pierwszy tydzień</string>
+    <plurals name="onboarding_learning_banner">
+        <item quantity="one">Przez %d dzień zegarek poznaje Twój spokój.</item>
+        <item quantity="few">Przez %d dni zegarek poznaje Twój spokój.</item>
+        <item quantity="many">Przez %d dni zegarek poznaje Twój spokój.</item>
+        <item quantity="other">Przez %d dni zegarek poznaje Twój spokój.</item>
+    </plurals>
+    <string name="onboarding_learning_manual">W tym czasie Thelpy nie pyta o momenty. Gdy coś się dzieje, oznacz moment ręcznie przyciskiem „Oznacz moment”.</string>
+    <string name="onboarding_learning_after">Potem Thelpy czasem zapyta, co się działo, gdy ciało było bardziej spięte. Ty decydujesz, czy odpowiesz.</string>
+    <string name="onboarding_learning_no_watch">Tydzień poznawania zacznie się, gdy zegarek prześle pierwsze dane. Zegarek i dane z czujników włączysz w Profilu.</string>
+    <string name="onboarding_learning_go_to_app">Przejdź do aplikacji</string>
 </resources>

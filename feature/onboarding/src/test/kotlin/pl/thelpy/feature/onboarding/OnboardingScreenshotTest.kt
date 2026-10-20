@@ -9,8 +9,15 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
+import pl.thelpy.core.model.Consents
 import pl.thelpy.core.testing.captureAllVariants
+import pl.thelpy.feature.onboarding.applock.AppLockScreen
+import pl.thelpy.feature.onboarding.applock.AppLockUiState
 import pl.thelpy.feature.onboarding.beforeyoustart.BeforeYouStartScreen
+import pl.thelpy.feature.onboarding.consents.ConsentsScreen
+import pl.thelpy.feature.onboarding.consents.ConsentsUiState
+import pl.thelpy.feature.onboarding.learning.LearningScreen
+import pl.thelpy.feature.onboarding.learning.LearningUiState
 import pl.thelpy.feature.onboarding.link.LinkError
 import pl.thelpy.feature.onboarding.link.LinkScreen
 import pl.thelpy.feature.onboarding.link.LinkUiState
@@ -19,11 +26,14 @@ import pl.thelpy.feature.onboarding.linked.LinkedScreen
 import pl.thelpy.feature.onboarding.linked.LinkedUiState
 import pl.thelpy.feature.onboarding.qr.QrScanScreen
 import pl.thelpy.feature.onboarding.qr.QrScanState
+import pl.thelpy.feature.onboarding.watch.WatchScreen
+import pl.thelpy.feature.onboarding.watch.WatchUiState
 import pl.thelpy.feature.onboarding.welcome.WelcomeScreen
 
 /**
- * T-031 baselines: every state SPEC §5.2 lists for P01–P05 (plus P03 connection error and P05 loading/error), each in
- * light, dark and font scale 2: `src/test/screenshots/onboarding_<screen>_<state>_<variant>.png`.
+ * T-031/T-043 baselines: every state SPEC §5.2 lists for P01–P09 (plus P03 connection error, P05 loading/error, P07
+ * blocked notifications, P08 off, P09 without a watch), each in light, dark and font scale 2:
+ * `src/test/screenshots/onboarding_<screen>_<state>_<variant>.png`.
  */
 @RunWith(AndroidJUnit4::class)
 internal class OnboardingScreenshotTest {
@@ -96,6 +106,56 @@ internal class OnboardingScreenshotTest {
     @Test
     fun p05Error() = capture("onboarding_p05_linked_error") { Linked(LinkedUiState.Error) }
 
+    @Test
+    fun p06Searching() = capture("onboarding_p06_watch_searching") { Watch(WatchUiState.Searching) }
+
+    @Test
+    fun p06Connected() = capture("onboarding_p06_watch_connected") { Watch(WatchUiState.Connected("Galaxy Watch8")) }
+
+    @Test
+    fun p06NotFound() = capture("onboarding_p06_watch_not_found") { Watch(WatchUiState.NotFound) }
+
+    @Test
+    fun p07Default() = capture("onboarding_p07_consents_default") { ConsentScreen(ConsentsUiState.Content(Consents())) }
+
+    @Test
+    fun p07AllOn() =
+        capture("onboarding_p07_consents_all_on") {
+            ConsentScreen(
+                ConsentsUiState.Content(Consents(notifications = true, sensorData = true, momentCounters = true)),
+            )
+        }
+
+    @Test
+    fun p07NotificationsBlocked() =
+        capture("onboarding_p07_consents_notifications_blocked") {
+            ConsentScreen(ConsentsUiState.Content(Consents(sensorData = true), notificationsBlocked = true))
+        }
+
+    @Test
+    fun p08Choose() = capture("onboarding_p08_app_lock_choose") { AppLock(AppLockUiState.Content(enabled = true)) }
+
+    @Test
+    fun p08Off() = capture("onboarding_p08_app_lock_off") { AppLock(AppLockUiState.Content(enabled = false)) }
+
+    @Test
+    fun p08SetDeviceLock() =
+        capture("onboarding_p08_app_lock_set_device_lock") {
+            AppLock(AppLockUiState.Content(enabled = true, deviceLockSet = false))
+        }
+
+    @Test
+    fun p09Default() =
+        capture("onboarding_p09_learning_default") {
+            LearningScreen(state = LearningUiState.Content(learningDays = 7, watchReady = true), onEvent = {})
+        }
+
+    @Test
+    fun p09NoWatch() =
+        capture("onboarding_p09_learning_no_watch") {
+            LearningScreen(state = LearningUiState.Content(learningDays = 7, watchReady = false), onEvent = {})
+        }
+
     private fun capture(
         name: String,
         content: @Composable () -> Unit,
@@ -127,5 +187,28 @@ internal class OnboardingScreenshotTest {
     @Composable
     private fun Linked(state: LinkedUiState) {
         LinkedScreen(state = state, onEvent = {}, onNext = {})
+    }
+
+    @Composable
+    private fun Watch(state: WatchUiState) {
+        WatchScreen(state = state, onEvent = {}, onNext = {})
+    }
+
+    @Composable
+    private fun ConsentScreen(state: ConsentsUiState) {
+        ConsentsScreen(
+            state = state,
+            onEvent = {},
+            onNotificationsChange = {},
+            onOpenNotificationSettings = {},
+            onOpenDataInfo = {},
+            onBack = {},
+            onNext = {},
+        )
+    }
+
+    @Composable
+    private fun AppLock(state: AppLockUiState) {
+        AppLockScreen(state = state, onEvent = {}, onOpenSecuritySettings = {}, onBack = {}, onNext = {})
     }
 }

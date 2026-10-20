@@ -28,6 +28,7 @@ import pl.thelpy.app.mock.MockScenario
 import pl.thelpy.app.mock.MockSettings
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.SessionRepository
+import pl.thelpy.core.data.repository.SettingsRepository
 import javax.inject.Inject
 
 /**
@@ -47,6 +48,9 @@ internal class AppNavigationTest {
 
     @Inject
     lateinit var sessionRepository: SessionRepository
+
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
 
     @Inject
     lateinit var configRepository: ConfigRepository
@@ -150,6 +154,7 @@ internal class AppNavigationTest {
     private fun linkPersona() {
         runBlocking {
             sessionRepository.link("K7M4QX").getOrThrow()
+            settingsRepository.update { it.copy(onboardingCompleted = true) }
             configRepository.refresh().getOrThrow()
         }
     }

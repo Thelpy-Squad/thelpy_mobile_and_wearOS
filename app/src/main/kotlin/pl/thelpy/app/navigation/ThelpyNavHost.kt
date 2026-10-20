@@ -7,6 +7,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.navigation
 import kotlinx.serialization.Serializable
+import pl.thelpy.app.AppStart
 import pl.thelpy.feature.help.navigation.HelpRoute
 import pl.thelpy.feature.help.navigation.helpGraph
 import pl.thelpy.feature.moments.list.MomentsTabContent
@@ -20,6 +21,7 @@ import pl.thelpy.feature.notes.navigation.notesGraph
 import pl.thelpy.feature.notes.navigation.showNotesTab
 import pl.thelpy.feature.onboarding.navigation.LinkRoute
 import pl.thelpy.feature.onboarding.navigation.OnboardingGraph
+import pl.thelpy.feature.onboarding.navigation.OnboardingSetupGraph
 import pl.thelpy.feature.onboarding.navigation.onboardingGraph
 import pl.thelpy.feature.rating.navigation.RatingGraph
 import pl.thelpy.feature.rating.navigation.ratingGraph
@@ -33,19 +35,24 @@ import pl.thelpy.feature.today.navigation.todayGraph
 /**
  * The app's navigation graph (docs/agent/NAVIGATION.md): onboarding, the main graph and Help (P28) on the root so it is
  * reachable with and without a session. Features never navigate to each other; every cross-feature exit is wired here.
- * [startInMain] is fixed for the lifetime of the host; later session changes are handled by [navigateToOnboarding].
+ * [start] is fixed for the lifetime of the host; later session changes are handled by [navigateToOnboarding].
  */
 @Composable
 internal fun ThelpyNavHost(
     navController: NavHostController,
-    startInMain: Boolean,
+    start: AppStart,
     modifier: Modifier = Modifier,
 ) {
     val openHelp = { navController.navigate(HelpRoute) { launchSingleTop = true } }
     val openProfile = { navController.navigate(ProfileRoute) { launchSingleTop = true } }
     NavHost(
         navController = navController,
-        startDestination = if (startInMain) MainGraph else OnboardingGraph,
+        startDestination =
+            when (start) {
+                AppStart.ONBOARDING -> OnboardingGraph
+                AppStart.SETUP -> OnboardingSetupGraph
+                AppStart.MAIN -> MainGraph
+            },
         modifier = modifier,
     ) {
         onboardingGraph(
@@ -118,7 +125,7 @@ internal fun NavController.navigateToNotesTab(tab: NotesTab) {
     showNotesTab(tab)
 }
 
-/** Onboarding finished: Dziś becomes the only entry (back leaves the app). */
+/** Onboarding completed (P09): Dziś becomes the only entry (back leaves the app). */
 internal fun NavController.navigateToMain() {
     navigate(MainGraph) {
         popUpTo(graph.id) { inclusive = true }
@@ -133,8 +140,13 @@ internal fun NavController.navigateToOnboarding(sessionExpired: Boolean) {
     }
 }
 
-/** Whether any entry of the back stack belongs to the main graph (also after a deep link without a session). */
-internal fun NavController.hasMainGraphInBackStack(): Boolean = runCatching { getBackStackEntry<MainGraph>() }.isSuccess
+/**
+ * Whether any entry of the back stack needs a session: the main graph (also after a deep link without a session) or the
+ * onboarding setup P06–P09.
+ */
+internal fun NavController.hasSessionGraphInBackStack(): Boolean =
+    runCatching { getBackStackEntry<MainGraph>() }.isSuccess ||
+        runCatching { getBackStackEntry<OnboardingSetupGraph>() }.isSuccess
 
 /** Whether P03 is on the back stack (the expired-session landing, or the user is already linking again). */
 internal fun NavController.hasLinkScreenInBackStack(): Boolean =
