@@ -1,0 +1,5 @@
+# Code owners (T-061). `@thelpy/team` is a placeholder handle: replace it with the real GitHub team.
+# The algorithm internals of :core:sensing and the Wear OS app :wear belong to the team (CLAUDE.md).
+
+/core/sensing/ @thelpy/team
+/wear/ @thelpy/team

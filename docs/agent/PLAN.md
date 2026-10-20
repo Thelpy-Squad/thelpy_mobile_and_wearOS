@@ -468,7 +468,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   golden-test runner over `src/test/resources/golden/*.csv` + `.expected.json`, two synthetic vectors, `README.md` in
   `:core:sensing` explaining how the team adds vectors and swaps the implementation (Hilt binding in `:core:data`).
 - Acceptance:
-  - [ ] Golden tests pass; CODEOWNERS entry for `:core:sensing` and `:wear` (team placeholder handle `@thelpy/team`).
+  - [x] Golden tests pass; CODEOWNERS entry for `:core:sensing` and `:wear` (team placeholder handle `@thelpy/team`).
 
 ### T-062 Wear data receiver
 - Depends: T-026, T-020
