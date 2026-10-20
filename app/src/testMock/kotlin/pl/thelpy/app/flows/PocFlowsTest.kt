@@ -94,9 +94,6 @@ internal class PocFlowsTest {
     lateinit var simulator: SimulatedSensorSource
 
     @Inject
-    lateinit var settingsRepository: SettingsRepository
-
-    @Inject
     lateinit var workManager: WorkManager
 
     @Inject
