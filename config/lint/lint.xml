@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Android Lint config for every module (T-005). Category ids raise the whole category. -->
+<lint>
+    <issue id="Accessibility" severity="error" />
+    <issue id="Security" severity="error" />
+    <!-- Versions are pinned on purpose (D-004: AGP 8 line, compileSdk 36); these checks also hit the network. -->
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+</lint>

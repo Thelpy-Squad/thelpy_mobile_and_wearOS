@@ -11,6 +11,8 @@ room = "2.8.5"
 roborazzi = "1.76.0"
 kover = "0.9.11"
 detekt = "1.23.8"
+# Kotlin embedded in detekt 1.23.8; its own classpath is pinned to it (D-004, T-005).
+detektKotlin = "2.0.21"
 composeRules = "0.4.28"
 spotless = "8.10.4"
 ktlint = "1.8.0"

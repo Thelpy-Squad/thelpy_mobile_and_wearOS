@@ -1,0 +1,7 @@
+# LF everywhere (matches .editorconfig and Spotless lineEndings = UNIX, T-005), regardless of core.autocrlf.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary
+*.webp binary
+*.ttf binary

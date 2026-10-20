@@ -13,6 +13,26 @@ plugins {
     alias(libs.plugins.roborazzi) apply false
     alias(libs.plugins.kover) apply false
     alias(libs.plugins.detekt) apply false
-    alias(libs.plugins.spotless) apply false
+    alias(libs.plugins.spotless)
     alias(libs.plugins.openapi.generator) apply false
+}
+
+// Formatting for the whole repository (T-005): one root `spotlessCheck` / `spotlessApply`.
+spotless {
+    val ktlintVersion = libs.versions.ktlint.get()
+    // Explicit roots: walking `.gradle/` or `build/` breaks the configuration cache (locked files).
+    val roots = listOf("app", "core", "feature", "build-logic")
+    val excludes = listOf("**/build/**", "**/generated/**")
+    // .editorconfig mandates LF; also avoids git-attributes lookups during configuration.
+    lineEndings = com.diffplug.spotless.LineEnding.UNIX
+    kotlin {
+        target(roots.map { "$it/**/*.kt" })
+        targetExclude(excludes)
+        ktlint(ktlintVersion)
+    }
+    kotlinGradle {
+        target(listOf("*.gradle.kts") + roots.map { "$it/**/*.gradle.kts" })
+        targetExclude(excludes)
+        ktlint(ktlintVersion)
+    }
 }

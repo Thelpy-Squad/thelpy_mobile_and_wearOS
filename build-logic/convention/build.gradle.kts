@@ -28,6 +28,8 @@ dependencies {
     compileOnly(libs.hilt.gradlePlugin)
     compileOnly(libs.room.gradlePlugin)
     compileOnly(libs.roborazzi.gradlePlugin)
+    compileOnly(libs.detekt.gradlePlugin)
+    compileOnly(libs.kover.gradlePlugin)
 }
 
 tasks {

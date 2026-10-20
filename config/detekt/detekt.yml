@@ -1,0 +1,57 @@
+# detekt configuration (T-005). Builds upon detekt's default config; only overrides live here.
+# Formatting is Spotless/ktlint's job, so detekt-formatting is not used.
+
+style:
+  ForbiddenImport:
+    active: true
+    imports:
+      - value: 'android.util.Log'
+        reason: 'No Log.* calls (SPEC §12). Use Timber, which is planted in debug builds only.'
+      - value: 'kotlinx.coroutines.GlobalScope'
+        reason: 'Never GlobalScope (CLAUDE.md). Use an injected or lifecycle-bound scope.'
+  ForbiddenMethodCall:
+    active: true
+    methods:
+      - value: 'kotlin.io.print'
+        reason: 'No console output in the app.'
+      - value: 'kotlin.io.println'
+        reason: 'No console output in the app.'
+      - value: 'java.time.Instant.now()'
+        reason: 'Inject java.time.Clock and call Instant.now(clock) (CLAUDE.md).'
+      - value: 'java.time.LocalDate.now()'
+        reason: 'Inject java.time.Clock and call LocalDate.now(clock) (CLAUDE.md).'
+      - value: 'android.util.Log.v'
+        reason: 'No Log.* calls (SPEC §12).'
+      - value: 'android.util.Log.d'
+        reason: 'No Log.* calls (SPEC §12).'
+      - value: 'android.util.Log.i'
+        reason: 'No Log.* calls (SPEC §12).'
+      - value: 'android.util.Log.w'
+        reason: 'No Log.* calls (SPEC §12).'
+      - value: 'android.util.Log.e'
+        reason: 'No Log.* calls (SPEC §12).'
+      - value: 'android.util.Log.wtf'
+        reason: 'No Log.* calls (SPEC §12).'
+  MagicNumber:
+    # Previews and Compose code use literal sizes and sample values.
+    ignoreAnnotated: ['Preview', 'Composable']
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview']
+
+naming:
+  FunctionNaming:
+    # Composables are PascalCase.
+    ignoreAnnotated: ['Composable']
+  TopLevelPropertyNaming:
+    constantPattern: '[A-Z][_A-Za-z0-9]*'
+
+complexity:
+  LongParameterList:
+    # Stateless screens and components take many parameters by design.
+    ignoreAnnotated: ['Composable']
+  LongMethod:
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    ignoreAnnotatedFunctions: ['Preview']

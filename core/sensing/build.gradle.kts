@@ -1,5 +1,6 @@
 plugins {
     id("thelpy.jvm.library")
+    alias(libs.plugins.kover)
 }
 
 dependencies {

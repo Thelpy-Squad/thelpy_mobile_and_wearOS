@@ -2,6 +2,7 @@ plugins {
     id("thelpy.android.library")
     id("thelpy.android.hilt")
     id("thelpy.android.test")
+    alias(libs.plugins.kover)
 }
 
 android {

@@ -74,9 +74,9 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   Android Lint config with `warningsAsErrors` for Security + Accessibility categories and baseline disabled, Kover for
   `:core:data`, `:core:sensing`, feature ViewModels.
 - Acceptance:
-  - [ ] `spotlessCheck`, the type-resolved detekt tasks and `lintMockDebug` pass on the skeleton; appended to
+  - [x] `spotlessCheck`, the type-resolved detekt tasks and `lintMockDebug` pass on the skeleton; appended to
         `scripts/verify-tasks.txt`.
-  - [ ] Detekt fails on a deliberate `Log.d` and on a deliberate `Instant.now()` (verify locally, then remove the samples).
+  - [x] Detekt fails on a deliberate `Log.d` and on a deliberate `Instant.now()` (verify locally, then remove the samples).
 
 ### T-006 Module boundary check
 - Depends: T-003

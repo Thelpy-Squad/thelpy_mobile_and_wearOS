@@ -1,5 +1,7 @@
+import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.dependencies
 import pl.thelpy.convention.lib
 import pl.thelpy.convention.libs
@@ -17,6 +19,12 @@ class AndroidFeatureConventionPlugin : Plugin<Project> {
             pluginManager.apply("thelpy.android.test")
             // Type-safe navigation routes are @Serializable.
             pluginManager.apply(libs.pluginId("kotlin-serialization"))
+
+            // Coverage of feature ViewModels only (T-005); screens are covered by screenshot tests.
+            pluginManager.apply(libs.pluginId("kover"))
+            extensions.configure<KoverProjectExtension> {
+                reports.filters.includes.classes("*ViewModel", "*ViewModel$*")
+            }
 
             dependencies {
                 add("implementation", project(":core:data"))

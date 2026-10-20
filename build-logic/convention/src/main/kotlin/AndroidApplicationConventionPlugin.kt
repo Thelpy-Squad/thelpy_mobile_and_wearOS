@@ -4,7 +4,9 @@ import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
 import pl.thelpy.convention.TARGET_SDK
 import pl.thelpy.convention.configureAndroidCompose
+import pl.thelpy.convention.configureDetekt
 import pl.thelpy.convention.configureKotlinAndroid
+import pl.thelpy.convention.configureThelpyLint
 import pl.thelpy.convention.libs
 import pl.thelpy.convention.pluginId
 
@@ -14,6 +16,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply(libs.pluginId("android-application"))
             pluginManager.apply(libs.pluginId("kotlin-android"))
+            configureDetekt()
 
             extensions.configure<ApplicationExtension> {
                 configureKotlinAndroid(this)
@@ -47,6 +50,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
 
                 // lintMockDebug in :app also covers library modules (SPEC §2.2).
                 lint {
+                    configureThelpyLint(this)
                     checkDependencies = true
                 }
             }

@@ -19,3 +19,12 @@ help
 assembleDebug
 testMockDebugUnitTest
 :app:testRemoteDebugUnitTest
+spotlessCheck
+:core:model:detektMain
+:core:common:detektMain
+:core:sensing:detektMain
+:core:testing-jvm:detektMain
+detektDebug
+:app:detektMockDebug
+:app:detektRemoteDebug
+lintMockDebug
