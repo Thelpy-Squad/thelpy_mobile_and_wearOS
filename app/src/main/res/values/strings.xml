@@ -4,4 +4,14 @@
     <string name="tab_today">Dziś</string>
     <string name="tab_notes">Notes</string>
     <string name="tab_therapy">Terapia</string>
+    <!-- App lock (T-071, SPEC §12): calm, gender-neutral, never alarm wording. -->
+    <string name="app_lock_title">Aplikacja jest zablokowana</string>
+    <string name="app_lock_body">Odblokuj, aby zobaczyć swoje oceny i notatki.</string>
+    <string name="app_lock_body_canceled">Odblokowanie zostało przerwane. Możesz spróbować ponownie, kiedy chcesz.</string>
+    <string name="app_lock_body_locked_out">Było kilka nieudanych prób. Odczekaj chwilę i spróbuj ponownie.</string>
+    <string name="app_lock_body_locked_out_permanent">Odcisk palca i twarz są teraz niedostępne. Odblokuj kodem, wzorem albo hasłem telefonu.</string>
+    <string name="app_lock_body_failed">Nie udało się otworzyć odblokowania. Spróbuj ponownie.</string>
+    <string name="app_lock_action_unlock">Odblokuj</string>
+    <string name="app_lock_prompt_title">Odblokuj Thelpy</string>
+    <string name="app_lock_prompt_subtitle">Odciskiem palca, twarzą albo blokadą ekranu telefonu</string>
 </resources>
