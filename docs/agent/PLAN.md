@@ -221,8 +221,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   error mapping Problem → `AppError`. Fallback: if generation is unworkable after one attempt, hand-write DTOs, add a
   decision, and add a contract-conformance test.
 - Acceptance:
-  - [ ] MockWebServer tests: auth header added; 401 triggers one refresh then retries; refresh failure → session expired.
-  - [ ] Problem JSON maps to the right `AppError`.
+  - [x] MockWebServer tests: auth header added; 401 triggers one refresh then retries; refresh failure → session expired.
+  - [x] Problem JSON maps to the right `AppError`.
 
 ### T-023 MockInterceptor and fixtures
 - Depends: T-022, T-004
