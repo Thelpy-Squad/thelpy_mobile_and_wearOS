@@ -22,7 +22,7 @@ public class InMemoryDatabaseFactory : DatabaseFactory {
             .build()
 }
 
-/** Hilt tests on the JVM: the file (later SQLCipher) database is replaced by [InMemoryDatabaseFactory] (T-025). */
+/** Hilt tests on the JVM: the SQLCipher file database (T-070) is replaced by [InMemoryDatabaseFactory] (T-025). */
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [DatabaseFactoryModule::class])
 public object TestDatabaseModule {

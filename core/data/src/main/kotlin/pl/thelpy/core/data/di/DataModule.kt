@@ -29,9 +29,11 @@ import pl.thelpy.core.data.repository.SessionAuthTokenStore
 import pl.thelpy.core.data.repository.SessionRepository
 import pl.thelpy.core.data.repository.SettingsRepository
 import pl.thelpy.core.data.repository.SharedNoteSender
+import pl.thelpy.core.data.repository.StoredDatabaseKeyProvider
 import pl.thelpy.core.data.repository.TaskRepository
 import pl.thelpy.core.data.repository.WatchRepository
 import pl.thelpy.core.data.sync.RemoteSharedNoteSender
+import pl.thelpy.core.database.DatabaseKeyProvider
 import pl.thelpy.core.network.auth.AuthTokenStore
 import pl.thelpy.core.sensing.NaiveStressDetector
 import pl.thelpy.core.sensing.SignalPipeline
@@ -43,8 +45,9 @@ import javax.inject.Singleton
 
 /**
  * Repositories and the upward interfaces `:core:data` implements (`AuthTokenStore` for `:core:network`,
- * `SensorBatchSink` for `:core:sensors`). Needs from `:app`: `Clock`, `@IoDispatcher`/`@DefaultDispatcher`
- * dispatchers, `@BaseUrl`; optionally a `SensorDataSource` and [LocalDataEraser]s.
+ * `SensorBatchSink` for `:core:sensors`, `DatabaseKeyProvider` for `:core:database`). Needs from `:app`: `Clock`,
+ * `@IoDispatcher`/`@DefaultDispatcher` dispatchers, `@BaseUrl`; optionally a `SensorDataSource` and
+ * [LocalDataEraser]s.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -55,6 +58,10 @@ internal interface DataBindingsModule {
 
     @Binds
     fun authTokenStore(impl: SessionAuthTokenStore): AuthTokenStore
+
+    /** SQLCipher key for `:core:database` (T-070). */
+    @Binds
+    fun databaseKeyProvider(impl: StoredDatabaseKeyProvider): DatabaseKeyProvider
 
     @Binds
     fun settingsRepository(impl: DefaultSettingsRepository): SettingsRepository

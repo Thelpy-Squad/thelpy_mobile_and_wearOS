@@ -10,7 +10,7 @@ import dagger.hilt.components.SingletonComponent
 import pl.thelpy.core.database.DatabaseCleaner
 import pl.thelpy.core.database.DatabaseFactory
 import pl.thelpy.core.database.RoomDatabaseCleaner
-import pl.thelpy.core.database.RoomDatabaseFactory
+import pl.thelpy.core.database.SqlCipherDatabaseFactory
 import pl.thelpy.core.database.ThelpyDatabase
 import pl.thelpy.core.database.dao.ConfigCacheDao
 import pl.thelpy.core.database.dao.MomentBucketDao
@@ -26,14 +26,15 @@ import pl.thelpy.core.database.dao.TaskDao
 import javax.inject.Singleton
 
 /**
- * Binds the production [DatabaseFactory]. Its own module (public) so tests replace exactly this binding:
+ * Binds the production (SQLCipher) [DatabaseFactory]; it needs a `DatabaseKeyProvider` (bound in `:core:data`).
+ * Its own module (public) so tests replace exactly this binding:
  * `TestDatabaseModule` in `:core:testing` is `@TestInstallIn(replaces = [DatabaseFactoryModule::class])`.
  */
 @Module
 @InstallIn(SingletonComponent::class)
 public interface DatabaseFactoryModule {
     @Binds
-    public fun databaseFactory(impl: RoomDatabaseFactory): DatabaseFactory
+    public fun databaseFactory(impl: SqlCipherDatabaseFactory): DatabaseFactory
 }
 
 @Module

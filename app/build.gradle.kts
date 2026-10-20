@@ -1,4 +1,6 @@
+import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.BuildConfigField
+import java.util.zip.ZipFile
 
 plugins {
     id("thelpy.android.application")
@@ -35,6 +37,51 @@ androidComponents {
             "BASE_URL",
             baseUrl.map { BuildConfigField("String", "\"$it\"", "Backend base URL (SPEC §2.2)") },
         )
+
+        // T-070: e.g. `checkRemoteReleaseSqlCipherLibs` (builds the APK; remoteRelease needs -Pthelpy.baseUrl).
+        val variantName = variant.name.replaceFirstChar(Char::uppercase)
+        tasks.register<CheckApkNativeLibraryTask>("check${variantName}SqlCipherLibs") {
+            group = "verification"
+            description = "Fails unless the ${variant.name} APK packages libsqlcipher.so (encrypted database, T-070)."
+            apkDirectory.set(variant.artifacts.get(SingleArtifact.APK))
+            libraryFileName.set("libsqlcipher.so")
+        }
+    }
+}
+
+/** Reads every APK of a variant and requires `lib/<abi>/<libraryFileName>` for at least one ABI. */
+abstract class CheckApkNativeLibraryTask : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val apkDirectory: DirectoryProperty
+
+    @get:Input
+    abstract val libraryFileName: Property<String>
+
+    @TaskAction
+    fun check() {
+        val library = libraryFileName.get()
+        val apks =
+            apkDirectory
+                .get()
+                .asFile
+                .walkTopDown()
+                .filter { it.extension == "apk" }
+                .toList()
+        require(apks.isNotEmpty()) { "No APK found in ${apkDirectory.get().asFile}" }
+        val entry = Regex("lib/([^/]+)/${Regex.escape(library)}")
+        apks.forEach { apk ->
+            val abis =
+                ZipFile(apk).use { zip ->
+                    zip
+                        .entries()
+                        .asSequence()
+                        .mapNotNull { entry.matchEntire(it.name)?.groupValues?.get(1) }
+                        .toSortedSet()
+                }
+            check(abis.isNotEmpty()) { "${apk.name} does not contain lib/*/$library" }
+            logger.lifecycle("${apk.name}: $library for $abis")
+        }
     }
 }
 

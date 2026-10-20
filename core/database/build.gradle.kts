@@ -15,4 +15,6 @@ dependencies {
     implementation(project(":core:common"))
 
     implementation(libs.kotlinx.coroutines.android)
+    // Encrypted database (T-070, SPEC §12). No native library on the JVM: tests use the in-memory factory.
+    implementation(libs.sqlcipher.android)
 }

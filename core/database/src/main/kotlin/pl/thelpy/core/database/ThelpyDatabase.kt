@@ -5,8 +5,10 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import pl.thelpy.core.common.IoDispatcher
 import pl.thelpy.core.database.dao.ConfigCacheDao
 import pl.thelpy.core.database.dao.MomentBucketDao
@@ -97,20 +99,44 @@ public abstract class ThelpyDatabase : RoomDatabase() {
 }
 
 /**
- * Creates the database. Production: [RoomDatabaseFactory] (file database, unencrypted until T-070 adds SQLCipher by
- * setting an `openHelperFactory` here). Robolectric tests: `InMemoryDatabaseFactory` from `:core:testing`, installed
- * for Hilt tests by `TestDatabaseModule` (SQLCipher native libraries do not exist on the JVM).
+ * Creates the database. Production: [SqlCipherDatabaseFactory] (SQLCipher-encrypted file, T-070). Robolectric tests:
+ * `InMemoryDatabaseFactory` from `:core:testing`, installed for Hilt tests by `TestDatabaseModule` (SQLCipher native
+ * libraries do not exist on the JVM).
  */
 public fun interface DatabaseFactory {
     public fun create(context: Context): ThelpyDatabase
 }
 
-public class RoomDatabaseFactory
+/**
+ * SQLCipher-encrypted file database (SPEC §12). The 32-byte key comes from [DatabaseKeyProvider] (random, wrapped by
+ * an Android Keystore key and stored in DataStore) and is resolved on first access, see [KeyedOpenHelperFactory].
+ * A database file written by a build before T-070 (plaintext) is deleted on the first start with the key.
+ */
+public class SqlCipherDatabaseFactory
     @Inject
-    constructor() : DatabaseFactory {
+    constructor(
+        private val keyProvider: DatabaseKeyProvider,
+    ) : DatabaseFactory {
         override fun create(context: Context): ThelpyDatabase =
-            Room.databaseBuilder(context.applicationContext, ThelpyDatabase::class.java, ThelpyDatabase.NAME).build()
+            Room
+                .databaseBuilder(context.applicationContext, ThelpyDatabase::class.java, ThelpyDatabase.NAME)
+                .openHelperFactory(KeyedOpenHelperFactory(keyProvider, ::sqlCipherFactory))
+                .build()
+
+        private fun sqlCipherFactory(key: ByteArray): SupportSQLiteOpenHelper.Factory {
+            SqlCipherLibrary.ensureLoaded()
+            return SupportOpenHelperFactory(sqlCipherRawKey(key))
+        }
     }
+
+/** sqlcipher-android does not load its native library itself; loaded once (class init), on first database access. */
+private object SqlCipherLibrary {
+    init {
+        System.loadLibrary("sqlcipher")
+    }
+
+    fun ensureLoaded() = Unit
+}
 
 /** Empties every table (part of "Usuń wszystkie moje dane", SPEC §7.3). */
 public interface DatabaseCleaner {

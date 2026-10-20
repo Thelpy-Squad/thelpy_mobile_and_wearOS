@@ -12,9 +12,12 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import pl.thelpy.core.common.IoDispatcher
+import pl.thelpy.core.datastore.DataStoreDatabaseKeyStore
 import pl.thelpy.core.datastore.DataStoreLocalStoreCleaner
 import pl.thelpy.core.datastore.DataStoreSessionStore
 import pl.thelpy.core.datastore.DataStoreSettingsStore
+import pl.thelpy.core.datastore.DatabaseKeyDataStore
+import pl.thelpy.core.datastore.DatabaseKeyStore
 import pl.thelpy.core.datastore.LocalStoreCleaner
 import pl.thelpy.core.datastore.SessionDataStore
 import pl.thelpy.core.datastore.SessionDocument
@@ -22,6 +25,7 @@ import pl.thelpy.core.datastore.SessionStore
 import pl.thelpy.core.datastore.SettingsDataStore
 import pl.thelpy.core.datastore.SettingsDocument
 import pl.thelpy.core.datastore.SettingsStore
+import pl.thelpy.core.datastore.createDatabaseKeyDataStore
 import pl.thelpy.core.datastore.createSessionDataStore
 import pl.thelpy.core.datastore.createSettingsDataStore
 import pl.thelpy.core.datastore.crypto.CryptoProvider
@@ -56,8 +60,21 @@ internal object DataStoreModule {
             context.dataStoreFile(SETTINGS_FILE)
         }
 
+    /** Wrapped SQLCipher key (T-070); plain bytes on disk are the Keystore-encrypted blob. */
+    @Provides
+    @Singleton
+    @DatabaseKeyDataStore
+    fun databaseKeyDataStore(
+        @ApplicationContext context: Context,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+    ): DataStore<ByteArray> =
+        createDatabaseKeyDataStore(CoroutineScope(ioDispatcher + SupervisorJob())) {
+            context.dataStoreFile(DATABASE_KEY_FILE)
+        }
+
     private const val SESSION_FILE = "thelpy_session.json.enc"
     private const val SETTINGS_FILE = "thelpy_settings.json.enc"
+    private const val DATABASE_KEY_FILE = "thelpy_database_key.enc"
 }
 
 /** Same location as `androidx.datastore.dataStoreFile`: `files/datastore/<name>`. */
@@ -74,4 +91,7 @@ internal interface StoreBindingsModule {
 
     @Binds
     fun localStoreCleaner(impl: DataStoreLocalStoreCleaner): LocalStoreCleaner
+
+    @Binds
+    fun databaseKeyStore(impl: DataStoreDatabaseKeyStore): DatabaseKeyStore
 }
