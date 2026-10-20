@@ -19,6 +19,7 @@ internal object FixtureName {
     const val DELETE_PATIENT = "delete-patient"
     const val SERVER_ERROR = "server-error"
     const val NOT_FOUND = "not-found"
+    const val UNAUTHORIZED = "unauthorized"
 }
 
 /** Persona P-27 link codes (SPEC §9.2). */
@@ -80,6 +81,10 @@ internal object MockEndpoints {
     ): Boolean = method == "POST" && segments == listOf("patient", "link")
 
     fun resolve(request: MockRequest): MockEndpoint {
+        // The server no longer accepts this phone: every call but linking is rejected, the refresh as well (T-045).
+        if (request.scenario == MockScenario.SESSION_EXPIRED && !isLink(request.method, request.segments)) {
+            return MockEndpoint(FixtureName.UNAUTHORIZED)
+        }
         val route = routes.firstOrNull { it.method == request.method && request.segments.matches(it.pattern) }
         return route?.endpoint?.invoke(request) ?: MockEndpoint(FixtureName.NOT_FOUND)
     }

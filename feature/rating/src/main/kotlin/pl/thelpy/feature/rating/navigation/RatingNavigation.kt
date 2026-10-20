@@ -2,7 +2,6 @@ package pl.thelpy.feature.rating.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
@@ -13,9 +12,9 @@ import androidx.navigation.navDeepLink
 import kotlinx.serialization.Serializable
 import pl.thelpy.feature.rating.FaceRoute
 import pl.thelpy.feature.rating.FeelingsRoute
-import pl.thelpy.feature.rating.R
 import pl.thelpy.feature.rating.RatingViewModel
 import pl.thelpy.feature.rating.SavedRoute
+import pl.thelpy.feature.rating.history.HistoryRoute
 
 /**
  * Nested graph of the rating flow P11 → P12 → P13. Navigate here (not to [RatingFeelingsRoute]) to start the flow;
@@ -83,9 +82,7 @@ public fun NavGraphBuilder.ratingGraph(
         }
     }
     composable<RatingHistoryRoute> {
-        PlaceholderScreen(
-            title = stringResource(R.string.rating_title_history),
-            screenId = "P14",
+        HistoryRoute(
             onBack = { navController.popBackStack() },
             onHelp = onOpenHelp,
             onProfile = onOpenProfile,

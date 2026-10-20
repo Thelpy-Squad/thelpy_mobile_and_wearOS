@@ -9,6 +9,10 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import okhttp3.Interceptor
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -112,6 +116,39 @@ class AuthFlowTest {
             assertEquals(listOf("Bearer access-1", null, "Bearer access-2"), requests.map { it.auth })
             assertEquals("""{"refreshToken":"refresh-1"}""", requests[1].body?.utf8())
             assertEquals(AuthTokens("access-2", "refresh-2", expiresInSeconds = 900), store.value)
+        }
+
+    /** T-045: a `401` answered by a flavor interceptor (the mock backend) also refreshes and expires the session. */
+    @Test
+    fun unauthorizedFromAnAppInterceptorExpiresSession() =
+        runTest {
+            route { jsonResponse(200, EMPTY_TASKS) }
+            val seen = CopyOnWriteArrayList<String>()
+            val rejectAll =
+                Interceptor { chain ->
+                    val request = chain.request()
+                    seen += "${request.url.encodedPath} ${request.header("Authorization")}"
+                    Response
+                        .Builder()
+                        .request(request)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(401)
+                        .message("Unauthorized")
+                        .body("""{"status":401,"code":"UNAUTHORIZED"}""".toResponseBody())
+                        .build()
+                }
+            val store = FakeAuthTokenStore(TOKENS_1)
+            val network = TestNetwork(server, store, listOf(rejectAll))
+
+            network.events.sessionExpired.test {
+                val result = appResultOf { network.api<TasksApi>().getPatientTasks().bodyOrThrow() }
+
+                assertTrue(result.exceptionOrNull() is AppError.Unauthorized)
+                awaitItem()
+            }
+            assertNull(store.value)
+            assertEquals(listOf("$TASKS_PATH Bearer access-1", "$REFRESH_PATH null"), seen.toList())
+            assertTrue("nothing reached the network", requests.isEmpty())
         }
 
     @Test

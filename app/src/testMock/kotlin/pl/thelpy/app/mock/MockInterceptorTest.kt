@@ -143,6 +143,19 @@ class MockInterceptorTest {
     }
 
     @Test
+    fun sessionExpiredScenarioRejectsEverythingButLinking() {
+        backend.settings.setScenario(MockScenario.SESSION_EXPIRED.id)
+
+        ALL_ENDPOINTS.filterNot { it.path == "patient/link" }.forEach { call ->
+            val reply = backend.call(call.method, call.path, call.json)
+            assertEquals(call.path, 401, reply.status)
+            assertEquals("UNAUTHORIZED", problemCode(reply))
+        }
+        assertEquals(200, link(MockLinkCodes.VALID).status)
+        assertEquals(410, link(MockLinkCodes.EXPIRED).status)
+    }
+
+    @Test
     fun forcedErrors() {
         backend.settings.setForcedError(ForcedError.HTTP_500)
         assertEquals(500, backend.call("GET", "patient/config").status)

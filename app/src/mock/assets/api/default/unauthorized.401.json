@@ -1,0 +1,7 @@
+{
+  "type": "about:blank",
+  "title": "Unauthorized",
+  "status": 401,
+  "detail": "The session is no longer valid.",
+  "code": "UNAUTHORIZED"
+}

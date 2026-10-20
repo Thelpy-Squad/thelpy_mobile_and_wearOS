@@ -46,6 +46,8 @@ import pl.thelpy.core.data.repository.SessionState
 import pl.thelpy.core.data.repository.SettingsRepository
 import pl.thelpy.core.data.repository.TaskRepository
 import pl.thelpy.core.data.repository.WatchRepository
+import pl.thelpy.core.data.sync.TaskCompletionUploader
+import pl.thelpy.core.database.dao.TaskCompletionDao
 import pl.thelpy.core.datastore.SessionStore
 import pl.thelpy.core.model.Rating
 import pl.thelpy.core.model.WatchConnection
@@ -97,6 +99,10 @@ class DataHiltTest {
     @Inject lateinit var authTokenStore: AuthTokenStore
 
     @Inject lateinit var sessionStore: SessionStore
+
+    @Inject internal lateinit var taskCompletionUploader: TaskCompletionUploader
+
+    @Inject lateinit var taskCompletionDao: TaskCompletionDao
 
     private val requests = CopyOnWriteArrayList<RecordedRequest>()
 
@@ -205,6 +211,49 @@ class DataHiltTest {
             }
             assertNull(authTokenStore.current())
             assertEquals(4, ratingRepository.observeRating(LocalDate.of(2026, 3, 2)).first()?.face)
+        }
+
+    /**
+     * T-045: a rejected refresh goes straight from `Linked` to `Expired` (a `SignedOut` in between would open P01
+     * instead of P03 with the explanation); ratings and the outbox (pending task completion) stay on the phone.
+     */
+    @Test
+    fun expiredSessionNeverPassesThroughSignedOutAndKeepsTheOutbox() =
+        runTest {
+            respond = { request ->
+                when (request.path) {
+                    "/api/v1/patient/link" -> json(200, Fixtures.LINK_OK)
+                    "/api/v1/patient/token/refresh" -> problem(401, "INVALID_REFRESH")
+                    else -> problem(401, "UNAUTHORIZED")
+                }
+            }
+            sessionRepository.link("K7M4QX").getOrThrow()
+            val day = LocalDate.of(2026, 3, 2)
+            ratingRepository.save(Rating(day, face = 3, feelings = setOf("calm")))
+            taskRepository.complete(taskId = TASK_ID, date = day)
+
+            sessionRepository.state.test {
+                assertTrue(awaitItem() is SessionState.Linked)
+                assertTrue(configRepository.refresh().exceptionOrNull() is AppError.Unauthorized)
+                var item = awaitItem()
+                while (item is SessionState.Linked) item = awaitItem()
+                assertEquals(SessionState.Expired, item)
+                expectNoEvents()
+            }
+
+            assertNull(sessionStore.session.first())
+            assertEquals(3, ratingRepository.observeRating(day).first()?.face)
+            assertTrue(taskCompletionUploader.upload().exceptionOrNull() is AppError.Unauthorized)
+            assertEquals(listOf(TASK_ID), taskCompletionDao.pending().map { it.taskId })
+
+            // Linking again with a new code ends the expired state.
+            respond = { request ->
+                if (request.path == "/api/v1/patient/link") json(200, Fixtures.LINK_OK) else problem(404, "NOT_FOUND")
+            }
+            sessionRepository.link("K7M4QX").getOrThrow()
+            assertTrue(sessionRepository.state.first() is SessionState.Linked)
+            sessionRepository.signOut()
+            assertEquals(SessionState.SignedOut, sessionRepository.state.first())
         }
 
     /** Tokens are cleared before the expiry event, so `SignedOut` may be seen briefly before `Expired`. */
@@ -329,5 +378,8 @@ class DataHiltTest {
     companion object {
         /** Started before injection; Retrofit reads the URL lazily. */
         lateinit var server: MockWebServer
+
+        /** "Oddech 4-7-8" of the persona fixture (a UUID, so the uploader can send it). */
+        const val TASK_ID = "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e01"
     }
 }

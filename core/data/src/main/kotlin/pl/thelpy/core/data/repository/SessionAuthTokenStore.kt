@@ -16,6 +16,7 @@ internal class SessionAuthTokenStore
     @Inject
     constructor(
         private val sessionStore: SessionStore,
+        private val sessionExpiry: SessionExpiry,
         private val clock: Clock,
     ) : AuthTokenStore {
         override suspend fun current(): NetworkTokens? =
@@ -30,7 +31,9 @@ internal class SessionAuthTokenStore
             sessionStore.updateTokens(StoredTokens(tokens.accessToken, tokens.refreshToken, expiresAt))
         }
 
+        /** Only the authenticator clears tokens, when the refresh was rejected: the session has expired (T-045). */
         override suspend fun clear() {
+            sessionExpiry.markExpired()
             sessionStore.clear()
         }
     }

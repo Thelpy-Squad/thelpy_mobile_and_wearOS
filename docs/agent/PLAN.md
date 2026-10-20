@@ -403,13 +403,13 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Depends: T-033
 - Scope: 7/30 days, most frequent feelings, empty state.
 - Acceptance:
-  - [ ] Screenshots week/month/little data; test for frequency calculation.
+  - [x] Screenshots week/month/little data; test for frequency calculation.
 
 ### T-045 Session expiry
 - Depends: T-022, T-030
 - Scope: on refresh failure: clear tokens (not local private data), navigate to P03 with message; keep outbox.
 - Acceptance:
-  - [ ] Test: expired session keeps ratings/notes, shows P03.
+  - [x] Test: expired session keeps ratings/notes, shows P03.
 
 ---
 

@@ -38,11 +38,14 @@ internal object NetworkFactory {
             .apply { appInterceptors.forEach(::addInterceptor) }
             .build()
 
-    /** The client every API call uses: [authlessClient] plus the single-flight token refresh. */
+    /**
+     * The client every API call uses: [authlessClient] plus the single-flight token refresh, as the first application
+     * interceptor so it also sees `401`s produced by flavor interceptors (mock backend).
+     */
     fun authenticatedClient(
         authless: OkHttpClient,
         authenticator: TokenAuthenticator,
-    ): OkHttpClient = authless.newBuilder().authenticator(authenticator).build()
+    ): OkHttpClient = authless.newBuilder().apply { interceptors().add(0, authenticator) }.build()
 
     /** For the refresh call made from inside the authenticator: own dispatcher, no authenticator. */
     fun refreshClient(authless: OkHttpClient): OkHttpClient = authless.newBuilder().dispatcher(Dispatcher()).build()

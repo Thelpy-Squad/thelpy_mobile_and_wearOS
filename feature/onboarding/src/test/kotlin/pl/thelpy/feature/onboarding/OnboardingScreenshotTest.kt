@@ -68,6 +68,17 @@ internal class OnboardingScreenshotTest {
         capture("onboarding_p03_link_connection_error") { Link(LinkUiState.Editing("K7M4QX", LinkError.Connection)) }
 
     @Test
+    fun p03SessionExpired() =
+        capture("onboarding_p03_link_session_expired") {
+            LinkScreen(
+                state = LinkUiState.Editing(code = "", sessionExpired = true),
+                onEvent = {},
+                onBack = null,
+                onScanQr = {},
+            )
+        }
+
+    @Test
     fun p04Scanning() = capture("onboarding_p04_qr_scanning") { QrScan(QrScanState.Scanning) }
 
     @Test

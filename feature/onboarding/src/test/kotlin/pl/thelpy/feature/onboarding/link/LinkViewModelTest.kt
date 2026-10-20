@@ -213,6 +213,31 @@ internal class LinkViewModelTest {
         assertEquals(SessionState.SignedOut, session.stateFlow.value)
     }
 
+    /** T-045: `LinkRoute(sessionExpired = true)` keeps its explanation while typing, linking and after an error. */
+    @Test
+    fun sessionExpiredArgumentIsKeptThroughTheWholeScreen() =
+        runTest {
+            assertFalse(viewModel().uiState.value.sessionExpired)
+
+            val viewModel = viewModel(savedStateHandle = SavedStateHandle(mapOf("sessionExpired" to true)))
+            viewModel.uiState.test {
+                assertEquals(LinkUiState.Editing(code = "", sessionExpired = true), awaitItem())
+                viewModel.onEvent(LinkEvent.CodeChanged("EXP123"))
+                assertTrue(awaitItem().sessionExpired)
+                viewModel.onEvent(LinkEvent.Submit)
+                assertEquals(
+                    LinkUiState.Editing("EXP123", LinkError.ExpiredCode, sessionExpired = true),
+                    awaitSettled(),
+                )
+            }
+            viewModel.effects.test {
+                viewModel.onEvent(LinkEvent.CodeChanged("K7M4QX"))
+                viewModel.onEvent(LinkEvent.Submit)
+                assertEquals(LinkEffect.Linked, awaitItem())
+            }
+            assertTrue(viewModel.uiState.value.sessionExpired)
+        }
+
     /** The loading state may or may not be observed (the fake answers at once); skips it. */
     private suspend fun ReceiveTurbine<LinkUiState>.awaitSettled(): LinkUiState {
         var state = awaitItem()

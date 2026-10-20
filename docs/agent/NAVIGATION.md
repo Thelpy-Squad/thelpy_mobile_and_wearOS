@@ -29,8 +29,10 @@ ThelpyNavHost (:app, pl.thelpy.app.navigation)
   The start destination is decided once, when the session has been read (`AppUiState.Loading` paints the splash background until then). Afterwards:
   - onboarding finishes itself through `onFinished` → `navigateToMain()` (clears the back stack);
   - `SignedOut` (sign-out, delete-all) or `Expired` while anything of `MainGraph` is on the back stack → back stack
-    cleared, `OnboardingGraph` (or `LinkRoute(sessionExpired = true)` for `Expired`, message in T-045). Screens
+    cleared, `OnboardingGraph` (or `LinkRoute(sessionExpired = true)` for `Expired`). Screens
     never navigate after delete-all; the session change does it.
+  - `Expired` also replaces the back stack with `LinkRoute(sessionExpired = true)` when P03 is not on it yet (an
+    activity started after the expiry). That P03 shows the expiry banner and has no back arrow (T-045).
 
 ## Routes
 
