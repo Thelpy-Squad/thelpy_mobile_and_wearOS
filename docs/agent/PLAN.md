@@ -459,7 +459,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Modules: `:core:sensing`
 - Scope: SPEC §10.3 steps 1–2 (cleaning, windows, validity), deterministic and allocation-light.
 - Acceptance:
-  - [ ] Tests on synthetic signals: artefacts removed, RMSSD within 1 ms of reference implementation for known series, motion
+  - [x] Tests on synthetic signals: artefacts removed, RMSSD within 1 ms of reference implementation for known series, motion
         invalidates windows.
 
 ### T-061 Detector interface, naive detector, golden tests

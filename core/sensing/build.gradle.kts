@@ -6,4 +6,6 @@ plugins {
 dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:common"))
+
+    testImplementation(project(":core:testing-jvm"))
 }
