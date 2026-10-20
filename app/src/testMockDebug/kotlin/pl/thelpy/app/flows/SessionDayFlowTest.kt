@@ -34,6 +34,7 @@ import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.NotesRepository
 import pl.thelpy.core.data.repository.SessionRepository
+import pl.thelpy.core.data.repository.SettingsRepository
 import pl.thelpy.core.model.NoteShareMode
 import java.time.ZonedDateTime
 import javax.inject.Inject
@@ -61,6 +62,9 @@ internal class SessionDayFlowTest {
 
     @Inject
     lateinit var notesRepository: NotesRepository
+
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
 
     @Inject
     lateinit var mockSettings: MockSettings
@@ -137,6 +141,8 @@ internal class SessionDayFlowTest {
         runBlocking {
             sessionRepository.link("K7M4QX").getOrThrow()
             configRepository.refresh().getOrThrow()
+            // Since T-043 Dziś opens only after onboarding P06–P09 completed.
+            settingsRepository.update { it.copy(onboardingCompleted = true) }
         }
     }
 
