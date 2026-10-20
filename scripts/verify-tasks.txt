@@ -14,7 +14,6 @@
 #   verifyRoborazziMockDebug     (:app screenshots)
 #   assembleMockDebug
 #   assembleRemoteDebug
-help
 :build-logic:convention:check
 assembleDebug
 testMockDebugUnitTest
@@ -29,3 +28,12 @@ detektDebug
 :app:detektRemoteDebug
 lintMockDebug
 checkModuleBoundaries
+testDebugUnitTest
+:core:model:test
+:core:common:test
+:core:testing-jvm:test
+:core:sensing:test
+verifyRoborazziDebug
+verifyRoborazziMockDebug
+assembleMockDebug
+assembleRemoteDebug

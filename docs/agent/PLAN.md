@@ -96,8 +96,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   `./gradlew tasks --all`), removing the bootstrap `help`. GitHub Actions workflow `.github/workflows/android.yml`:
   ubuntu, JDK 21, Android SDK, Gradle cache, run `./scripts/verify.sh`, upload `mockDebug` APK and Roborazzi diffs on failure.
 - Acceptance:
-  - [ ] `./scripts/verify.sh` exits 0 locally and runs every target-list category that exists so far; `--fast` exits 0.
-  - [ ] Workflow file passes `actionlint` if available (otherwise reviewed manually; note in PROGRESS).
+  - [x] `./scripts/verify.sh` exits 0 locally and runs every target-list category that exists so far; `--fast` exits 0.
+  - [x] Workflow file passes `actionlint` if available (otherwise reviewed manually; note in PROGRESS).
 
 ### T-008 Testing infrastructure
 - Depends: T-003
