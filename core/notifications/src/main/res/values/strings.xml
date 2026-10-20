@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Channels (SPEC §11). -->
+    <string name="notifications_channel_reminders">Przypomnienia</string>
+    <string name="notifications_channel_reminders_description">Ocena dnia i zadania od terapeuty</string>
+    <string name="notifications_channel_moments">Momenty</string>
+    <string name="notifications_channel_moments_description">Pytanie o moment, w którym ciało było bardziej spięte</string>
+
+    <!-- Public version shown on the lock screen instead of the content (moment_prompt_public). -->
+    <string name="notifications_public_title">Thelpy</string>
+    <string name="notifications_public_text">Masz chwilę?</string>
+
+    <!-- Daily wellbeing reminder. -->
+    <string name="notifications_rating_title">Jak minął dzień?</string>
+    <string name="notifications_rating_text">Jeśli masz chwilę, możesz zapisać ocenę dnia.</string>
+
+    <!-- P23 task reminder. -->
+    <string name="notifications_task_title">Zadanie na dziś</string>
+    <string name="notifications_task_done">Zrobione</string>
+</resources>

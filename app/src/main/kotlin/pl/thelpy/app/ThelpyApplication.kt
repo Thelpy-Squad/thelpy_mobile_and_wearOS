@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
+import pl.thelpy.core.data.notifications.Reminders
 import pl.thelpy.core.data.work.WorkScheduler
 import timber.log.Timber
 import javax.inject.Inject
@@ -18,6 +19,9 @@ internal class ThelpyApplication :
     @Inject
     lateinit var workScheduler: WorkScheduler
 
+    @Inject
+    lateinit var reminders: Reminders
+
     /** On-demand WorkManager setup with Hilt workers (the default initializer is removed in the manifest). */
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -26,6 +30,8 @@ internal class ThelpyApplication :
         super.onCreate()
         plantLoggingTrees(isDebug = BuildConfig.DEBUG)
         workScheduler.scheduleOnAppStart()
+        // Rating and task reminders follow settings, config and tasks while the process lives (T-042).
+        reminders.start()
     }
 }
 

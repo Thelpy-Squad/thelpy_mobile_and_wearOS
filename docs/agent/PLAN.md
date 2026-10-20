@@ -391,7 +391,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   implemented in `:core:data`, bound in `:app`), deep links; reschedule on boot (`exported=false` BOOT_COMPLETED
   receiver) and on config refresh.
 - Acceptance:
-  - [ ] Robolectric tests: notification content, public version without content, action marks task done.
+  - [x] Robolectric tests: notification content, public version without content, action marks task done.
 
 ### T-043 Onboarding P06–P09
 - Depends: T-031, T-042
