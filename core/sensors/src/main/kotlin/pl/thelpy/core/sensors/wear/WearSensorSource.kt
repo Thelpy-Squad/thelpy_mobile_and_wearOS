@@ -1,0 +1,156 @@
+package pl.thelpy.core.sensors.wear
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import pl.thelpy.core.model.MomentMarkEvent
+import pl.thelpy.core.model.SensorBatch
+import pl.thelpy.core.model.SensorBatchAck
+import pl.thelpy.core.model.WatchConnection
+import pl.thelpy.core.model.WatchPaths
+import pl.thelpy.core.sensors.SensorBatchSink
+import pl.thelpy.core.sensors.SensorDataSource
+
+/**
+ * Watch data from the Galaxy Watch over the Wearable Data Layer (SPEC §10.1–10.2). Bound as [SensorDataSource] only in
+ * `:app/src/remote`: the Data Layer delivers messages only between apps with the same `applicationId` and signing
+ * certificate, so the `mock` flavor (`pl.thelpy.app.mock`) never gets any (it uses the simulator).
+ *
+ * Messages arrive through [WearSensorListenerService], which calls [onMessage]. A batch is handed to
+ * [SensorBatchSink.ingest] (idempotent by `batchId`) and acknowledged to the sending watch on [WatchPaths.ACK] only
+ * when the sink reports it stored — otherwise the watch keeps it and resends. A duplicate batch is stored once and
+ * acknowledged again. Malformed payloads and unknown paths are dropped without an acknowledgement.
+ *
+ * [batches] and [marks] replay nothing and emit what was already handed to the sink (informational, e.g. to trigger
+ * detection); collectors must not ingest them again (it would be a harmless no-op). [connection] is
+ * [WatchConnection.Connected] while a watch with the Thelpy watch app ([WatchCapability.NAME]) is reachable.
+ */
+public class WearSensorSource internal constructor(
+    private val sink: SensorBatchSink,
+    private val messenger: WatchMessenger,
+    nodes: WatchNodes,
+    scope: CoroutineScope,
+) : SensorDataSource {
+    private val storedBatches = MutableSharedFlow<SensorBatch>(extraBufferCapacity = BUFFER, onBufferOverflow = DROP)
+    private val receivedMarks =
+        MutableSharedFlow<MomentMarkEvent>(extraBufferCapacity = BUFFER, onBufferOverflow = DROP)
+
+    override val batches: Flow<SensorBatch> = storedBatches.asSharedFlow()
+
+    override val marks: Flow<MomentMarkEvent> = receivedMarks.asSharedFlow()
+
+    override val connection: StateFlow<WatchConnection> =
+        nodes
+            .observeReachable()
+            .map { it.toConnection() }
+            .distinctUntilChanged()
+            // No Play Services or Data Layer API on the device: there is no watch to talk to.
+            .catch { emit(WatchConnection.Disconnected) }
+            .stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), WatchConnection.Disconnected)
+
+    /** Handles one Data Layer message from the node [sourceNodeId]. Main-safe; never throws (except cancellation). */
+    internal suspend fun onMessage(
+        sourceNodeId: String,
+        path: String,
+        payload: ByteArray,
+    ): MessageOutcome =
+        when (path) {
+            WatchPaths.SENSOR_BATCH -> onBatch(sourceNodeId, payload)
+            WatchPaths.MOMENT_MARK -> onMark(payload)
+            else -> MessageOutcome.IGNORED
+        }
+
+    private suspend fun onBatch(
+        sourceNodeId: String,
+        payload: ByteArray,
+    ): MessageOutcome {
+        val batch = WatchMessageCodec.decodeBatch(payload)
+        return when {
+            batch == null -> MessageOutcome.MALFORMED
+            guarded { sink.ingest(batch) } != true -> MessageOutcome.NOT_STORED
+            else -> acknowledge(sourceNodeId, batch)
+        }
+    }
+
+    private suspend fun acknowledge(
+        sourceNodeId: String,
+        batch: SensorBatch,
+    ): MessageOutcome {
+        storedBatches.tryEmit(batch)
+        val ack = WatchMessageCodec.encodeAck(SensorBatchAck(batch.batchId))
+        // A lost ack only makes the watch resend the batch, which is stored once (idempotent by batchId).
+        val acked = guarded { messenger.send(sourceNodeId, WatchPaths.ACK, ack) } != null
+        return if (acked) MessageOutcome.STORED_AND_ACKED else MessageOutcome.STORED_ACK_FAILED
+    }
+
+    private suspend fun onMark(payload: ByteArray): MessageOutcome {
+        val event = WatchMessageCodec.decodeMark(payload)
+        return when {
+            event == null -> {
+                MessageOutcome.MALFORMED
+            }
+
+            guarded { sink.mark(event) } == null -> {
+                MessageOutcome.NOT_STORED
+            }
+
+            else -> {
+                receivedMarks.tryEmit(event)
+                MessageOutcome.MARKED
+            }
+        }
+    }
+
+    /** Runs [block]; any failure except cancellation becomes `null` (the watch resends what was not acknowledged). */
+    @Suppress("TooGenericExceptionCaught") // The sink and the Data Layer may fail in any way; none may crash the app.
+    private suspend fun <T : Any> guarded(block: suspend () -> T): T? =
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+
+    private fun List<WatchNode>.toConnection(): WatchConnection {
+        val node = firstOrNull { it.nearby } ?: firstOrNull()
+        return node?.let { WatchConnection.Connected(it.displayName) } ?: WatchConnection.Disconnected
+    }
+
+    private companion object {
+        /** About one batch per 60 s; a slow collector loses old notifications, never data (it is already stored). */
+        const val BUFFER = 16
+        val DROP = BufferOverflow.DROP_OLDEST
+        const val STOP_TIMEOUT_MS = 5_000L
+    }
+}
+
+/** What [WearSensorSource.onMessage] did with a message (for tests and debugging). */
+internal enum class MessageOutcome {
+    /** The batch is stored (now or earlier) and the ack was sent. */
+    STORED_AND_ACKED,
+
+    /** The batch is stored but the ack could not be sent; the watch will resend it. */
+    STORED_ACK_FAILED,
+
+    /** The sink did not store the batch or the mark; no ack, the watch resends. */
+    NOT_STORED,
+
+    /** A moment mark was handed to the sink. */
+    MARKED,
+
+    /** The payload could not be decoded; dropped without an ack. */
+    MALFORMED,
+
+    /** Not a phone-bound Thelpy path (e.g. our own `/thelpy/ack`); dropped. */
+    IGNORED,
+}

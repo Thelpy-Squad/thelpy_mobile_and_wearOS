@@ -43,6 +43,10 @@ class WorkSchedulerTest {
         assertEquals(6 * 60 * 60 * 1000L, periodic.periodicityInfo?.repeatIntervalMillis)
         val retention = unique(WorkNames.RETENTION_PERIODIC).single()
         assertEquals(24 * 60 * 60 * 1000L, retention.periodicityInfo?.repeatIntervalMillis)
+        val baseline = unique(WorkNames.BASELINE_PERIODIC).single()
+        assertEquals(24 * 60 * 60 * 1000L, baseline.periodicityInfo?.repeatIntervalMillis)
+        assertEquals(NetworkType.NOT_REQUIRED, baseline.constraints.requiredNetworkType)
+        assertTrue(baseline.constraints.requiresDeviceIdle())
         assertTrue(unique(WorkNames.CONFIG_REFRESH_NOW).any { it.state == WorkInfo.State.ENQUEUED })
         assertTrue(unique(WorkNames.SYNC).isNotEmpty())
     }

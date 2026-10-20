@@ -16,7 +16,10 @@ import javax.inject.Singleton
 
 /** Schedules the background work of SPEC §11. Called by `ThelpyApplication` on start. */
 public interface WorkScheduler {
-    /** Periodic config refresh (6 h) and retention (24 h), plus one config refresh and one outbox sync now. */
+    /**
+     * Periodic config refresh (6 h), retention and baseline (24 h, device idle), plus one config refresh and one
+     * outbox sync now.
+     */
     public fun scheduleOnAppStart()
 
     /** Uploads the outbox as soon as a network is available (after every outbox write). */
@@ -49,6 +52,15 @@ internal class WorkManagerScheduler
                 WorkNames.RETENTION_PERIODIC,
                 ExistingPeriodicWorkPolicy.KEEP,
                 PeriodicWorkRequestBuilder<RetentionWorker>(RETENTION_INTERVAL)
+                    .setConstraints(Constraints.Builder().setRequiresDeviceIdle(true).build())
+                    .addTag(WorkNames.TAG)
+                    .build(),
+            )
+            // Nightly in practice (device idle): learning period end and baseline (T-066). Local only, no network.
+            workManager.enqueueUniquePeriodicWork(
+                WorkNames.BASELINE_PERIODIC,
+                ExistingPeriodicWorkPolicy.KEEP,
+                PeriodicWorkRequestBuilder<BaselineWorker>(BASELINE_INTERVAL)
                     .setConstraints(Constraints.Builder().setRequiresDeviceIdle(true).build())
                     .addTag(WorkNames.TAG)
                     .build(),
@@ -90,6 +102,7 @@ internal class WorkManagerScheduler
         private companion object {
             val CONFIG_REFRESH_INTERVAL: Duration = Duration.ofHours(6)
             val RETENTION_INTERVAL: Duration = Duration.ofHours(24)
+            val BASELINE_INTERVAL: Duration = Duration.ofHours(24)
             val BACKOFF_DELAY: Duration = Duration.ofSeconds(30)
         }
     }
@@ -101,4 +114,5 @@ public object WorkNames {
     public const val CONFIG_REFRESH_NOW: String = "config-refresh-now"
     public const val SYNC: String = "sync"
     public const val RETENTION_PERIODIC: String = "retention-periodic"
+    public const val BASELINE_PERIODIC: String = "baseline-periodic"
 }
