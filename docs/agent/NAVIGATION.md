@@ -104,4 +104,6 @@ with `Intent(ACTION_VIEW, Uri.parse("thelpy://task/$id"))` targeted at `MainActi
 
 ## Planned (not built yet)
 
-- T-071: app lock overlays the host; it does not use a route.
+- T-071: app lock overlays the host; it does not use a route. While locked, `ThelpyApp` composes only `AppLockScreen`
+  (`pl.thelpy.app.lock`); the `NavController` sits above the lock and the content is kept in a `SaveableStateHolder`,
+  so the back stack and saved state survive; `thelpy://` intents that arrive while locked are applied after unlocking.

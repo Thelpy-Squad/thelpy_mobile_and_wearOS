@@ -536,7 +536,9 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   `MainActivity` is a `FragmentActivity`), lock on cold start and after 5 min in background, lock screen composable;
   respects setting from P08/P29.
 - Acceptance:
-  - [ ] Tests for timeout logic with TestClock; screenshot of lock screen.
+  - [x] Tests for timeout logic with TestClock; screenshot of lock screen.
+  - [ ] `needs-human`: real `BiometricPrompt` on a device (fingerprint/face, PIN fallback, cancel, lockout, rotation
+        while the prompt is open, recents thumbnail); JVM tests use `FakeDeviceAuthenticator`.
 
 ### T-072 Privacy hardening
 - Depends: T-063, T-052

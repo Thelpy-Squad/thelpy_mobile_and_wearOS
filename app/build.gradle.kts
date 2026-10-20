@@ -122,6 +122,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     // MainActivity : FragmentActivity (BiometricPrompt, SPEC §12).
     implementation(libs.androidx.fragment.ktx)
+    // App lock prompt (T-071, SPEC §12).
+    implementation(libs.androidx.biometric)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.navigation.compose)
     // ThelpyApplication is the WorkManager Configuration.Provider with the Hilt worker factory (T-027).

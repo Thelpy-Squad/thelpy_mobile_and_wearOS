@@ -7,16 +7,33 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
+import pl.thelpy.app.lock.AppLockEffect
+import pl.thelpy.app.lock.AppLockEvent
+import pl.thelpy.app.lock.AppLockViewModel
+import pl.thelpy.app.lock.AuthResult
+import pl.thelpy.app.lock.DeviceAuthenticator
+import javax.inject.Inject
 
 /**
  * Single Compose root. [FragmentActivity] because BiometricPrompt needs it (SPEC §12). `singleTop`: `thelpy://` deep
  * links reach the running instance through `onNewIntent` (handled in [ThelpyApp]).
+ *
+ * App lock (T-071): the lifecycle callbacks feed [AppLockViewModel]; the prompt is created here in `onCreate` (as
+ * `BiometricPrompt` requires) and shown when the view model asks for it.
  */
 @AndroidEntryPoint
 internal class MainActivity : FragmentActivity() {
     private val viewModel: ThelpyAppViewModel by viewModels()
+    private val lockViewModel: AppLockViewModel by viewModels()
+
+    @Inject
+    lateinit var authenticator: DeviceAuthenticator
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before super.onCreate: swaps Theme.Thelpy.Starting for Theme.Thelpy (background token color).
@@ -25,9 +42,41 @@ internal class MainActivity : FragmentActivity() {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        val onAuthResult = { result: AuthResult -> lockViewModel.onEvent(AppLockEvent.AuthFinished(result)) }
+        val prompt = authenticator.createPrompt(this, onAuthResult)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                lockViewModel.effects.collect { effect ->
+                    when (effect) {
+                        AppLockEffect.ShowPrompt -> prompt.show()
+                    }
+                }
+            }
+        }
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            ThelpyApp(uiState = uiState)
+            val lockState by lockViewModel.uiState.collectAsStateWithLifecycle()
+            ThelpyApp(uiState = uiState, lockState = lockState, onLockEvent = lockViewModel::onEvent)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        lockViewModel.onEvent(AppLockEvent.HostStarted)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        lockViewModel.onEvent(AppLockEvent.HostResumed)
+    }
+
+    override fun onPause() {
+        lockViewModel.onEvent(AppLockEvent.HostPaused)
+        super.onPause()
+    }
+
+    override fun onStop() {
+        lockViewModel.onEvent(AppLockEvent.HostStopped)
+        super.onStop()
     }
 }
