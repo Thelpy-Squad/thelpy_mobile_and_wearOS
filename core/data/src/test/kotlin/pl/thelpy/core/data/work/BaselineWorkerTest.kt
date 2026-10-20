@@ -20,6 +20,7 @@ import pl.thelpy.core.data.repository.DefaultLearningPeriodRepository
 import pl.thelpy.core.data.repository.LearningPeriodRepository
 import pl.thelpy.core.data.repository.LocalMomentRepository
 import pl.thelpy.core.data.repository.LocalSensorRepository
+import pl.thelpy.core.data.sensing.DetectionRequester
 import pl.thelpy.core.data.sync.SyncRequester
 import pl.thelpy.core.database.model.SensorWindowEntity
 import pl.thelpy.core.model.AppSettings
@@ -48,7 +49,7 @@ class BaselineWorkerTest : DataTest() {
                 SyncRequester {},
                 clock,
             )
-        LocalSensorRepository(db, SignalPipeline(), moments, clock, io)
+        LocalSensorRepository(db, SignalPipeline(), moments, DetectionRequester {}, clock, io)
     }
     private val learningPeriod by lazy { DefaultLearningPeriodRepository(db, settings, config, clock) }
     private val updater by lazy { BaselineUpdater(learningPeriod, sensors, NaiveStressDetector(), clock) }

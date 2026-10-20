@@ -61,6 +61,13 @@ tasks
     .named { it.startsWith("compile") || it.startsWith("ksp") || it.contains("Lint") || it.startsWith("detekt") }
     .configureEach { dependsOn(openApiGenerate) }
 
+// T-040: PrismSmokeTest runs only with -Pthelpy.prismUrl=http://127.0.0.1:4010/ (scripts/mock-server.sh --smoke).
+val prismUrl: Provider<String> = providers.gradleProperty("thelpy.prismUrl").orElse("")
+tasks.withType<Test>().configureEach {
+    inputs.property("thelpy.prismUrl", prismUrl)
+    systemProperty("thelpy.prismUrl", prismUrl.get())
+}
+
 dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:common"))

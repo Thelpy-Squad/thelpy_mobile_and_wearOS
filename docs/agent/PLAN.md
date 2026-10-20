@@ -371,8 +371,10 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: `scripts/mock-server.sh` running Prism (`npx @stoplight/prism-cli mock contracts/openapi.yaml -p 4010`) if npm is
   available; document running `remoteDebug` against it; connection error UX (P10 error state with retry).
 - Acceptance:
-  - [ ] If Prism can run in the agent environment: smoke test (JVM) hitting it for `GET /patient/config` decodes; otherwise
-        mark the smoke part `needs-human` and keep the rest.
+  - [x] If Prism can run in the agent environment: smoke test (JVM) hitting it for `GET /patient/config` decodes; otherwise
+        mark the smoke part `needs-human` and keep the rest. (Prism 5.14.2 ran locally: `./scripts/mock-server.sh --smoke`
+        → `PrismSmokeTest` green; skipped in the gate without `-Pthelpy.prismUrl`. Running `remoteDebug` on an
+        emulator against it is `needs-human`: no emulator for the agent.)
 
 ### T-041 Homework P21–P22
 - Depends: T-040, T-026
