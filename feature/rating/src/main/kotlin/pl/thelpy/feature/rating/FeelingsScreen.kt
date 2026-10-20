@@ -1,0 +1,107 @@
+package pl.thelpy.feature.rating
+
+import android.content.res.Configuration
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pl.thelpy.core.designsystem.component.EmotionGroup
+import pl.thelpy.core.designsystem.component.EmotionGroupLayout
+import pl.thelpy.core.designsystem.component.StepDots
+import pl.thelpy.core.designsystem.component.ThelpyButton
+import pl.thelpy.core.designsystem.theme.ThelpyTheme
+
+/** P11 bound to the flow's [viewModel]. */
+@Composable
+internal fun FeelingsRoute(
+    viewModel: RatingViewModel,
+    onNext: () -> Unit,
+    onBack: () -> Unit,
+    onHelp: () -> Unit,
+    onProfile: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    FeelingsScreen(
+        state = state,
+        onEvent = viewModel::onEvent,
+        onNext = onNext,
+        onBack = onBack,
+        onHelp = onHelp,
+        onProfile = onProfile,
+        modifier = modifier,
+    )
+}
+
+/** P11 Ocena — uczucia: step 1/2, "Co było dziś obecne?", feelings (SPEC §9.3), "Dalej" once ≥ 1 is selected. */
+@Composable
+internal fun FeelingsScreen(
+    state: RatingUiState,
+    onEvent: (RatingEvent) -> Unit,
+    onNext: () -> Unit,
+    onBack: () -> Unit,
+    onHelp: () -> Unit,
+    onProfile: () -> Unit,
+    modifier: Modifier = Modifier,
+    layout: EmotionGroupLayout = DefaultFeelingsLayout,
+) {
+    val content = state as? RatingUiState.Content
+    RatingStepScaffold(
+        title = stringResource(R.string.rating_title_feelings),
+        onBack = onBack,
+        onHelp = onHelp,
+        onProfile = onProfile,
+        modifier = modifier,
+        bottom = {
+            ThelpyButton(
+                text = stringResource(R.string.rating_action_next),
+                onClick = onNext,
+                enabled = content?.canContinue == true,
+                fullWidth = true,
+            )
+        },
+    ) {
+        StepDots(count = RATING_STEPS, current = 0)
+        Text(
+            text = stringResource(R.string.rating_question_feelings),
+            style = ThelpyTheme.typography.headline,
+            color = ThelpyTheme.colors.textPrimary,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (content != null) {
+            val rows = content.feelingRows.map { row -> row.map { key -> key to feelingLabel(key) } }
+            val keyByLabel = rows.flatten().associate { (key, label) -> label to key }
+            EmotionGroup(
+                rows = rows.map { row -> row.map { it.second } },
+                selected = content.visibleSelection.mapTo(mutableSetOf()) { feelingLabel(it) },
+                onToggle = { label -> keyByLabel[label]?.let { onEvent(RatingEvent.ToggleFeeling(it)) } },
+                layout = layout,
+            )
+        }
+    }
+}
+
+/** The flow has two input steps (P11, P12). */
+internal const val RATING_STEPS: Int = 2
+
+@Preview(name = "light")
+@Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "font 2x", fontScale = 2f)
+@Composable
+private fun FeelingsScreenPreview() {
+    ThelpyTheme {
+        FeelingsScreen(
+            state = RatingPreviewData.content(feelings = RatingPreviewData.threeFeelings),
+            onEvent = {},
+            onNext = {},
+            onBack = {},
+            onHelp = {},
+            onProfile = {},
+        )
+    }
+}

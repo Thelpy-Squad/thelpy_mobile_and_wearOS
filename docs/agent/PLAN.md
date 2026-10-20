@@ -317,8 +317,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: feelings step (rows layout default; wrap behind a const flag for comparison), face step, save (one rating per
   day, editable until midnight), saved screen with week history.
 - Acceptance:
-  - [ ] UI test: select 3 feelings → face 4 → saved; restart ViewModel → today's rating present.
-  - [ ] Screenshots per state, incl. wrap variant.
+  - [x] UI test: select 3 feelings → face 4 → saved; restart ViewModel → today's rating present.
+  - [x] Screenshots per state, incl. wrap variant.
 
 ### T-034 Help P28
 - Depends: T-030, T-015
