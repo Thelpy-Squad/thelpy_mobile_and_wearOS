@@ -40,6 +40,7 @@ kotlinxCoroutines = "1.11.0"
 kotlinxSerialization = "1.11.0"
 
 # Other libraries
+javaxInject = "1"
 okhttp = "5.5.0"
 retrofit = "3.0.0"
 sqlcipher = "4.19.1"
@@ -98,6 +99,8 @@ hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt"
 hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", version.ref = "hilt" }
 hilt-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
 hilt-core = { module = "com.google.dagger:hilt-core", version.ref = "hilt" }
+# JSR-330 annotations only (qualifiers in the pure-JVM :core:common); the same artifact Dagger depends on.
+javax-inject = { module = "javax.inject:javax.inject", version.ref = "javaxInject" }
 
 # Kotlin
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
