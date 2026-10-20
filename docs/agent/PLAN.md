@@ -177,7 +177,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Depends: T-012, T-008
 - Scope: C11 `TensionChart` (Canvas), C09 `MoodHistory` (week, month).
 - Acceptance:
-  - [ ] Screenshots with sample series; accessibility: chart has a content description summarising the data in words.
+  - [x] Screenshots with sample series; accessibility: chart has a content description summarising the data in words.
 
 ### T-017 Design system catalog
 - Depends: T-013, T-014, T-015, T-016
