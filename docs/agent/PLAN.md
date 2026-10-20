@@ -26,8 +26,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   `.gitignore` only. Pick AGP and plugin versions per SPEC §2.2 (compatibility across Hilt, KSP, Room, Roborazzi,
   Kover, detekt, openapi-generator).
 - Acceptance:
-  - [ ] `./gradlew help` succeeds.
-  - [ ] Versions recorded in DECISIONS.md (D-0xx "Toolchain versions") with the date and the compatibility reasoning.
+  - [x] `./gradlew help` succeeds.
+  - [x] Versions recorded in DECISIONS.md (D-0xx "Toolchain versions") with the date and the compatibility reasoning.
 
 ### T-002 Convention plugins
 - Depends: T-001

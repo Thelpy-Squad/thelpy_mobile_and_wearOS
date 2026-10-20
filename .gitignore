@@ -12,3 +12,9 @@ captures/
 .DS_Store
 .externalNativeBuild/
 node_modules/
+*.hprof
+*.log
+.vscode/
+.project
+.classpath
+.settings/

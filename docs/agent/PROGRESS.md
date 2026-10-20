@@ -7,7 +7,7 @@ Update this file in the last commit of every task.
 
 | Task | Title | Status | Date | Summary / files / follow-ups |
 | --- | --- | --- | --- | --- |
-| T-001 | Gradle project skeleton | todo | | |
+| T-001 | Gradle project skeleton | done | 2026-10-20 | `settings.gradle.kts` (pluginManagement + `includeBuild("build-logic")`, repos with Google content filter, FAIL_ON_PROJECT_REPOS), root `build.gradle.kts` (all plugins `apply false`), `gradle/libs.versions.toml` (SPEC §2.3 + build-logic plugin artifacts), `build-logic/settings.gradle.kts`, `gradle.properties`, `.editorconfig`, `.gitignore` extended. Versions in D-004 (AGP 8 line, no alpha). Follow-ups: T-002 needs `-Xskip-metadata-version-check` in build-logic for Roborazzi; T-005 detekt 1.23.8 type-resolution caveat (D-004). |
 | T-002 | Convention plugins | todo | | |
 | T-003 | Module skeleton | todo | | |
 | T-004 | Flavors, BuildConfig, manifest baseline | todo | | |
