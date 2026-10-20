@@ -1,15 +1,14 @@
 package pl.thelpy.feature.moments.navigation
 
-import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.navDeepLink
-import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
-import pl.thelpy.feature.moments.R
 import pl.thelpy.feature.moments.describe.DescribeMomentRoute
+import pl.thelpy.feature.moments.detail.MomentDetailRoute
 import pl.thelpy.feature.moments.list.MomentListRoute
+import pl.thelpy.feature.moments.settings.MomentSettingsRoute
 
 /** P17 Momenty — temporary standalone route (T-035b) until T-050 moves the list into the Notes tab. */
 @Serializable
@@ -25,7 +24,7 @@ public data class MomentDescribeRoute(
     val momentId: String,
 )
 
-/** P18 Szczegóły momentu (T-064). */
+/** P18 Szczegóły momentu; the ViewModel reads [momentId] from the `SavedStateHandle` by this property name. */
 @Serializable
 public data class MomentDetailRoute(
     val momentId: String,
@@ -63,22 +62,19 @@ public fun NavGraphBuilder.momentsGraph(
             onOpenProfile = onOpenProfile,
         )
     }
-    composable<MomentDetailRoute> { entry ->
-        PlaceholderScreen(
-            title = stringResource(R.string.moments_title_detail),
-            screenId = "P18 · ${entry.toRoute<MomentDetailRoute>().momentId}",
-            onBack = { navController.popBackStack() },
-            onHelp = onOpenHelp,
-            onProfile = onOpenProfile,
+    composable<MomentDetailRoute> {
+        MomentDetailRoute(
+            onEdit = { id -> navController.navigate(MomentDescribeRoute(id)) },
+            onClose = { navController.popBackStack() },
+            onOpenHelp = onOpenHelp,
+            onOpenProfile = onOpenProfile,
         )
     }
     composable<MomentSettingsRoute> {
-        PlaceholderScreen(
-            title = stringResource(R.string.moments_title_settings),
-            screenId = "P19",
+        MomentSettingsRoute(
             onBack = { navController.popBackStack() },
-            onHelp = onOpenHelp,
-            onProfile = onOpenProfile,
+            onOpenHelp = onOpenHelp,
+            onOpenProfile = onOpenProfile,
         )
     }
 }

@@ -497,7 +497,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Depends: T-063
 - Scope: P18 (edit/delete), P19 settings, bucket aggregation on moment create/delete, `PUT moment-stats/{weekStart}` via outbox.
 - Acceptance:
-  - [ ] Test: buckets for a week equal counts derived from moments; deleting a moment decrements; payload has no timestamps.
+  - [x] Test: buckets for a week equal counts derived from moments; deleting a moment decrements; payload has no timestamps.
+        (`MomentRepositoryTest`; P18/P19 in `:feature:moments` with ViewModel tests and screenshots.)
 
 ### T-065 Debug CSV export
 - Depends: T-060
