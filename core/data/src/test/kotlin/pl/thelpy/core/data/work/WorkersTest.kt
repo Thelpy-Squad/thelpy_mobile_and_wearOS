@@ -36,6 +36,7 @@ import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.sensing.SignalPipeline
 import pl.thelpy.core.testing.fakes.FakeSessionStore
 import pl.thelpy.core.testing.fakes.FakeSettingsStore
+import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -52,7 +53,7 @@ class WorkersTest : DataTest() {
         LocalMomentRepository(db, db.momentDao(), db.momentBucketDao(), db.noteContentDao(), noSync, clock)
     }
     private val sensors by lazy {
-        LocalSensorRepository(db, SignalPipeline(), moments, DetectionRequester {}, clock, io)
+        LocalSensorRepository(db, SignalPipeline(), moments, DetectionRequester {}, FakeSettingsRepository(), clock, io)
     }
 
     private val factory =

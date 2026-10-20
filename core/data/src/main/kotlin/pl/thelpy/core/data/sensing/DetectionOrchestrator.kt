@@ -66,7 +66,7 @@ internal enum class SilentReason {
 /**
  * Detection and rate limiting (SPEC §10.3 step 5, T-063), run by `DetectionWorker` after a sensor batch is stored:
  *
- * - **learning period** (not completed) → no automatic moments at all;
+ * - **no sensor-data consent** (P07/P29) or **learning period** (not completed) → no automatic moments at all;
  * - **cooldown**: an episode starting less than [COOLDOWN] from another moment (watch or manual) is not stored;
  * - **daily limit**: the first `dailyPromptLimit` automatic moments of a day (Europe/Warsaw, by start) may ask; later
  *   ones are stored silently;
@@ -94,10 +94,12 @@ internal class DetectionOrchestrator
 
         /** Detects over windows starting before [until]; returns what happened to each new episode, oldest first. */
         suspend fun run(until: Instant): List<DetectionOutcome> {
-            val learned = learningPeriodRepository.current() is LearningPeriod.Completed
-            val candidates = if (learned) detection.newCandidates(until) else emptyList()
-            if (candidates.isEmpty()) return emptyList()
             val settings = settingsRepository.settings.first()
+            // A detection queued before the sensor-data consent was withdrawn finds nothing (T-072).
+            val active =
+                settings.consents.sensorData && learningPeriodRepository.current() is LearningPeriod.Completed
+            val candidates = if (active) detection.newCandidates(until) else emptyList()
+            if (candidates.isEmpty()) return emptyList()
             val config = configRepository.config.first()
             val prompt = MomentPromptSettings.resolve(settings, config?.momentDefaults)
             return candidates.map { candidate -> handle(candidate, settings, config, prompt) }

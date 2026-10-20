@@ -35,6 +35,7 @@ import pl.thelpy.core.designsystem.component.DayMood
 import pl.thelpy.core.designsystem.component.EmptyState
 import pl.thelpy.core.designsystem.component.MoodHistory
 import pl.thelpy.core.designsystem.component.MoodHistoryMode
+import pl.thelpy.core.designsystem.component.SecureScreen
 import pl.thelpy.core.designsystem.component.ThelpyTopBar
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.feature.rating.R
@@ -53,6 +54,7 @@ internal fun HistoryRoute(
     modifier: Modifier = Modifier,
     viewModel: RatingHistoryViewModel = hiltViewModel(),
 ) {
+    SecureScreen() // P14 is private: FLAG_SECURE (SPEC §12, T-072).
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     RatingHistoryScreen(
         state = state,

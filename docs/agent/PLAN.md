@@ -545,9 +545,16 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: `FLAG_SECURE` on screens listed in SPEC §12; notifications public versions verified; release logging off; R8 keep
   rules for serialization/Hilt/Room; exported components audit.
 - Acceptance:
-  - [ ] `assembleRemoteRelease -Pthelpy.baseUrl=https://example.invalid/` succeeds; APK contains SQLCipher native libs;
+  - [x] `assembleRemoteRelease -Pthelpy.baseUrl=https://example.invalid/` succeeds; APK contains SQLCipher native libs;
         merged `remoteRelease` manifest test: only allowed components exported (SPEC §12 incl. library components
         protected by `BIND_JOB_SERVICE`/`DUMP`). No Robolectric run of the release variant.
+        (`:app:checkRemoteReleaseSqlCipherLibs` passed for all 4 ABIs; `MergedManifestTest` — plain JUnit fed the
+        variant's merged manifest by `app/build.gradle.kts` — runs in the gate for mockDebug/remoteDebug and for
+        release with `:app:testRemoteReleaseUnitTest --tests '*MergedManifestTest*' -Pthelpy.baseUrl=…`; it also
+        allowlists permissions and checks the backup rules. Also: `FLAG_SECURE` via `SecureScreen` on P11–P14,
+        P16–P18, P24 (+ P26/P27 through `SecureScreenEffect`); `OutboundDataAllowlistTest` in `:core:data`; R8 strips
+        `Log`/Timber calls; notification public versions already covered by `ThelpyNotifierTest`; no extra R8 keep
+        rules needed.)
 
 ### T-073 Settings P29–P31
 - Depends: T-071, T-064

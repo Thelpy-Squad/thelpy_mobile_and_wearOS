@@ -39,6 +39,7 @@ import pl.thelpy.core.designsystem.component.BannerTone
 import pl.thelpy.core.designsystem.component.EmptyState
 import pl.thelpy.core.designsystem.component.MomentCard
 import pl.thelpy.core.designsystem.component.MomentCardStatus
+import pl.thelpy.core.designsystem.component.SecureScreen
 import pl.thelpy.core.designsystem.component.ThelpyBanner
 import pl.thelpy.core.designsystem.icon.ThelpyIcons
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
@@ -80,6 +81,7 @@ internal fun MomentListRoute(
     modifier: Modifier = Modifier,
     viewModel: MomentListViewModel = hiltViewModel(),
 ) {
+    SecureScreen() // P17 is private: FLAG_SECURE (SPEC §12, T-072).
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val describe by rememberUpdatedState(onDescribe)
     val openDetail by rememberUpdatedState(onOpenDetail)

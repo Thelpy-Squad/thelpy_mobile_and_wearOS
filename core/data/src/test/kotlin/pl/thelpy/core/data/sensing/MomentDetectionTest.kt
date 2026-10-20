@@ -9,12 +9,15 @@ import pl.thelpy.core.data.DataTest
 import pl.thelpy.core.data.repository.LocalMomentRepository
 import pl.thelpy.core.data.repository.LocalSensorRepository
 import pl.thelpy.core.data.sync.SyncRequester
+import pl.thelpy.core.model.AppSettings
 import pl.thelpy.core.model.Baseline
+import pl.thelpy.core.model.Consents
 import pl.thelpy.core.model.MomentCandidate
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.SensorBatch
 import pl.thelpy.core.sensing.NaiveStressDetector
 import pl.thelpy.core.sensing.SignalPipeline
+import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
 import pl.thelpy.core.testing.jvm.SyntheticSignal
 import pl.thelpy.core.testing.jvm.edaSamples
 import pl.thelpy.core.testing.jvm.ibiSamples
@@ -33,7 +36,15 @@ class MomentDetectionTest : DataTest() {
         MomentDetection(db, NaiveStressDetector(), SignalPipeline(), moments, io)
     }
     private val sensors by lazy {
-        LocalSensorRepository(db, SignalPipeline(), moments, DetectionRequester { detection.detect(it) }, clock, io)
+        LocalSensorRepository(
+            db,
+            SignalPipeline(),
+            moments,
+            DetectionRequester { detection.detect(it) },
+            FakeSettingsRepository(AppSettings(consents = Consents(sensorData = true))),
+            clock,
+            io,
+        )
     }
 
     /** Resting baseline of the default synthetic signal (800 ± 25 ms), with MADs wide enough that rest never qualifies. */

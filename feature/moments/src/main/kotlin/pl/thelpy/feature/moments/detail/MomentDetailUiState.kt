@@ -37,8 +37,13 @@ internal sealed interface MomentDetailEvent {
     /** "Edytuj" / "Opisz": P16 with this moment. */
     data object Edit : MomentDetailEvent
 
+    /**
+     * "Weź na sesję" toggled. [sessionItemLabel] is the note item label (`moments_session_item_*` by source): no time
+     * and no description, because a shared note carries it to the therapist (D-039).
+     */
     data class TakeToSessionChanged(
         val added: Boolean,
+        val sessionItemLabel: String,
     ) : MomentDetailEvent
 
     /** "Usuń": opens the confirmation. */

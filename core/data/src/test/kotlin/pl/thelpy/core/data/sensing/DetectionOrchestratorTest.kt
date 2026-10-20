@@ -65,7 +65,8 @@ class DetectionOrchestratorTest : DataTest() {
     private val notifications = shadowOf(app.getSystemService(NotificationManager::class.java))
     private val monday = LocalDate.of(2026, 3, 2)
     private val detector = ScriptedDetector()
-    private val settings = FakeSettingsRepository(AppSettings(consents = Consents(notifications = true)))
+    private val settings =
+        FakeSettingsRepository(AppSettings(consents = Consents(notifications = true, sensorData = true)))
     private val config = FakeConfigRepository(TestData.config)
     private val learning =
         FakeLearningPeriodRepository(LearningPeriod.Completed(monday.minusDays(14), monday.minusDays(7)))
@@ -138,6 +139,18 @@ class DetectionOrchestratorTest : DataTest() {
                     .getCharSequence(NotificationCompat.EXTRA_TEXT)
                     .toString(),
             )
+        }
+
+    @Test
+    fun withoutSensorConsent_nothingIsDetected() =
+        runTest {
+            // E.g. a detection queued just before the patient turned "Dane z czujników" off (T-072).
+            settings.update { it.copy(consents = it.consents.copy(sensorData = false)) }
+
+            assertTrue(episodeAt(at(14, 32)).isEmpty())
+
+            assertTrue(moments.moments.first().isEmpty())
+            assertTrue(shown().isEmpty())
         }
 
     @Test
@@ -258,10 +271,10 @@ class DetectionOrchestratorTest : DataTest() {
     @Test
     fun withoutNotificationConsentOrPermission_isSilent() =
         runTest {
-            settings.update { it.copy(consents = Consents(notifications = false)) }
+            settings.update { it.copy(consents = it.consents.copy(notifications = false)) }
             assertEquals(SilentReason.NOTIFICATIONS_OFF, silentReason(episodeAt(at(11, 0))))
 
-            settings.update { it.copy(consents = Consents(notifications = true)) }
+            settings.update { it.copy(consents = it.consents.copy(notifications = true)) }
             shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
             assertEquals(SilentReason.NOTIFICATIONS_OFF, silentReason(episodeAt(at(12, 0))))
 

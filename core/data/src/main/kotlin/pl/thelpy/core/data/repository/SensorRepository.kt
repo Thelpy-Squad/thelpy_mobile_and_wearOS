@@ -3,6 +3,7 @@ package pl.thelpy.core.data.repository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import pl.thelpy.core.common.DefaultDispatcher
@@ -28,7 +29,8 @@ import javax.inject.Inject
 
 /**
  * Watch data: raw samples (kept 7 days), 60 s analysis windows and baselines. Never leaves the phone and has no
- * network path at all (SPEC §7.1, tested). Ingestion is [SensorBatchSink] (implemented by the same class).
+ * network path at all (SPEC §7.1, tested). Ingestion is [SensorBatchSink] (implemented by the same class) and honours
+ * the P07/P29 consent "Dane z czujników": without it nothing is stored and nothing is detected (T-072).
  */
 public interface SensorRepository {
     /** Windows with `from <= windowStart < to`, oldest first. */
@@ -50,6 +52,7 @@ public interface SensorRepository {
     public suspend fun deleteRawDataBefore(cutoff: Instant): Int
 }
 
+@Suppress("LongParameterList") // Storage, pipeline, moments, detection, the consent, the clock and the dispatcher.
 internal class LocalSensorRepository
     @Inject
     constructor(
@@ -57,6 +60,7 @@ internal class LocalSensorRepository
         private val pipeline: SignalPipeline,
         private val momentRepository: MomentRepository,
         private val detectionRequester: DetectionRequester,
+        private val settingsRepository: SettingsRepository,
         private val clock: Clock,
         @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     ) : SensorRepository,
@@ -66,6 +70,16 @@ internal class LocalSensorRepository
         private val windowDao: SensorWindowDao = database.sensorWindowDao()
 
         override suspend fun ingest(batch: SensorBatch): Boolean {
+            // Without the "Dane z czujników" consent the batch is discarded unread: no samples, no receipt, no windows,
+            // no detection. It still counts as handled, so the watch drops it instead of resending it (D-036 ack
+            // contract). If the consent cannot be read, nothing is stored and the watch keeps the batch.
+            val consented =
+                appResultOf {
+                    settingsRepository.settings
+                        .first()
+                        .consents.sensorData
+                }.getOrNull()
+            if (consented != true) return consented == false
             val stored =
                 appResultOf {
                     val inserted =

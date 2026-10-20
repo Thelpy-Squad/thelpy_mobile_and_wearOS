@@ -38,6 +38,7 @@ import pl.thelpy.core.designsystem.component.EmotionGroup
 import pl.thelpy.core.designsystem.component.EmotionGroupLayout
 import pl.thelpy.core.designsystem.component.EmptyState
 import pl.thelpy.core.designsystem.component.NoteSection
+import pl.thelpy.core.designsystem.component.SecureScreen
 import pl.thelpy.core.designsystem.component.TakeToSessionButton
 import pl.thelpy.core.designsystem.component.TensionChart
 import pl.thelpy.core.designsystem.component.ThelpyButton
@@ -66,6 +67,7 @@ internal fun DescribeMomentRoute(
     modifier: Modifier = Modifier,
     viewModel: DescribeMomentViewModel = hiltViewModel(),
 ) {
+    SecureScreen() // P16 is private: FLAG_SECURE (SPEC §12, T-072).
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val saveFailed = stringResource(R.string.moments_describe_save_failed)

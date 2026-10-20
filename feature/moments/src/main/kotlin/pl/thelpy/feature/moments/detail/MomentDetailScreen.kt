@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.thelpy.core.designsystem.component.EmptyState
+import pl.thelpy.core.designsystem.component.SecureScreen
 import pl.thelpy.core.designsystem.component.TakeToSessionButton
 import pl.thelpy.core.designsystem.component.TensionChart
 import pl.thelpy.core.designsystem.component.ThelpyButton
@@ -61,6 +62,7 @@ internal fun MomentDetailRoute(
     modifier: Modifier = Modifier,
     viewModel: MomentDetailViewModel = hiltViewModel(),
 ) {
+    SecureScreen() // P18 is private: FLAG_SECURE (SPEC §12, T-072).
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val failed = stringResource(R.string.moments_detail_action_failed)
@@ -186,9 +188,18 @@ private fun MomentDetailContent(
                 )
             }
         }
+        // What the note item says (and, if the patient shares the note, the therapist reads): no time, no description.
+        val sessionItemLabel =
+            stringResource(
+                if (state.source == MomentSource.WATCH) {
+                    R.string.moments_session_item_watch
+                } else {
+                    R.string.moments_session_item_manual
+                },
+            )
         TakeToSessionButton(
             added = state.takeToSession,
-            onToggle = { onEvent(MomentDetailEvent.TakeToSessionChanged(it)) },
+            onToggle = { onEvent(MomentDetailEvent.TakeToSessionChanged(it, sessionItemLabel)) },
         )
         Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
             ThelpyButton(

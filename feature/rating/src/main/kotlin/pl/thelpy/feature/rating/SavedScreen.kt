@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import pl.thelpy.core.designsystem.component.DayMood
 import pl.thelpy.core.designsystem.component.MoodHistory
 import pl.thelpy.core.designsystem.component.MoodHistoryMode
+import pl.thelpy.core.designsystem.component.SecureScreen
 import pl.thelpy.core.designsystem.component.TakeToSessionButton
 import pl.thelpy.core.designsystem.component.ThelpyButton
 import pl.thelpy.core.designsystem.component.ThelpyButtonVariant
@@ -51,6 +52,7 @@ internal fun SavedRoute(
     onProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    SecureScreen() // P13 is private: FLAG_SECURE (SPEC §12, T-072).
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
