@@ -242,8 +242,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   quiet hours, only-record mode, consents, app-lock on, onboarding completed, learning start date), `CryptoProvider`
   interface with Keystore AES-GCM implementation and a fake for tests.
 - Acceptance:
-  - [ ] Tests with the fake crypto: round trip, clear-all.
-  - [ ] `@TestInstallIn` module in `:core:testing` replaces the Keystore `CryptoProvider` with the fake.
+  - [x] Tests with the fake crypto: round trip, clear-all.
+  - [x] `@TestInstallIn` module in `:core:testing` replaces the Keystore `CryptoProvider` with the fake.
 
 ### T-025 Room database
 - Depends: T-020, T-008
