@@ -26,8 +26,8 @@ Update this file in the last commit of every task.
 | T-017 | Design system catalog | todo | | |
 | T-020 | Domain models | done | 2026-10-20 | Domain models (SPEC §7.2, §10.1) in `:core:model`: config/widgets (`WidgetType.fromWire`), feelings keys, rating, tasks, moments (`MomentBucket`), `PartOfDay.of`, watch messages (`WatchPaths`, `SensorBatchAck`, `WatchConnection`). D-015. Commit 7eaf032. |
 | T-021 | Common utilities | done | 2026-10-20 | `:core:common`: `@IoDispatcher`/`@DefaultDispatcher`, `AppError` + `toAppError()`/`appResultOf`, Warsaw clock helpers, `weekStart`, `SessionCalendar`/`Cycle`; new lib `javax.inject` (api). D-016. Commit e253fe5; merged at 02e0d80, gate green. |
-| T-022 | Network layer and code generation | todo | | |
-| T-023 | MockInterceptor and fixtures | todo | | |
+| T-022 | Network layer and code generation | done | 2026-10-20 | `:core:network`: openapi-generator DTOs + API interfaces (generated into build/), hand-built Retrofit/OkHttp, `AuthTokenStore` interface, single-flight token refresh, `AuthEvents.sessionExpired`, Problem JSON → `AppError`. MockWebServer tests. OkHttp 5.4.0 (5.5.0 needs compileSdk 37). D-020. Commit 6214aef. |
+| T-023 | MockInterceptor and fixtures | done | 2026-10-20 | `:app/src/mock` MockInterceptor + P-27 fixtures (`<name>.<status>.json`, scenarios incl. `session-day`, `server-error`), `K7M4QX`→200, `EXP123`→410; strict-decode test over every fixture × 5 clocks (both DST changes). Contract unchanged and now frozen (B-001). D-021. Commit 8218d19; merged fef8754, gate green. |
 | T-024 | DataStore and crypto | todo | | |
 | T-025 | Room database | todo | | |
 | T-026 | Repositories | todo | | |
