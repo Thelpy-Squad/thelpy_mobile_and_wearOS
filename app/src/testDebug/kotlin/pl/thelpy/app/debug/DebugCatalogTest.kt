@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -17,6 +18,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.HiltTestApplication
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -37,11 +41,15 @@ private fun disableAnimations() {
     )
 }
 
-/** T-017: the catalog is reachable from the debug menu placeholder and lists every component. */
+/** T-017/T-028: the catalog is reachable from the debug menu and lists every component. */
+@HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
-@Config(application = Application::class)
+@Config(application = HiltTestApplication::class)
 internal class DebugMenuCatalogFlowTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val hiltRule = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<DebugMenuActivity>()
 
     @Before
@@ -50,6 +58,7 @@ internal class DebugMenuCatalogFlowTest {
     @Test
     fun debugMenu_opensCatalog_listingEveryComponent_andAComponentPage() {
         composeRule.onNode(hasText("Menu debugowania") and isHeading()).assertIsDisplayed()
+        composeRule.onNodeWithTag(DEBUG_MENU_LIST_TAG).performScrollToNode(hasText("Katalog komponentów"))
         composeRule.onNodeWithText("Katalog komponentów").performClick()
 
         composeRule.onNode(hasText("Katalog komponentów") and isHeading()).assertIsDisplayed()
@@ -90,5 +99,31 @@ internal class CatalogEntryScreenTest {
             composeRule.onNodeWithTag(CATALOG_ENTRY_TAG).assertExists()
             composeRule.onNode(hasText(next.name, substring = true) and isHeading()).assertIsDisplayed()
         }
+    }
+}
+
+/** T-028: a debug menu action runs against the app's data and confirms with a snackbar. */
+@HiltAndroidTest
+@RunWith(AndroidJUnit4::class)
+@Config(application = HiltTestApplication::class)
+internal class DebugMenuActionsTest {
+    @get:Rule(order = 0)
+    val hiltRule = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
+    val composeRule = createAndroidComposeRule<DebugMenuActivity>()
+
+    @Before
+    fun setUp() = disableAnimations()
+
+    @Test
+    fun simulateMoment_showsConfirmation() {
+        composeRule.onNodeWithTag(DEBUG_MENU_LIST_TAG).performScrollToNode(hasText("Symuluj moment"))
+        composeRule.onNodeWithText("Symuluj moment").performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Dodano moment z zegarka").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Wyczyść dane").assertExists()
     }
 }

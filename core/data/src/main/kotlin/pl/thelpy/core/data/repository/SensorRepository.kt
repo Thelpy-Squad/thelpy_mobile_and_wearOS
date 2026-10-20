@@ -9,6 +9,7 @@ import pl.thelpy.core.common.DefaultDispatcher
 import pl.thelpy.core.common.appResultOf
 import pl.thelpy.core.data.mapper.toEntity
 import pl.thelpy.core.data.mapper.toModel
+import pl.thelpy.core.data.sensing.DetectionRequester
 import pl.thelpy.core.database.ThelpyDatabase
 import pl.thelpy.core.database.dao.SensorBatchDao
 import pl.thelpy.core.database.dao.SensorSampleDao
@@ -55,6 +56,7 @@ internal class LocalSensorRepository
         database: ThelpyDatabase,
         private val pipeline: SignalPipeline,
         private val momentRepository: MomentRepository,
+        private val detectionRequester: DetectionRequester,
         private val clock: Clock,
         @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     ) : SensorRepository,
@@ -63,24 +65,31 @@ internal class LocalSensorRepository
         private val sampleDao: SensorSampleDao = database.sensorSampleDao()
         private val windowDao: SensorWindowDao = database.sensorWindowDao()
 
-        override suspend fun ingest(batch: SensorBatch): Boolean =
-            appResultOf {
-                val stored =
-                    batchDao.ingest(
-                        receipt = SensorBatchReceiptEntity(batch.batchId.toString(), receivedAt = clock.instant()),
-                        ibi = batch.ibi.map { it.toEntity() },
-                        eda = batch.eda.map { it.toEntity() },
-                        motion = batch.motion.map { it.toEntity() },
-                    )
-                if (stored) updateWindows(batch)
-            }.isSuccess
+        override suspend fun ingest(batch: SensorBatch): Boolean {
+            val stored =
+                appResultOf {
+                    val inserted =
+                        batchDao.ingest(
+                            receipt = SensorBatchReceiptEntity(batch.batchId.toString(), receivedAt = clock.instant()),
+                            ibi = batch.ibi.map { it.toEntity() },
+                            eda = batch.eda.map { it.toEntity() },
+                            motion = batch.motion.map { it.toEntity() },
+                        )
+                    if (inserted) updateWindows(batch) else null
+                }
+            // A failed detection must not make the watch resend a batch that is already stored; the next batch
+            // re-runs detection over the same range anyway (MomentDetection.LOOKBACK).
+            stored.getOrNull()?.let { until -> appResultOf { detectionRequester.requestDetection(until) } }
+            return stored.isSuccess
+        }
 
         /**
          * Recomputes every window that overlaps the batch (and the one before it), reading the samples from Room so
          * windows spanning two batches are completed when the second one arrives. Windows are upserted by start.
+         * Returns the end of the updated range (`null` when the batch has no beats).
          */
-        private suspend fun updateWindows(batch: SensorBatch) {
-            if (batch.ibi.isEmpty()) return
+        private suspend fun updateWindows(batch: SensorBatch): Instant? {
+            if (batch.ibi.isEmpty()) return null
             val length = pipeline.params.windowLength
             val from = pipeline.alignDown(batch.ibi.minOf { it.ts }).minus(length)
             val until = pipeline.alignDown(batch.ibi.maxOf { it.ts }).plus(length)
@@ -91,6 +100,7 @@ internal class LocalSensorRepository
             val motion = sampleDao.motionBetween(readFrom, until).map { it.toModel() }
             val windows = withContext(defaultDispatcher) { pipeline.windows(ibi, eda, motion, from, until) }
             windowDao.upsertWindows(windows.map { it.toEntity() })
+            return until
         }
 
         /** "Oznacz moment" on the watch tile → a MANUAL moment (idempotent by event id). */

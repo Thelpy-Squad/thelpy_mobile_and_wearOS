@@ -1,9 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only: debug menu placeholder and design system catalog (T-017). Developer UI, Polish. -->
+<!-- Debug builds only: debug menu (T-028) and design system catalog (T-017). Developer UI, Polish. -->
 <resources>
     <string name="debug_menu_launcher_label">Thelpy · debug</string>
     <string name="debug_menu_title">Menu debugowania</string>
-    <string name="debug_menu_placeholder">Wersja deweloperska. Scenariusze danych, zegar i dane przykładowe pojawią się tu później.</string>
+    <string name="debug_menu_remote_banner">Wersja remote: backend i zegarek są prawdziwe, więc ich ustawień tu nie ma.</string>
+    <string name="debug_menu_api">Backend (mock)</string>
+    <string name="debug_menu_api_scenario">Scenariusz</string>
+    <string name="debug_menu_api_latency">Opóźnienie odpowiedzi</string>
+    <string name="debug_menu_latency_ms">%1$d ms</string>
+    <string name="debug_menu_api_error">Wymuszony błąd</string>
+    <string name="debug_menu_error_none">Brak</string>
+    <string name="debug_menu_error_500">HTTP 500</string>
+    <string name="debug_menu_error_offline">Brak sieci</string>
+    <string name="debug_menu_sensors">Zegarek (symulator)</string>
+    <string name="debug_menu_watch_connected">Zegarek połączony</string>
+    <string name="debug_menu_sensors_idle">Symulator czeka. Scenariusz odtwarza się w przyspieszonym czasie i kończy się teraz.</string>
+    <string name="debug_menu_sensors_running">Odtwarzanie %1$s: %2$d z %3$d min</string>
+    <string name="debug_menu_sensors_finished">Zakończono %1$s (zapisane paczki: %2$d)</string>
+    <string name="debug_menu_play">Odtwórz %1$s</string>
+    <string name="debug_menu_stop">Zatrzymaj</string>
+    <string name="debug_menu_clock">Zegar aplikacji</string>
+    <string name="debug_menu_clock_system">Czas systemowy</string>
+    <string name="debug_menu_clock_overridden">Czas nadpisany w menu debugowania</string>
+    <string name="debug_menu_clock_minus_day">−1 dzień</string>
+    <string name="debug_menu_clock_plus_hour">+1 godz.</string>
+    <string name="debug_menu_clock_plus_day">+1 dzień</string>
+    <string name="debug_menu_clock_session_day">Czwartek 16:30</string>
+    <string name="debug_menu_clock_reset">Czas systemowy</string>
+    <string name="debug_menu_data">Dane na telefonie</string>
+    <string name="debug_menu_data_caption">Działa na lokalnej bazie przez repozytoria, jak prawdziwe dane.</string>
+    <string name="debug_menu_simulate_moment">Symuluj moment</string>
+    <string name="debug_menu_seed">Wypełnij przykładowymi danymi</string>
+    <string name="debug_menu_clear">Wyczyść dane</string>
+    <string name="debug_menu_moment_added">Dodano moment z zegarka</string>
+    <string name="debug_menu_seeded">Dodano przykładowe dane</string>
+    <string name="debug_menu_cleared">Dane wyczyszczone</string>
     <string name="debug_menu_catalog">Katalog komponentów</string>
     <string name="debug_menu_catalog_caption">Wszystkie komponenty systemu projektowego w każdym stanie</string>
     <string name="debug_catalog_title">Katalog komponentów</string>

@@ -1,0 +1,213 @@
+package pl.thelpy.app.debug
+
+import androidx.annotation.StringRes
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import pl.thelpy.app.R
+import pl.thelpy.core.common.WARSAW_ZONE
+import pl.thelpy.core.common.nowInWarsaw
+import pl.thelpy.core.data.repository.MomentRepository
+import pl.thelpy.core.data.repository.SessionRepository
+import pl.thelpy.core.model.MomentSource
+import java.time.DayOfWeek
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.temporal.TemporalAdjusters
+import javax.inject.Inject
+
+/** Mock backend section; `null` in the remote flavor (nothing to switch). */
+internal data class DebugApiSection(
+    val scenarios: List<String>,
+    val scenario: String,
+    val latencyOptionsMs: List<Long>,
+    val latencyMs: Long,
+    val forcedError: ForcedError,
+)
+
+/** Simulated watch section; `null` in the remote flavor (real watch). */
+internal data class DebugSensorSection(
+    val scenarios: List<String>,
+    val simulation: SensorSimulationState,
+    val watchConnected: Boolean,
+)
+
+/** App clock: "now" as the app sees it (Europe/Warsaw) and whether it is overridden. */
+internal data class DebugClockSection(
+    val now: LocalDateTime,
+    val overridden: Boolean,
+)
+
+internal sealed interface DebugMenuUiState {
+    data object Loading : DebugMenuUiState
+
+    data class Content(
+        val api: DebugApiSection?,
+        val sensors: DebugSensorSection?,
+        val clock: DebugClockSection,
+        val busy: Boolean,
+    ) : DebugMenuUiState
+}
+
+internal sealed interface DebugMenuEvent {
+    data class SelectScenario(
+        val scenario: String,
+    ) : DebugMenuEvent
+
+    data class SelectLatency(
+        val latencyMs: Long,
+    ) : DebugMenuEvent
+
+    data class SelectForcedError(
+        val error: ForcedError,
+    ) : DebugMenuEvent
+
+    data class PlaySensorScenario(
+        val scenario: String,
+    ) : DebugMenuEvent
+
+    data object StopSensorScenario : DebugMenuEvent
+
+    data class SetWatchConnected(
+        val connected: Boolean,
+    ) : DebugMenuEvent
+
+    data class ShiftClock(
+        val by: Duration,
+    ) : DebugMenuEvent
+
+    /** Thursday (session day) 16:30, just before the persona's session. */
+    data object ClockToSessionDay : DebugMenuEvent
+
+    data object ResetClock : DebugMenuEvent
+
+    data object SimulateMoment : DebugMenuEvent
+
+    data object SeedSampleData : DebugMenuEvent
+
+    data object ClearData : DebugMenuEvent
+}
+
+internal sealed interface DebugMenuEffect {
+    data class Message(
+        @param:StringRes val text: Int,
+    ) : DebugMenuEffect
+}
+
+/**
+ * Debug menu (T-028, SPEC §9.1). Talks to flavor code only through [DebugControls] and [DebugSensorControls]; local
+ * data goes through the `:core:data` repositories, so "Symuluj moment" and the seed behave like real app data.
+ */
+@HiltViewModel
+@Suppress("TooManyFunctions") // One handler per debug action.
+internal class DebugMenuViewModel
+    @Inject
+    constructor(
+        private val apiControls: DebugControls,
+        private val sensorControls: DebugSensorControls,
+        private val clock: DebugClock,
+        private val sampleData: DebugSampleData,
+        private val momentRepository: MomentRepository,
+        private val sessionRepository: SessionRepository,
+    ) : ViewModel() {
+        private val busy = MutableStateFlow(false)
+        private val effects = Channel<DebugMenuEffect>(Channel.BUFFERED)
+
+        val effect: Flow<DebugMenuEffect> = effects.receiveAsFlow()
+
+        val uiState: StateFlow<DebugMenuUiState> =
+            combine(
+                apiControls.settings,
+                sensorControls.simulation,
+                sensorControls.watchConnected,
+                clock.offset,
+                busy,
+            ) { api, simulation, connected, offset, isBusy ->
+                DebugMenuUiState.Content(
+                    api =
+                        if (apiControls.available) {
+                            DebugApiSection(
+                                scenarios = apiControls.scenarios,
+                                scenario = api.scenario,
+                                latencyOptionsMs = apiControls.latencyOptionsMs,
+                                latencyMs = api.latencyMs,
+                                forcedError = api.forcedError,
+                            )
+                        } else {
+                            null
+                        },
+                    sensors =
+                        if (sensorControls.available) {
+                            DebugSensorSection(sensorControls.scenarios, simulation, connected)
+                        } else {
+                            null
+                        },
+                    clock = DebugClockSection(clock.nowInWarsaw().toLocalDateTime(), overridden = !offset.isZero),
+                    busy = isBusy,
+                )
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DebugMenuUiState.Loading)
+
+        fun onEvent(event: DebugMenuEvent) {
+            when (event) {
+                is DebugMenuEvent.SelectScenario -> apiControls.setScenario(event.scenario)
+                is DebugMenuEvent.SelectLatency -> apiControls.setLatency(event.latencyMs)
+                is DebugMenuEvent.SelectForcedError -> apiControls.setForcedError(event.error)
+                is DebugMenuEvent.PlaySensorScenario -> sensorControls.play(event.scenario)
+                DebugMenuEvent.StopSensorScenario -> sensorControls.stop()
+                is DebugMenuEvent.SetWatchConnected -> sensorControls.setWatchConnected(event.connected)
+                is DebugMenuEvent.ShiftClock -> clock.shiftBy(event.by)
+                DebugMenuEvent.ClockToSessionDay -> clock.setTo(nextSessionDay())
+                DebugMenuEvent.ResetClock -> clock.reset()
+                DebugMenuEvent.SimulateMoment -> simulateMoment()
+                DebugMenuEvent.SeedSampleData -> runBusy(R.string.debug_menu_seeded) { sampleData.seed() }
+                DebugMenuEvent.ClearData -> runBusy(R.string.debug_menu_cleared) { sessionRepository.deleteLocalData() }
+            }
+        }
+
+        /** A WATCH moment starting now, as if the detector had found one (no notification yet, T-063). */
+        private fun simulateMoment() {
+            runBusy(R.string.debug_menu_moment_added) {
+                momentRepository.record(MomentSource.WATCH, clock.instant(), detectorVersion = SIMULATED_DETECTOR)
+            }
+        }
+
+        private fun runBusy(
+            @StringRes done: Int,
+            block: suspend () -> Unit,
+        ) {
+            viewModelScope.launch {
+                busy.value = true
+                try {
+                    block()
+                    effects.send(DebugMenuEffect.Message(done))
+                } finally {
+                    busy.value = false
+                }
+            }
+        }
+
+        /** Next Thursday (or today when it is Thursday before then) at 16:30 Europe/Warsaw. */
+        private fun nextSessionDay(): Instant {
+            val now = clock.nowInWarsaw()
+            var date = now.toLocalDate().with(TemporalAdjusters.nextOrSame(DayOfWeek.THURSDAY))
+            if (date == now.toLocalDate() && !now.toLocalTime().isBefore(SESSION_DAY_TIME)) date = date.plusWeeks(1)
+            return date.atTime(SESSION_DAY_TIME).atZone(WARSAW_ZONE).toInstant()
+        }
+
+        private companion object {
+            const val STOP_TIMEOUT_MS = 5_000L
+            const val SIMULATED_DETECTOR = "debug-menu"
+            val SESSION_DAY_TIME: LocalTime = LocalTime.of(16, 30)
+        }
+    }

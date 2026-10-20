@@ -282,7 +282,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   scenario, latency, error injection (no-op in remote), clock override (`DebugClock` bound in debug),
   sensor scenario, "Symuluj moment", "Wypełnij przykładowymi danymi" (SPEC §9.2 seed), "Wyczyść dane", link to catalog (T-017).
 - Acceptance:
-  - [ ] Not present in release (test that release source set has no debug menu class); `assembleRemoteDebug` compiles.
+  - [x] Not present in release (test that release source set has no debug menu class); `assembleRemoteDebug` compiles.
 
 ---
 
@@ -332,14 +332,14 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   `SensorBatchSink` → windows (T-060) → `NaiveStressDetector` (T-061) → moment (no notifications yet, no rate
   limiting beyond what T-061 provides). Tests seed a fixed `Baseline` instead of simulating 7 learning days.
 - Acceptance:
-  - [ ] With a seeded baseline, scenario `three-moments` at accelerated time creates exactly 3 moments; `bus-run` creates 0.
+  - [x] With a seeded baseline, scenario `three-moments` at accelerated time creates exactly 3 moments; `bus-run` creates 0.
 
 ### T-035b Moments PoC — screens P16 and P17
 - Depends: T-035a, T-016, T-030
 - Scope: describe sheet P16; moments list P17 (list/empty/learning) as a **temporary standalone route** (reachable from
   the Dziś moments card) until T-050 moves it into the Notes tab.
 - Acceptance:
-  - [ ] Screenshots P16 (empty/filled), P17 (list/empty/learning).
+  - [x] Screenshots P16 (empty/filled), P17 (list/empty/learning).
 
 ### T-036 PoC UI flows
 - Depends: T-031, T-032, T-033, T-034, T-035b
