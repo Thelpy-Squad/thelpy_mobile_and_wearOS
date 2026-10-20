@@ -19,6 +19,7 @@ import java.time.Instant
 import java.time.LocalDate
 
 @Dao
+@Suppress("TooManyFunctions") // One query per screen need (P15–P19, detection).
 public abstract class MomentDao {
     /** Creates or updates [moment] and replaces its feelings. */
     @Transaction
@@ -44,6 +45,9 @@ public abstract class MomentDao {
     @Transaction
     @Query("SELECT * FROM moment WHERE id = :id")
     public abstract fun observe(id: String): Flow<MomentWithFeelings?>
+
+    @Query("SELECT * FROM moment WHERE id = :id")
+    public abstract suspend fun get(id: String): MomentEntity?
 
     /** Start of the latest moment (cooldown after a moment, SPEC §10.3). */
     @Query("SELECT MAX(started_at) FROM moment")
@@ -109,6 +113,27 @@ public abstract class MomentBucketDao {
         source: MomentSource,
         uploadedCount: Int,
     ): Int
+
+    /**
+     * Removes one moment from its bucket (moment deleted) and marks the bucket for upload; never below zero. A bucket
+     * that reaches zero stays (count 0) so the server learns about the change.
+     */
+    @Transaction
+    public open suspend fun decrement(
+        date: LocalDate,
+        partOfDay: PartOfDay,
+        source: MomentSource,
+    ) {
+        val current = get(date, partOfDay, source) ?: return
+        upsert(current.copy(count = (current.count - 1).coerceAtLeast(0), syncState = SyncState.PENDING))
+    }
+
+    /** Buckets with `from <= date <= to` (weekly upload). */
+    @Query("SELECT * FROM moment_bucket WHERE date BETWEEN :from AND :to ORDER BY date, part_of_day, source")
+    public abstract suspend fun between(
+        from: LocalDate,
+        to: LocalDate,
+    ): List<MomentBucketEntity>
 
     @Query("SELECT * FROM moment_bucket WHERE date = :date AND part_of_day = :partOfDay AND source = :source")
     public abstract suspend fun get(

@@ -263,7 +263,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   `SensorBatchSink` from `:core:sensors`: ingest batches idempotently, windows), `WatchRepository` (connection state for
   features), `HelplineRepository` (config or bundled fallback). Fakes for each in `:core:testing`.
 - Acceptance:
-  - [ ] Tests per repository; a test asserts `RatingRepository`, `NotesRepository` (except share), `MomentRepository`
+  - [x] Tests per repository; a test asserts `RatingRepository`, `NotesRepository` (except share), `MomentRepository`
         (except buckets) and `SensorRepository` have **no** dependency on network types (reflection/constructor test).
 
 ### T-027 Workers

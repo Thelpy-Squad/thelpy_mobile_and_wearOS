@@ -1,6 +1,8 @@
 package pl.thelpy.core.datastore
 
 import kotlinx.serialization.Serializable
+import pl.thelpy.core.model.AppSettings
+import pl.thelpy.core.model.Consents
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime

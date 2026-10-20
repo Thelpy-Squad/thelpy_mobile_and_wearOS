@@ -14,6 +14,8 @@ import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import pl.thelpy.core.model.AppSettings
+import pl.thelpy.core.model.Consents
 import pl.thelpy.core.testing.fakes.FakeCryptoProvider
 import java.io.File
 import java.time.LocalDate

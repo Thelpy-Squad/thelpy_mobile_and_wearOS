@@ -21,6 +21,12 @@ public abstract class NoteCycleDao {
     @Query("SELECT * FROM note_cycle WHERE archived_at IS NULL ORDER BY started_at DESC LIMIT 1")
     public abstract suspend fun getActive(): NoteCycleEntity?
 
+    @Query("SELECT * FROM note_cycle WHERE id = :id")
+    public abstract fun observe(id: String): Flow<NoteCycleEntity?>
+
+    @Query("SELECT * FROM note_cycle WHERE id = :id")
+    public abstract suspend fun get(id: String): NoteCycleEntity?
+
     /** Archive (P26), most recently archived first. */
     @Query("SELECT * FROM note_cycle WHERE archived_at IS NOT NULL ORDER BY archived_at DESC")
     public abstract fun observeArchived(): Flow<List<NoteCycleEntity>>
@@ -57,8 +63,14 @@ public interface NoteContentDao {
     @Query("SELECT * FROM note_section WHERE cycle_id = :cycleId ORDER BY section_key")
     public fun observeSections(cycleId: String): Flow<List<NoteSectionEntity>>
 
+    @Query("SELECT * FROM note_section WHERE cycle_id = :cycleId ORDER BY section_key")
+    public suspend fun sections(cycleId: String): List<NoteSectionEntity>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     public suspend fun insertItem(item: NoteItemEntity): Long
+
+    @Query("SELECT * FROM note_item WHERE cycle_id = :cycleId ORDER BY added_at, id")
+    public suspend fun items(cycleId: String): List<NoteItemEntity>
 
     @Query("SELECT * FROM note_item WHERE cycle_id = :cycleId ORDER BY added_at, id")
     public fun observeItems(cycleId: String): Flow<List<NoteItemEntity>>

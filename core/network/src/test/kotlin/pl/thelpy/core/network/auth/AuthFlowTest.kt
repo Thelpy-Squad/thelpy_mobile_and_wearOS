@@ -111,7 +111,7 @@ class AuthFlowTest {
             assertEquals(listOf(TASKS_PATH, REFRESH_PATH, TASKS_PATH), requests.map { it.path })
             assertEquals(listOf("Bearer access-1", null, "Bearer access-2"), requests.map { it.auth })
             assertEquals("""{"refreshToken":"refresh-1"}""", requests[1].body?.utf8())
-            assertEquals(AuthTokens("access-2", "refresh-2"), store.value)
+            assertEquals(AuthTokens("access-2", "refresh-2", expiresInSeconds = 900), store.value)
         }
 
     @Test

@@ -18,6 +18,8 @@ dependencies {
     // Fakes and @TestInstallIn modules for bindings that cannot run on the JVM.
     api(project(":core:datastore"))
     api(project(":core:database"))
+    // Fakes of the repositories (T-026) for feature tests.
+    api(project(":core:data"))
     // ThelpyDatabase is a RoomDatabase; InMemoryDatabaseFactory builds it with Room.
     api(libs.androidx.room.runtime)
 

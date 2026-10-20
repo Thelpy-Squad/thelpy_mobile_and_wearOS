@@ -74,7 +74,7 @@ internal class TokenAuthenticator
             val body = response.body()
             return when {
                 response.isSuccessful && body != null -> {
-                    AuthTokens(accessToken = body.accessToken, refreshToken = body.refreshToken)
+                    AuthTokens(body.accessToken, body.refreshToken, expiresInSeconds = body.expiresIn)
                         .also { tokenStore.update(it) }
                 }
 

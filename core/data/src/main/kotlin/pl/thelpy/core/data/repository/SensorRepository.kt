@@ -1,0 +1,121 @@
+package pl.thelpy.core.data.repository
+
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import pl.thelpy.core.common.DefaultDispatcher
+import pl.thelpy.core.common.appResultOf
+import pl.thelpy.core.data.mapper.toEntity
+import pl.thelpy.core.data.mapper.toModel
+import pl.thelpy.core.database.ThelpyDatabase
+import pl.thelpy.core.database.dao.SensorBatchDao
+import pl.thelpy.core.database.dao.SensorSampleDao
+import pl.thelpy.core.database.dao.SensorWindowDao
+import pl.thelpy.core.database.model.SensorBatchReceiptEntity
+import pl.thelpy.core.model.Baseline
+import pl.thelpy.core.model.MomentMarkEvent
+import pl.thelpy.core.model.MomentSource
+import pl.thelpy.core.model.SensorBatch
+import pl.thelpy.core.model.SensorWindow
+import pl.thelpy.core.sensing.SignalPipeline
+import pl.thelpy.core.sensors.SensorBatchSink
+import java.time.Clock
+import java.time.Instant
+import javax.inject.Inject
+
+/**
+ * Watch data: raw samples (kept 7 days), 60 s analysis windows and baselines. Never leaves the phone and has no
+ * network path at all (SPEC §7.1, tested). Ingestion is [SensorBatchSink] (implemented by the same class).
+ */
+public interface SensorRepository {
+    /** Windows with `from <= windowStart < to`, oldest first. */
+    public fun observeWindows(
+        from: Instant,
+        to: Instant,
+    ): Flow<List<SensorWindow>>
+
+    public suspend fun windowsBetween(
+        from: Instant,
+        to: Instant,
+    ): List<SensorWindow>
+
+    public val latestBaseline: Flow<Baseline?>
+
+    public suspend fun saveBaseline(baseline: Baseline)
+
+    /** Retention (SPEC §7.3): deletes raw samples and batch receipts older than [cutoff]; returns deleted rows. */
+    public suspend fun deleteRawDataBefore(cutoff: Instant): Int
+}
+
+internal class LocalSensorRepository
+    @Inject
+    constructor(
+        database: ThelpyDatabase,
+        private val pipeline: SignalPipeline,
+        private val momentRepository: MomentRepository,
+        private val clock: Clock,
+        @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+    ) : SensorRepository,
+        SensorBatchSink {
+        private val batchDao: SensorBatchDao = database.sensorBatchDao()
+        private val sampleDao: SensorSampleDao = database.sensorSampleDao()
+        private val windowDao: SensorWindowDao = database.sensorWindowDao()
+
+        override suspend fun ingest(batch: SensorBatch): Boolean =
+            appResultOf {
+                val stored =
+                    batchDao.ingest(
+                        receipt = SensorBatchReceiptEntity(batch.batchId.toString(), receivedAt = clock.instant()),
+                        ibi = batch.ibi.map { it.toEntity() },
+                        eda = batch.eda.map { it.toEntity() },
+                        motion = batch.motion.map { it.toEntity() },
+                    )
+                if (stored) updateWindows(batch)
+            }.isSuccess
+
+        /**
+         * Recomputes every window that overlaps the batch (and the one before it), reading the samples from Room so
+         * windows spanning two batches are completed when the second one arrives. Windows are upserted by start.
+         */
+        private suspend fun updateWindows(batch: SensorBatch) {
+            if (batch.ibi.isEmpty()) return
+            val length = pipeline.params.windowLength
+            val from = pipeline.alignDown(batch.ibi.minOf { it.ts }).minus(length)
+            val until = pipeline.alignDown(batch.ibi.maxOf { it.ts }).plus(length)
+            // One extra window of history: the IBI cleaner needs a reference beat.
+            val readFrom = from.minus(length)
+            val ibi = sampleDao.ibiBetween(readFrom, until).map { it.toModel() }
+            val eda = sampleDao.edaBetween(readFrom, until).map { it.toModel() }
+            val motion = sampleDao.motionBetween(readFrom, until).map { it.toModel() }
+            val windows = withContext(defaultDispatcher) { pipeline.windows(ibi, eda, motion, from, until) }
+            windowDao.upsertWindows(windows.map { it.toEntity() })
+        }
+
+        /** "Oznacz moment" on the watch tile → a MANUAL moment (idempotent by event id). */
+        override suspend fun mark(event: MomentMarkEvent) {
+            momentRepository.record(MomentSource.MANUAL, event.ts, detectorVersion = null, id = event.id.toString())
+        }
+
+        override fun observeWindows(
+            from: Instant,
+            to: Instant,
+        ): Flow<List<SensorWindow>> =
+            windowDao.observeWindowsBetween(from, to).map { list -> list.map { it.toModel() } }.distinctUntilChanged()
+
+        override suspend fun windowsBetween(
+            from: Instant,
+            to: Instant,
+        ): List<SensorWindow> = windowDao.windowsBetween(from, to).map { it.toModel() }
+
+        override val latestBaseline: Flow<Baseline?> =
+            windowDao.observeLatestBaseline().map { it?.toModel() }.distinctUntilChanged()
+
+        override suspend fun saveBaseline(baseline: Baseline) {
+            windowDao.upsertBaseline(baseline.toEntity())
+        }
+
+        override suspend fun deleteRawDataBefore(cutoff: Instant): Int =
+            sampleDao.deleteRawSamplesBefore(cutoff) + batchDao.deleteReceiptsBefore(cutoff)
+    }

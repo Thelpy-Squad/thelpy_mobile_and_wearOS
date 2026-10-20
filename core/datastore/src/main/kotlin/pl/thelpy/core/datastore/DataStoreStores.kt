@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import pl.thelpy.core.model.AppSettings
 import javax.inject.Inject
 import javax.inject.Singleton
 
