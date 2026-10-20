@@ -12,7 +12,7 @@ import pl.thelpy.app.debug.catalog.CatalogEntryScreen
 import pl.thelpy.app.debug.catalog.CatalogScreen
 import pl.thelpy.core.designsystem.catalog.ThelpyCatalog
 
-/** Debug menu (placeholder until T-028). */
+/** Debug menu (T-028). */
 @Serializable
 internal data object DebugMenuRoute
 
@@ -26,15 +26,16 @@ internal data class CatalogEntryRoute(
     val id: String,
 )
 
-/** Navigation of [DebugMenuActivity]: menu → catalog → component page. */
+/** Navigation of [DebugMenuActivity]: [menu] (gets "open catalog") → catalog → component page. */
 @Composable
 internal fun DebugNavHost(
+    menu: @Composable (onOpenCatalog: () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
 ) {
     NavHost(navController = navController, startDestination = DebugMenuRoute, modifier = modifier) {
         composable<DebugMenuRoute> {
-            DebugMenuScreen(onOpenCatalog = { navController.navigate(CatalogRoute) })
+            menu { navController.navigate(CatalogRoute) }
         }
         composable<CatalogRoute> {
             CatalogScreen(

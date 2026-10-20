@@ -282,7 +282,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   scenario, latency, error injection (no-op in remote), clock override (`DebugClock` bound in debug),
   sensor scenario, "Symuluj moment", "Wypełnij przykładowymi danymi" (SPEC §9.2 seed), "Wyczyść dane", link to catalog (T-017).
 - Acceptance:
-  - [ ] Not present in release (test that release source set has no debug menu class); `assembleRemoteDebug` compiles.
+  - [x] Not present in release (test that release source set has no debug menu class); `assembleRemoteDebug` compiles.
 
 ---
 
