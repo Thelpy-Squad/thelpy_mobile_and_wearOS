@@ -184,7 +184,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: debug-only catalog screen in `:app` (debug source set) listing all components; screenshot test of the catalog in
   light/dark.
 - Acceptance:
-  - [ ] Catalog reachable from debug menu placeholder; screenshots recorded.
+  - [x] Catalog reachable from debug menu placeholder; screenshots recorded.
 
 ---
 

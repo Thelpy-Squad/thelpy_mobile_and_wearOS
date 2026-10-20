@@ -1,0 +1,94 @@
+package pl.thelpy.app.debug
+
+import android.app.Application
+import android.provider.Settings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import pl.thelpy.app.debug.catalog.CATALOG_ENTRY_TAG
+import pl.thelpy.app.debug.catalog.CATALOG_LIST_TAG
+import pl.thelpy.app.debug.catalog.CatalogEntryScreen
+import pl.thelpy.core.designsystem.catalog.ThelpyCatalog
+import pl.thelpy.core.designsystem.theme.ThelpyTheme
+
+/** Reduced motion: loading spinners become static arcs, so the compositions can go idle. */
+private fun disableAnimations() {
+    Settings.Global.putFloat(
+        ApplicationProvider.getApplicationContext<Application>().contentResolver,
+        Settings.Global.ANIMATOR_DURATION_SCALE,
+        0f,
+    )
+}
+
+/** T-017: the catalog is reachable from the debug menu placeholder and lists every component. */
+@RunWith(AndroidJUnit4::class)
+@Config(application = Application::class)
+internal class DebugMenuCatalogFlowTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<DebugMenuActivity>()
+
+    @Before
+    fun setUp() = disableAnimations()
+
+    @Test
+    fun debugMenu_opensCatalog_listingEveryComponent_andAComponentPage() {
+        composeRule.onNode(hasText("Menu debugowania") and isHeading()).assertIsDisplayed()
+        composeRule.onNodeWithText("Katalog komponentów").performClick()
+
+        composeRule.onNode(hasText("Katalog komponentów") and isHeading()).assertIsDisplayed()
+        ThelpyCatalog.entries.forEach { entry ->
+            composeRule.onNodeWithTag(CATALOG_LIST_TAG).performScrollToNode(hasText(entry.name))
+            composeRule.onNodeWithText(entry.name).assertIsDisplayed()
+        }
+
+        composeRule.onNodeWithTag(CATALOG_LIST_TAG).performScrollToNode(hasText("ThelpyButton"))
+        composeRule.onNodeWithText("ThelpyButton").performClick()
+        composeRule.onNode(hasText("ThelpyButton · C01") and isHeading()).assertIsDisplayed()
+        composeRule.onNodeWithTag(CATALOG_ENTRY_TAG).assertExists()
+
+        composeRule.onNodeWithContentDescription("Wróć").performClick()
+        composeRule.onNode(hasText("Katalog komponentów") and isHeading()).assertIsDisplayed()
+    }
+}
+
+/** T-017: every catalog page renders inside the catalog host (no nested-scroll crash, no endless animation). */
+@RunWith(AndroidJUnit4::class)
+@Config(application = Application::class)
+internal class CatalogEntryScreenTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Before
+    fun setUp() = disableAnimations()
+
+    @Test
+    fun everyEntryRenders() {
+        var entry by mutableStateOf(ThelpyCatalog.entries.first())
+        composeRule.setContent {
+            ThelpyTheme { CatalogEntryScreen(entry = entry, onBack = {}) }
+        }
+        ThelpyCatalog.entries.forEach { next ->
+            entry = next
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(CATALOG_ENTRY_TAG).assertExists()
+            composeRule.onNode(hasText(next.name, substring = true) and isHeading()).assertIsDisplayed()
+        }
+    }
+}

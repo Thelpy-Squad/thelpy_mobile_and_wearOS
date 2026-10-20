@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: debug menu placeholder and design system catalog (T-017). Developer UI, Polish. -->
+<resources>
+    <string name="debug_menu_launcher_label">Thelpy · debug</string>
+    <string name="debug_menu_title">Menu debugowania</string>
+    <string name="debug_menu_placeholder">Wersja deweloperska. Scenariusze danych, zegar i dane przykładowe pojawią się tu później.</string>
+    <string name="debug_menu_catalog">Katalog komponentów</string>
+    <string name="debug_menu_catalog_caption">Wszystkie komponenty systemu projektowego w każdym stanie</string>
+    <string name="debug_catalog_title">Katalog komponentów</string>
+    <string name="debug_catalog_entry_title">%1$s · %2$s</string>
+    <string name="debug_catalog_tokens_caption">Kolory, typografia, odstępy, kształty</string>
+    <string name="debug_catalog_section_tokens">Tokeny</string>
+    <string name="debug_catalog_section_actions">Akcje i nawigacja</string>
+    <string name="debug_catalog_section_input">Wprowadzanie danych</string>
+    <string name="debug_catalog_section_content">Treść</string>
+    <string name="debug_catalog_section_dataviz">Wizualizacja danych</string>
+</resources>
