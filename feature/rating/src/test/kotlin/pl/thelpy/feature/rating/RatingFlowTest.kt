@@ -24,10 +24,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import pl.thelpy.core.common.SessionCalendar
+import pl.thelpy.core.data.repository.NoteCycleSync
+import pl.thelpy.core.data.repository.TakeToSession
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.core.model.Feelings
 import pl.thelpy.core.model.Rating
+import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
+import pl.thelpy.core.testing.fakes.repository.FakeNotesRepository
 import pl.thelpy.core.testing.fakes.repository.FakeRatingRepository
+import pl.thelpy.core.testing.fakes.repository.TestData
 import pl.thelpy.core.testing.jvm.TestClock
 import pl.thelpy.feature.rating.navigation.RatingFaceRoute
 import pl.thelpy.feature.rating.navigation.RatingFeelingsRoute
@@ -42,10 +48,13 @@ class RatingFlowTest {
 
     private val clock = TestClock()
     private val repository = FakeRatingRepository()
+    private val config = FakeConfigRepository(TestData.config)
+    private val notes = FakeNotesRepository(clock)
+    private val takeToSession = TakeToSession(notes, NoteCycleSync(config, notes, SessionCalendar(clock)))
 
     @Test
     fun threeFeelingsFaceFourSavedAndRestoredAfterRestart() {
-        var viewModel by mutableStateOf(RatingViewModel(repository, clock))
+        var viewModel by mutableStateOf(RatingViewModel(repository, config, takeToSession, clock))
         var finished = false
         lateinit var navController: NavHostController
         composeRule.setContent {
@@ -105,7 +114,7 @@ class RatingFlowTest {
 
         // Restart: a fresh ViewModel over the same storage, flow opened again.
         composeRule.runOnIdle {
-            viewModel = RatingViewModel(repository, clock)
+            viewModel = RatingViewModel(repository, config, takeToSession, clock)
             navController.popBackStack(RatingFeelingsRoute, inclusive = false)
         }
         listOf("Spokój", "Zmęczenie", "Niepokój").forEach { composeRule.onNodeWithText(it).assertIsOn() }

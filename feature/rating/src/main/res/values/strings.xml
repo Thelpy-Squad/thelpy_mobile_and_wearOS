@@ -13,6 +13,12 @@
     <string name="rating_week_title">Ostatnie 7 dni</string>
     <string name="rating_save_failed">Nie udało się zapisać oceny. Spróbuj ponownie.</string>
 
+    <!-- P13 "Weź na sesję" for the day's feelings (T-051). -->
+    <string name="rating_session_prompt">Chcesz porozmawiać o tych uczuciach na sesji?</string>
+    <string name="rating_session_added">Dodano uczucia do tematów na sesję</string>
+    <string name="rating_session_removed">Usunięto uczucia z tematów na sesję</string>
+    <string name="rating_session_undo">Cofnij</string>
+
     <string name="rating_action_next">Dalej</string>
     <string name="rating_action_save">Zapisz</string>
     <string name="rating_action_history">Historia samopoczucia</string>

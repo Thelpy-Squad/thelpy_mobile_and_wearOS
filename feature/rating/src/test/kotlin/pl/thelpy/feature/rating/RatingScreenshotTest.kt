@@ -46,6 +46,23 @@ class RatingScreenshotTest {
         capture("rating_p13_saved") {
             SavedScreen(
                 state = RatingPreviewData.content(feelings = RatingPreviewData.threeFeelings, face = 4, todayFace = 4),
+                onEvent = {},
+                onBackToToday = {},
+                onOpenHistory = {},
+                onHelp = {},
+                onProfile = {},
+            )
+        }
+
+    /** P13 with the NOTES widget: "Weź na sesję" for the day's feelings (T-051), already added. */
+    @Test
+    fun savedTakeToSession() =
+        capture("rating_p13_saved_take_to_session") {
+            val content =
+                RatingPreviewData.content(feelings = RatingPreviewData.threeFeelings, face = 4, todayFace = 4)
+            SavedScreen(
+                state = content.copy(notesEnabled = true, feelingsInNote = RatingPreviewData.threeFeelings),
+                onEvent = {},
                 onBackToToday = {},
                 onOpenHistory = {},
                 onHelp = {},

@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +33,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import pl.thelpy.core.designsystem.component.EmotionGroup
 import pl.thelpy.core.designsystem.component.EmotionGroupLayout
 import pl.thelpy.core.designsystem.component.EmptyState
@@ -66,12 +69,36 @@ internal fun DescribeMomentRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val saveFailed = stringResource(R.string.moments_describe_save_failed)
+    val added = stringResource(R.string.moments_session_added)
+    val removed = stringResource(R.string.moments_session_removed)
+    val undo = stringResource(R.string.moments_session_undo)
     val close by rememberUpdatedState(onClose)
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
+            // A new message replaces the shown one; showing never blocks the next effect (e.g. Close).
+            snackbarHostState.currentSnackbarData?.dismiss()
             when (effect) {
-                DescribeMomentEffect.Close -> close()
-                DescribeMomentEffect.SaveFailed -> snackbarHostState.showSnackbar(saveFailed)
+                DescribeMomentEffect.Close -> {
+                    close()
+                }
+
+                DescribeMomentEffect.SaveFailed -> {
+                    launch { snackbarHostState.showSnackbar(saveFailed) }
+                }
+
+                is DescribeMomentEffect.TakeToSessionToggled -> {
+                    launch {
+                        val result =
+                            snackbarHostState.showSnackbar(
+                                message = if (effect.added) added else removed,
+                                actionLabel = undo,
+                                duration = SnackbarDuration.Short,
+                            )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            viewModel.onEvent(DescribeMomentEvent.UndoTakeToSession)
+                        }
+                    }
+                }
             }
         }
     }
@@ -188,10 +215,19 @@ private fun DescribeMomentContent(
             added = state.takeToSession,
             onToggle = { onEvent(DescribeMomentEvent.TakeToSessionChanged(it)) },
         )
+        // What the note item says (and, if the patient shares the note, the therapist reads): no time, no description.
+        val sessionItemLabel =
+            stringResource(
+                if (state.source == MomentSource.WATCH) {
+                    R.string.moments_session_item_watch
+                } else {
+                    R.string.moments_session_item_manual
+                },
+            )
         Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
             ThelpyButton(
                 text = stringResource(R.string.moments_describe_save),
-                onClick = { onEvent(DescribeMomentEvent.Save) },
+                onClick = { onEvent(DescribeMomentEvent.Save(sessionItemLabel)) },
                 enabled = state.canSave,
                 loading = state.saving,
                 fullWidth = true,

@@ -2,6 +2,7 @@ package pl.thelpy.feature.rating
 
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,11 +10,18 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import pl.thelpy.core.common.SessionCalendar
+import pl.thelpy.core.data.repository.NoteCycleSync
 import pl.thelpy.core.data.repository.RatingRepository
+import pl.thelpy.core.data.repository.TakeToSession
 import pl.thelpy.core.model.Feelings
 import pl.thelpy.core.model.Rating
+import pl.thelpy.core.model.WidgetType
 import pl.thelpy.core.testing.MainDispatcherRule
+import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
+import pl.thelpy.core.testing.fakes.repository.FakeNotesRepository
 import pl.thelpy.core.testing.fakes.repository.FakeRatingRepository
+import pl.thelpy.core.testing.fakes.repository.TestData
 import pl.thelpy.core.testing.jvm.TestClock
 import java.io.IOException
 import java.time.Duration
@@ -29,8 +37,11 @@ class RatingViewModelTest {
     /** Monday 2026-03-02 (TestClock default, 09:00 Warsaw). */
     private val today = LocalDate.of(2026, 3, 2)
     private val repository = FakeRatingRepository()
+    private val config = FakeConfigRepository(TestData.config)
+    private val notes = FakeNotesRepository(clock)
+    private val takeToSession = TakeToSession(notes, NoteCycleSync(config, notes, SessionCalendar(clock)))
 
-    private fun viewModel(repo: RatingRepository = repository) = RatingViewModel(repo, clock)
+    private fun viewModel(repo: RatingRepository = repository) = RatingViewModel(repo, config, takeToSession, clock)
 
     @Test
     fun startsEmptyWithTheLastSevenDays() =
@@ -187,6 +198,63 @@ class RatingViewModelTest {
                 assertTrue(content.canSave)
             }
         }
+
+    @Test
+    fun takeFeelingsToSession_addsAndRemovesNoteItems_andUndoRestores() =
+        runTest {
+            repository.save(Rating(today, face = 4, feelings = setOf(Feelings.CALM, Feelings.UNEASE)))
+            val labels = mapOf(Feelings.CALM to "Spokój", Feelings.UNEASE to "Niepokój")
+            val viewModel = viewModel()
+            viewModel.effect.test {
+                viewModel.uiState.test {
+                    val content = awaitContentMatching { it.selectedFeelings.isNotEmpty() }
+                    assertTrue(content.canTakeFeelingsToSession)
+                    assertFalse(content.feelingsTakenToSession)
+
+                    viewModel.onEvent(RatingEvent.TakeFeelingsToSession(added = true, labels = labels))
+                    assertTrue(awaitContentMatching { it.feelingsTakenToSession }.feelingsTakenToSession)
+                    assertEquals(labels, noteFeelings())
+
+                    viewModel.onEvent(RatingEvent.TakeFeelingsToSession(added = false, labels = labels))
+                    awaitContentMatching { !it.feelingsTakenToSession }
+                    assertTrue(noteFeelings().isEmpty())
+
+                    // "Cofnij" after the removal puts both feelings back.
+                    viewModel.onEvent(RatingEvent.UndoTakeFeelingsToSession)
+                    awaitContentMatching { it.feelingsTakenToSession }
+                    assertEquals(labels, noteFeelings())
+                    cancelAndIgnoreRemainingEvents()
+                }
+                assertEquals(RatingEffect.FeelingsTakenToSession(added = true), awaitItem())
+                assertEquals(RatingEffect.FeelingsTakenToSession(added = false), awaitItem())
+                expectNoEvents()
+            }
+            // Only the feeling names go into the note.
+            assertTrue(
+                notes.activeNote
+                    .first()
+                    ?.items
+                    .orEmpty()
+                    .all { it.momentId == null },
+            )
+        }
+
+    @Test
+    fun withoutTheNotesWidget_takeToSessionIsNotOffered() =
+        runTest {
+            config.configFlow.value = TestData.config.copy(widgets = setOf(WidgetType.WELLBEING_RATING))
+            repository.save(Rating(today, face = 4, feelings = setOf(Feelings.CALM)))
+            viewModel().uiState.test {
+                assertFalse(awaitContentMatching { it.selectedFeelings.isNotEmpty() }.canTakeFeelingsToSession)
+            }
+        }
+
+    private suspend fun noteFeelings(): Map<String, String> =
+        notes.activeNote
+            .first()
+            ?.items
+            .orEmpty()
+            .associate { checkNotNull(it.feeling) to it.label }
 
     private suspend fun ReceiveTurbine<RatingUiState>.awaitContent(): RatingUiState.Content =
         awaitContentMatching { true }

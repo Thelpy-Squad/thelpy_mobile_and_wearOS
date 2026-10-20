@@ -427,7 +427,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Depends: T-050, T-035b
 - Scope: TakeToSession from P16/P18 and from rating feelings → `note_item` in "O czym chcę porozmawiać"; snackbar with undo.
 - Acceptance:
-  - [ ] Test: toggle adds and removes item; undo restores state.
+  - [x] Test: toggle adds and removes item; undo restores state.
 
 ### T-052 Session day and sharing
 - Depends: T-050, T-021

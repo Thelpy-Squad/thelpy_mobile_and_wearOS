@@ -57,6 +57,11 @@ internal fun FaceRoute(
                             resources.getString(R.string.rating_save_failed),
                         )
                     }
+
+                    // P13 handles "Weź na sesję" (it is the visible step when that happens).
+                    is RatingEffect.FeelingsTakenToSession -> {
+                        Unit
+                    }
                 }
             }
         }
