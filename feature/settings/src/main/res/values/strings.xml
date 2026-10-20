@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Placeholder screens (T-030); replaced by P29–P31 (T-073). -->
+    <string name="settings_placeholder_title">Ten ekran jeszcze powstaje</string>
+    <string name="settings_placeholder_body">Ekran %1$s</string>
+
+    <string name="settings_title_profile">Profil i prywatność</string>
+    <string name="settings_title_data_sent">Co jest wysyłane</string>
+    <string name="settings_title_delete">Usuń wszystkie dane</string>
+
+    <string name="settings_action_data_sent">Co jest wysyłane</string>
+    <string name="settings_action_delete">Usuń wszystkie moje dane</string>
+</resources>
