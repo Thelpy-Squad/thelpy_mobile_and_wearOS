@@ -53,8 +53,8 @@ Update this file in the last commit of every task.
 | T-052 | Session day and sharing | todo | | |
 | T-053 | Archive P26 and preview P27 | todo | | |
 | T-054 | Session-day edge cases | todo | | |
-| T-060 | Signal pipeline | todo | | |
-| T-061 | Detector interface, naive detector, golden tests | todo | | |
+| T-060 | Signal pipeline | done | 2026-10-20 | `:core:sensing` IBI cleaning (status≠0 dropped, jump rejection with reference reset) and epoch-aligned 60 s windows (HRV/HR/EDA/motion, accepted ratio); `SensorWindow`/`Baseline`/`MomentCandidate` in `:core:model`; synthetic converters in `:core:testing-jvm`. 20 tests. D-018. Commit 4f92952. |
+| T-061 | Detector interface, naive detector, golden tests | done | 2026-10-20 | `StressDetector` interface, `NaiveStressDetector` (median + k·1.4826·MAD, explicit thresholds, no ML), golden runner + 2 deterministic vectors, `core/sensing/README.md`, `.github/CODEOWNERS`. D-019; thresholds need tuning (B-006). Commit babd7e7; merged f92ce94, gate green. |
 | T-062 | Wear data receiver | todo | | |
 | T-063 | Detection orchestration and moment notifications | todo | | |
 | T-064 | Moment detail, settings, buckets | todo | | |
