@@ -282,7 +282,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   scenario, latency, error injection (no-op in remote), clock override (`DebugClock` bound in debug),
   sensor scenario, "Symuluj moment", "Wypełnij przykładowymi danymi" (SPEC §9.2 seed), "Wyczyść dane", link to catalog (T-017).
 - Acceptance:
-  - [ ] Not present in release (test that release source set has no debug menu class); `assembleRemoteDebug` compiles.
+  - [x] Not present in release (test that release source set has no debug menu class); `assembleRemoteDebug` compiles.
 
 ---
 
@@ -309,8 +309,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: greeting by time of day, SessionCard, widget cards for enabled widgets with live data (rating today, moments to
   describe count, today's tasks progress, notes snippet), "Oznacz moment" creates a MANUAL moment and shows P20 snackbar.
 - Acceptance:
-  - [ ] Screenshots: no rating, rated, learning, single-widget, therapy ended, dark, fontScale 2.
-  - [ ] ViewModel tests for card derivation per widget set.
+  - [x] Screenshots: no rating, rated, learning, single-widget, therapy ended, dark, fontScale 2.
+  - [x] ViewModel tests for card derivation per widget set.
 
 ### T-033 Rating flow P11–P13
 - Depends: T-030, T-014, T-016
@@ -324,7 +324,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Depends: T-030, T-015
 - Scope: helplines from `HelplineRepository` (config or bundled fallback), `ACTION_DIAL`, chat links, offline.
 - Acceptance:
-  - [ ] Test: with network error and empty cache, the bundled list (SPEC §9.4) is shown in order with 112 first.
+  - [x] Test: with network error and empty cache, the bundled list (SPEC §9.4) is shown in order with 112 first.
 
 ### T-035a Moments PoC — simulated pipeline
 - Depends: T-026, T-061
@@ -332,20 +332,20 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   `SensorBatchSink` → windows (T-060) → `NaiveStressDetector` (T-061) → moment (no notifications yet, no rate
   limiting beyond what T-061 provides). Tests seed a fixed `Baseline` instead of simulating 7 learning days.
 - Acceptance:
-  - [ ] With a seeded baseline, scenario `three-moments` at accelerated time creates exactly 3 moments; `bus-run` creates 0.
+  - [x] With a seeded baseline, scenario `three-moments` at accelerated time creates exactly 3 moments; `bus-run` creates 0.
 
 ### T-035b Moments PoC — screens P16 and P17
 - Depends: T-035a, T-016, T-030
 - Scope: describe sheet P16; moments list P17 (list/empty/learning) as a **temporary standalone route** (reachable from
   the Dziś moments card) until T-050 moves it into the Notes tab.
 - Acceptance:
-  - [ ] Screenshots P16 (empty/filled), P17 (list/empty/learning).
+  - [x] Screenshots P16 (empty/filled), P17 (list/empty/learning).
 
 ### T-036 PoC UI flows
 - Depends: T-031, T-032, T-033, T-034, T-035b
 - Scope: Robolectric Compose tests: (1) link → Dziś; (2) rating flow; (3) mark moment → describe → listed as described.
 - Acceptance:
-  - [ ] All 3 flows pass in `testMockDebugUnitTest`.
+  - [x] All 3 flows pass in `testMockDebugUnitTest`.
 
 ### M3-GATE PoC report
 - Depends: T-036, T-017, T-007, T-028

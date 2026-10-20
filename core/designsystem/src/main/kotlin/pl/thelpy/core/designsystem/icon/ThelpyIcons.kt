@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.Today
@@ -83,4 +84,7 @@ public object ThelpyIcons {
 
     /** Open a helpline chat (mirrored in RTL). */
     public val Chat: ImageVector get() = Icons.AutoMirrored.Rounded.Chat
+
+    /** Screen settings (e.g. the moments gear → P19). */
+    public val Settings: ImageVector get() = Icons.Rounded.Settings
 }

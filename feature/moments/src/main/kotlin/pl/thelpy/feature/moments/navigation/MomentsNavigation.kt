@@ -8,6 +8,8 @@ import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
 import pl.thelpy.feature.moments.R
+import pl.thelpy.feature.moments.describe.DescribeMomentRoute
+import pl.thelpy.feature.moments.list.MomentListRoute
 
 /** P17 Momenty — temporary standalone route (T-035b) until T-050 moves the list into the Notes tab. */
 @Serializable
@@ -15,7 +17,8 @@ public data object MomentsRoute
 
 /**
  * P16 Opis momentu (sheet in the design); deep link `thelpy://moment/{momentId}` (moment notification, T-063).
- * The screen task may turn the destination into a `dialog<…>` or bottom-sheet destination; the route stays.
+ * A full-screen destination rather than a sheet: it is also the deep-link target, so it has its own top bar (Help).
+ * The ViewModel reads [momentId] from the `SavedStateHandle` by this property name.
  */
 @Serializable
 public data class MomentDescribeRoute(
@@ -42,34 +45,22 @@ public fun NavGraphBuilder.momentsGraph(
     onOpenProfile: () -> Unit,
 ) {
     composable<MomentsRoute> {
-        PlaceholderScreen(
-            title = stringResource(R.string.moments_title_list),
-            screenId = "P17",
+        MomentListRoute(
             onBack = { navController.popBackStack() },
-            onHelp = onOpenHelp,
-            onProfile = onOpenProfile,
-            actions =
-                listOf(
-                    placeholderAction(R.string.moments_action_settings) { navController.navigate(MomentSettingsRoute) },
-                ),
+            onDescribe = { id -> navController.navigate(MomentDescribeRoute(id)) },
+            onOpenDetail = { id -> navController.navigate(MomentDetailRoute(id)) },
+            onOpenSettings = { navController.navigate(MomentSettingsRoute) },
+            onOpenHelp = onOpenHelp,
+            onOpenProfile = onOpenProfile,
         )
     }
     composable<MomentDescribeRoute>(
         deepLinks = listOf(navDeepLink<MomentDescribeRoute>(basePath = MOMENT_DEEP_LINK)),
-    ) { entry ->
-        val route = entry.toRoute<MomentDescribeRoute>()
-        PlaceholderScreen(
-            title = stringResource(R.string.moments_title_describe),
-            screenId = "P16 · ${route.momentId}",
-            onBack = { navController.popBackStack() },
-            onHelp = onOpenHelp,
-            onProfile = onOpenProfile,
-            actions =
-                listOf(
-                    placeholderAction(R.string.moments_action_details) {
-                        navController.navigate(MomentDetailRoute(route.momentId))
-                    },
-                ),
+    ) {
+        DescribeMomentRoute(
+            onClose = { navController.popBackStack() },
+            onOpenHelp = onOpenHelp,
+            onOpenProfile = onOpenProfile,
         )
     }
     composable<MomentDetailRoute> { entry ->

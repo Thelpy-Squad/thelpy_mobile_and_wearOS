@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Placeholder screens (T-030); replaced by P16/P17 (T-035b) and P18/P19 (T-064). -->
+    <!-- Placeholder screens (T-030); P18/P19 are replaced by T-064. -->
     <string name="moments_placeholder_title">Ten ekran jeszcze powstaje</string>
     <string name="moments_placeholder_body">Ekran %1$s</string>
 
@@ -10,5 +10,55 @@
     <string name="moments_title_settings">Ustawienia momentów</string>
 
     <string name="moments_action_settings">Ustawienia momentów</string>
-    <string name="moments_action_details">Szczegóły momentu</string>
+
+    <!-- Days and times (P16, P17). -->
+    <string name="moments_day_today">Dziś</string>
+    <string name="moments_day_yesterday">Wczoraj</string>
+    <string name="moments_day_time">%1$s, %2$s</string>
+    <string name="moments_source_watch">Z zegarka</string>
+    <string name="moments_source_manual">Oznaczony ręcznie</string>
+
+    <!-- P17 Momenty -->
+    <string name="moments_filter_to_describe">Do opisu</string>
+    <string name="moments_filter_all">Wszystkie</string>
+    <string name="moments_filter_label">Pokaż momenty</string>
+    <string name="moments_empty_title">Nic tu jeszcze nie ma</string>
+    <string name="moments_empty_body">Tu pojawią się momenty z zegarka i te oznaczone ręcznie.</string>
+    <string name="moments_all_described_title">Wszystkie momenty są opisane</string>
+    <string name="moments_all_described_body">Opisane momenty znajdziesz w zakładce „Wszystkie”.</string>
+    <string name="moments_show_all">Pokaż wszystkie</string>
+    <plurals name="moments_learning_banner">
+        <item quantity="one">Przez %d dzień zegarek poznaje Twój spokój. Do tego czasu oznaczaj momenty ręcznie.</item>
+        <item quantity="few">Przez %d dni zegarek poznaje Twój spokój. Do tego czasu oznaczaj momenty ręcznie.</item>
+        <item quantity="many">Przez %d dni zegarek poznaje Twój spokój. Do tego czasu oznaczaj momenty ręcznie.</item>
+        <item quantity="other">Przez %d dni zegarek poznaje Twój spokój. Do tego czasu oznaczaj momenty ręcznie.</item>
+    </plurals>
+
+    <!-- P16 Opis momentu -->
+    <string name="moments_describe_no_data">Zegarek nie zapisał danych z tej chwili.</string>
+    <string name="moments_describe_what_happened">Co się działo?</string>
+    <string name="moments_describe_feelings">Co było obecne?</string>
+    <string name="moments_describe_save">Zapisz</string>
+    <string name="moments_describe_later">Opiszę później</string>
+    <string name="moments_describe_save_failed">Nie udało się zapisać. Spróbuj ponownie za chwilę.</string>
+    <string name="moments_not_found_title">Tego momentu już tu nie ma</string>
+    <string name="moments_not_found_body">Mógł zostać usunięty.</string>
+    <string name="moments_back">Wróć</string>
+
+    <!-- Feelings (SPEC §9.3, keys in :core:model Feelings, D-015). -->
+    <string name="moments_feeling_calm">spokój</string>
+    <string name="moments_feeling_joy">radość</string>
+    <string name="moments_feeling_relief">ulga</string>
+    <string name="moments_feeling_gratitude">wdzięczność</string>
+    <string name="moments_feeling_curiosity">ciekawość</string>
+    <string name="moments_feeling_tiredness">zmęczenie</string>
+    <string name="moments_feeling_sadness">smutek</string>
+    <string name="moments_feeling_loneliness">samotność</string>
+    <string name="moments_feeling_indifference">obojętność</string>
+    <string name="moments_feeling_shame">wstyd</string>
+    <string name="moments_feeling_unease">niepokój</string>
+    <string name="moments_feeling_fear">lęk</string>
+    <string name="moments_feeling_anger">złość</string>
+    <string name="moments_feeling_frustration">frustracja</string>
+    <string name="moments_feeling_overwhelm">przytłoczenie</string>
 </resources>

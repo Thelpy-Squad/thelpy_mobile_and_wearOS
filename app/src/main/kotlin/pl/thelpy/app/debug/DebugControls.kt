@@ -34,3 +34,41 @@ internal interface DebugControls {
 
     fun setForcedError(error: ForcedError)
 }
+
+/** State of the simulated watch scenario started from the debug menu. */
+internal sealed interface SensorSimulationState {
+    data object Idle : SensorSimulationState
+
+    data class Running(
+        val scenario: String,
+        val sentBatches: Int,
+        val totalBatches: Int,
+    ) : SensorSimulationState
+
+    data class Finished(
+        val scenario: String,
+        val storedBatches: Int,
+    ) : SensorSimulationState
+}
+
+/**
+ * The debug menu's view of the simulated watch (SPEC §10.2, T-035a). Implemented in the mock flavor over
+ * `SimulatedSensorSource`; the remote flavor has a real watch and a no-op ([available] = `false`).
+ */
+internal interface DebugSensorControls {
+    val available: Boolean
+
+    /** Scenario ids (`calm-day`, `three-moments`, `bus-run`), empty when not [available]. */
+    val scenarios: List<String>
+
+    val simulation: StateFlow<SensorSimulationState>
+
+    val watchConnected: StateFlow<Boolean>
+
+    /** Plays the scenario at accelerated time (its timeline ends now); seeds a baseline if there is none. */
+    fun play(scenario: String)
+
+    fun stop()
+
+    fun setWatchConnected(connected: Boolean)
+}

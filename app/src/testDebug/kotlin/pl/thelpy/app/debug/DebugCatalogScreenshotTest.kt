@@ -17,7 +17,7 @@ import pl.thelpy.core.testing.captureDark
 import pl.thelpy.core.testing.captureLight
 
 /**
- * T-017 baselines in `app/src/test/screenshots/`: the debug menu placeholder, the whole catalog list (tall frame) and
+ * T-017/T-028 baselines in `app/src/test/screenshots/`: the debug menu (mock and remote flavor), the whole catalog list (tall frame) and
  * one component page, light and dark. The component showcases themselves have their baselines in `:core:designsystem`.
  */
 @RunWith(AndroidJUnit4::class)
@@ -34,7 +34,16 @@ internal class DebugCatalogScreenshotTest {
 
     @Test
     fun debugMenu() {
-        capture("debug_menu") { DebugMenuScreen(onOpenCatalog = {}) }
+        capture("debug_menu", heightDp = MENU_HEIGHT_DP) {
+            DebugMenuScreen(state = sampleDebugMenuState(), onEvent = {}, onOpenCatalog = {})
+        }
+    }
+
+    @Test
+    fun debugMenuRemote() {
+        capture("debug_menu_remote") {
+            DebugMenuScreen(state = sampleDebugMenuState(remote = true), onEvent = {}, onOpenCatalog = {})
+        }
     }
 
     @Test
@@ -61,6 +70,9 @@ internal class DebugCatalogScreenshotTest {
 
     private companion object {
         const val PHONE_HEIGHT_DP = 915
+
+        /** The whole mock-flavor menu in one image. */
+        const val MENU_HEIGHT_DP = 1320
 
         /** Tall enough for the whole list, so one image documents every entry. */
         const val CATALOG_HEIGHT_DP = 2400
