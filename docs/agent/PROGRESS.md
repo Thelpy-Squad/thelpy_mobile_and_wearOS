@@ -42,15 +42,15 @@ Update this file in the last commit of every task.
 | T-035b | Moments PoC — screens P16 and P17 | done | 2026-10-20 | P16 describe (tension chart, text <= 1000, feelings, take-to-session), P17 list grouped by Warsaw day with filter + learning banner. 26 tests. D-033. Commit 2741bf0. |
 | T-036 | PoC UI flows | done | 2026-10-20 | `PocFlowsTest` (6 flows, mock): link -> Dziś, single-widget, rating across recreate/relaunch, mark -> describe moment, simulated watch moments, help offline. D-034. Commit df79894; full PoC merged into agent/mobile + integration fix 91db87c. |
 | M3-GATE | PoC report | done | 2026-10-20 | `docs/agent/reports/POC_REPORT.md`. needs-human: first CI run (agent never pushes), Linux re-record of screenshots (B-005), on-device smoke test. |
-| T-040 | Remote flavor wiring | todo | | |
-| T-041 | Homework P21–P22 | todo | | |
-| T-042 | Notifications and reminders | todo | | |
+| T-040 | Remote flavor wiring | done | 2026-10-21 | `scripts/mock-server.sh` (Prism 5.14.2 on 127.0.0.1:4010, serves a copy of the spec with `/api/v1` prefixed because Prism drops the server path; contract untouched), `--smoke` runs `PrismSmokeTest` in `:core:network` (passed locally, skipped in the gate), how-to in `contracts/README.md`. needs-human: remoteDebug on an emulator against Prism. D-038. Commit 6f282eb. |
+| T-041 | Homework P21–P22 | done | 2026-10-21 | Terapia tab P21 + task detail P22, single due-today rule `statusOn` in `:core:common` shared by Dziś, Terapia and reminders, completion note (contract `TaskCompletionRequest.note`), `HomeworkFlowTest`. D-038. Commit c2da87f. |
+| T-042 | Notifications and reminders | done | 2026-10-21 | Channels, rating + task reminders with "Zrobione" action (`TaskDoneHandler`) and deep links, one inexact alarm, boot receiver, all receivers `exported=false`; reminders gated by the notifications consent (P07, T-043). D-038. Commit 6a5a011; merged, gate green after test-isolation fix c2e91ad. |
 | T-043 | Onboarding P06–P09 | todo | | |
 | T-044 | Rating history P14 | done | 2026-10-20 | 7/30-day switch, MoodHistory, top-5 feelings with day counts, empty state below 3 rated days. Commit ae506ea. |
 | T-045 | Session expiry | done | 2026-10-20 | Refresh moved to the outermost interceptor (mock short-circuited the Authenticator), `SessionExpiry` flag set before tokens are cleared, P03 expiry banner (no back), `session-expired` mock scenario, flow test (data kept, relink works). D-035. Commit 318e0a4. |
-| T-050 | Notes P24 | todo | | |
-| T-051 | Take to session | todo | | |
-| T-052 | Session day and sharing | todo | | |
+| T-050 | Notes P24 | done | 2026-10-21 | Notes tab with sub-tabs Notatka / Momenty / Archiwum (from widgets), sections from config with 3 default fallbacks, therapist sections "Od terapeuty", privacy banner, read-only after therapy ended, autosave (500 ms debounce + on stop), P17 moved into the Momenty sub-tab, `NoteCycleSync`. D-039. Commit bc578c1. |
+| T-051 | Take to session | done | 2026-10-21 | `TakeToSession` in `:core:data` (active cycle only), P16 toggle with "Cofnij" snackbar, P13 can take the day's feelings; item labels are source/feeling only (never times or descriptions). P18 hook follows in T-064. D-039. Commit 0b3954f. |
+| T-052 | Session day and sharing | done | 2026-10-21 | P25 session-day sheet once per session (`AppSettings.sessionDaySheetShownFor`), session-day card, Share / At session / Private, 409 + network handling, cycle archived on first open after the session starts; mock flow test with the debug clock. D-039. Commit 385cd3f; merged a2c63a2, gate green. |
 | T-053 | Archive P26 and preview P27 | todo | | |
 | T-054 | Session-day edge cases | todo | | |
 | T-060 | Signal pipeline | done | 2026-10-20 | `:core:sensing` IBI cleaning (status≠0 dropped, jump rejection with reference reset) and epoch-aligned 60 s windows (HRV/HR/EDA/motion, accepted ratio); `SensorWindow`/`Baseline`/`MomentCandidate` in `:core:model`; synthetic converters in `:core:testing-jvm`. 20 tests. D-018. Commit 4f92952. |
