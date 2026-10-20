@@ -1,5 +1,6 @@
 package pl.thelpy.app.navigation
 
+import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -17,10 +18,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.core.model.WidgetType
 
 /** T-030: the bottom bar is driven by the tabs from config and only shown on tab roots. */
+@Config(application = Application::class)
 @RunWith(AndroidJUnit4::class)
 internal class AppScaffoldTest {
     @get:Rule

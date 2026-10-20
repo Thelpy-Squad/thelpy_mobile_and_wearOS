@@ -91,7 +91,8 @@ internal class FixturePlaceholders
         private fun ZonedDateTime.format(): String = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(toOffsetDateTime())
 
         private companion object {
-            val PLACEHOLDER = Regex("""\{\{(\w+)(?:-(\d+))?}}""")
+            // Closing braces must be escaped: Android's ICU regex rejects a bare `}` (the JVM accepts it).
+            val PLACEHOLDER = Regex("""\{\{(\w+)(?:-(\d+))?\}\}""")
             val SESSION_TIME: LocalTime = LocalTime.of(17, 0)
             const val MAX_DAYS_BACK = 30L
         }
