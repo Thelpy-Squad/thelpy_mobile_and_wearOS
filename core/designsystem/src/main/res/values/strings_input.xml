@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Design system: input components (T-014). Polish, gender-neutral (SPEC §6). -->
+<resources>
+    <!-- "Wybrano: n" has the same form for every count in Polish; plurals keep the count rule explicit. -->
+    <plurals name="ds_selected_count">
+        <item quantity="one">Wybrano: %d</item>
+        <item quantity="few">Wybrano: %d</item>
+        <item quantity="many">Wybrano: %d</item>
+        <item quantity="other">Wybrano: %d</item>
+    </plurals>
+    <string name="ds_face_1">Bardzo trudny</string>
+    <string name="ds_face_2">Trudny</string>
+    <string name="ds_face_3">Różnie</string>
+    <string name="ds_face_4">Dość dobry</string>
+    <string name="ds_face_5">Dobry</string>
+    <string name="ds_code_input_label">Kod od terapeuty, 6 znaków</string>
+    <string name="ds_code_scan_qr">Skanuj kod QR</string>
+    <string name="ds_error_invalid_code">Ten kod nie działa. Sprawdź go z terapeutą.</string>
+    <string name="ds_error_expired_code">Kod wygasł. Poproś o nowy na sesji.</string>
+    <string name="ds_toggle_locked">Ustawia terapeuta</string>
+    <string name="ds_note_from_therapist">Od terapeuty</string>
+    <string name="ds_note_placeholder">Możesz tu zapisać kilka słów</string>
+    <string name="ds_note_counter">%1$d / %2$d</string>
+</resources>
