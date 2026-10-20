@@ -58,9 +58,9 @@ Update this file in the last commit of every task.
 | T-062 | Wear data receiver | done | 2026-10-20 | `:core:sensors/wear`: JSON parser (malformed dropped), `SensorBatchSink` ingest, ack via MessageClient only after store, duplicates re-acked, connection via capability `thelpy_watch`, `WearSensorListenerService` only in `:app/src/remote` (@EntryPoint); `play-services-wearable` 20.0.1. needs-human: on-device test with the team's `:wear` (B-002). D-036. Commit 12d78fe. |
 | T-063 | Detection orchestration and moment notifications | todo | | |
 | T-064 | Moment detail, settings, buckets | todo | | |
-| T-065 | Debug CSV export | todo | | |
+| T-065 | Debug CSV export | done | 2026-10-20 | Debug-only launcher "Thelpy · eksport CSV": consent dialog → CSV of sensor windows → share sheet, own read-only content provider (FileProvider path matching breaks Robolectric on Windows); columns in `core/sensing/README.md`; raw IBI not exported. Release guard: `DebugExportReleaseGuardTest` (gate) + `ReleaseHasNoDebugExportTest` (`src/testRelease`, run with `:app:testMockReleaseUnitTest`, not gated — Compose UI tests need the debug-only test manifest). D-037. Commit 50c4197. |
 | T-066 | Baseline and retention scheduling | done | 2026-10-20 | `LearningPeriodRepository`, nightly `BaselineWorker` (24 h, device idle, no backoff): learning period -> first baseline, then rolling 14 days; retention from T-027. D-036. Commit 39bfe63 (+ test fix 91db87c). |
-| T-070 | Encrypted database | todo | | |
+| T-070 | Encrypted database | done | 2026-10-20 | Room on SQLCipher; 32-byte random key wrapped by the Keystore `CryptoProvider` (`DatabaseKeyStore`), `DatabaseKeyProvider` in `:core:database` bound from `:core:data`, key resolved lazily on first connection; `:app:checkMockDebugSqlCipherLibs` in the gate; `core/database/README.md`. needs-human: on-device open + restart. D-037. Commit 1dea8f1; merged, gate green. |
 | T-071 | App lock | todo | | |
 | T-072 | Privacy hardening | todo | | |
 | T-073 | Settings P29–P31 | todo | | |

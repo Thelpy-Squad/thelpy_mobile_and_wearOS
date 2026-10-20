@@ -38,3 +38,4 @@ verifyRoborazziMockDebug
 assembleMockDebug
 assembleRemoteDebug
 :core:network:openApiValidate
+:app:checkMockDebugSqlCipherLibs
