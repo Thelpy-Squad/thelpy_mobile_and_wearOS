@@ -507,7 +507,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Depends: T-061, T-027
 - Scope: `BaselineWorker` nightly; learning period end detection; retention for raw samples (7 days).
 - Acceptance:
-  - [ ] Worker tests.
+  - [x] Worker tests. (Retention itself shipped with T-027's `RetentionWorker`.)
 
 ---
 

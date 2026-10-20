@@ -118,6 +118,13 @@ public interface SensorWindowDao {
     @Query("SELECT * FROM sensor_window ORDER BY window_start DESC LIMIT 1")
     public suspend fun latestWindow(): SensorWindowEntity?
 
+    /** Start of the oldest stored window (learning period start, T-066); `null` without windows. */
+    @Query("SELECT MIN(window_start) FROM sensor_window")
+    public suspend fun earliestWindowStart(): Instant?
+
+    @Query("SELECT MIN(window_start) FROM sensor_window")
+    public fun observeEarliestWindowStart(): Flow<Instant?>
+
     @Upsert
     public suspend fun upsertBaseline(baseline: BaselineEntity)
 
