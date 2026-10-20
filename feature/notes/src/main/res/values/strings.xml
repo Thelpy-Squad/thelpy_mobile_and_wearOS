@@ -2,9 +2,6 @@
 <resources>
     <string name="notes_title_notes">Notes</string>
 
-    <!-- Placeholder screens (T-030); P26/P27 are replaced by T-053. -->
-    <string name="notes_placeholder_title">Ten ekran jeszcze powstaje</string>
-    <string name="notes_placeholder_body">Ekran %1$s</string>
     <string name="notes_title_archive">Archiwum</string>
     <string name="notes_title_session_preview">Co zobaczy terapeuta</string>
 
@@ -47,4 +44,60 @@
     <string name="notes_archive_empty_title">Nic tu jeszcze nie ma</string>
     <string name="notes_archive_empty_body">Po każdej sesji notatka z minionego tygodnia trafi tutaj.</string>
     <string name="notes_archive_cycle">Sesja %1$s</string>
+    <!-- P26 archived cycle (read-only) -->
+    <string name="notes_archived_read_only">Notatka z archiwum jest tylko do odczytu.</string>
+    <string name="notes_archived_status_shared">Ta notatka była w widoku sesji.</string>
+    <string name="notes_archived_status_not_sent">Ta notatka nie została wysłana — była tylko na telefonie.</string>
+    <string name="notes_archived_empty_title">Notatka jest pusta</string>
+    <string name="notes_archived_empty_body">W tym tygodniu nic nie zostało zapisane.</string>
+    <string name="notes_archived_not_found_title">Nie ma tej notatki</string>
+    <string name="notes_archived_not_found_body">Mogła zostać usunięta razem z danymi z telefonu.</string>
+
+    <!-- P27 Co zobaczy terapeuta -->
+    <string name="notes_preview_when_upcoming">Terapeuta zobaczy to %1$s, %2$s, o %3$s.</string>
+    <string name="notes_preview_when_today">Dziś sesja o %1$s. Terapeuta widzi to w widoku sesji.</string>
+    <string name="notes_preview_when_none">Nie ma zaplanowanej sesji. Terapeuta zobaczy to na następnej sesji.</string>
+    <string name="notes_preview_when_ended">Terapia została zakończona. Nie ma zaplanowanej sesji.</string>
+    <string name="notes_preview_on_monday">w poniedziałek</string>
+    <string name="notes_preview_on_tuesday">we wtorek</string>
+    <string name="notes_preview_on_wednesday">w środę</string>
+    <string name="notes_preview_on_thursday">w czwartek</string>
+    <string name="notes_preview_on_friday">w piątek</string>
+    <string name="notes_preview_on_saturday">w sobotę</string>
+    <string name="notes_preview_on_sunday">w niedzielę</string>
+    <string name="notes_preview_privacy">Terapeuta nie widzi opisów momentów, ocen samopoczucia ani danych z zegarka. Widzi tylko to, co poniżej.</string>
+    <string name="notes_preview_period">Od %1$s do %2$s</string>
+    <string name="notes_preview_moments_title">Momenty</string>
+    <string name="notes_preview_moments_caption">Tylko liczby: dzień, pora dnia i źródło. Bez godzin i opisów.</string>
+    <string name="notes_preview_moments_not_sent">Liczniki momentów nie są wysyłane — ta zgoda jest wyłączona.</string>
+    <string name="notes_preview_moments_none">W tym okresie nie ma momentów.</string>
+    <string name="notes_part_morning">Rano</string>
+    <string name="notes_part_midday">W południe</string>
+    <string name="notes_part_afternoon">Po południu</string>
+    <string name="notes_part_evening">Wieczorem</string>
+    <string name="notes_part_night">W nocy</string>
+    <plurals name="notes_preview_moment_count">
+        <item quantity="one">%d moment</item>
+        <item quantity="few">%d momenty</item>
+        <item quantity="many">%d momentów</item>
+        <item quantity="other">%d momentu</item>
+    </plurals>
+    <string name="notes_preview_sources">z zegarka: %1$d · oznaczone: %2$d</string>
+    <string name="notes_preview_tasks_title">Zadania domowe</string>
+    <string name="notes_preview_tasks_none">Nie ma zadań domowych.</string>
+    <string name="notes_preview_task_not_done">Jeszcze nie zrobione</string>
+    <plurals name="notes_preview_task_done">
+        <item quantity="one">Zrobione %d raz</item>
+        <item quantity="few">Zrobione %d razy</item>
+        <item quantity="many">Zrobione %d razy</item>
+        <item quantity="other">Zrobione %d razy</item>
+    </plurals>
+    <string name="notes_preview_task_unknown">Zadanie, którego nie ma już na liście</string>
+    <string name="notes_preview_completion_note">%1$s: %2$s</string>
+    <string name="notes_preview_note_title">Notatka</string>
+    <string name="notes_preview_note_none">Notatka zostaje na telefonie. Terapeuta zobaczy ją tylko wtedy, gdy w dniu sesji wybierzesz „Pokaż w widoku sesji”.</string>
+    <string name="notes_preview_note_at_session">Notatka zostaje na telefonie — otworzysz ją na sesji.</string>
+    <string name="notes_preview_note_private">Notatka zostaje tylko dla Ciebie.</string>
+    <string name="notes_preview_note_shared">Notatka jest w widoku sesji.</string>
+    <string name="notes_preview_note_items">Na sesję</string>
 </resources>

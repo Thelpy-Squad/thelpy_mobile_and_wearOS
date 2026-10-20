@@ -160,14 +160,17 @@ internal class NotesViewModel
             }
         }
 
-        /** Today's session before its start, for a note that can be edited (else `null`: no card, no sheet). */
+        /**
+         * The next session if it starts later today, for a note that can be edited (else `null`: no card, no sheet).
+         * With two sessions on one day the second one gets its own card and sheet once the first has started (T-054).
+         */
         private fun sessionDayFor(
             config: PatientConfig,
             shareMode: NoteShareMode,
         ): SessionDayUi? {
             val editable = config.therapyStatus != TherapyStatus.ENDED && NotesTab.NOTE in tabsFor(config.widgets)
             val session =
-                calendar.sessionOn(config.sessions)?.takeIf { editable && clock.instant().isBefore(it.startsAt) }
+                calendar.nextSession(config.sessions)?.takeIf { editable && it.startsAt.warsawDate() == clock.today() }
             return session?.let { SessionDayUi(it.id, it.startsAt.atZone(WARSAW_ZONE).toLocalTime(), shareMode) }
         }
 
@@ -344,7 +347,7 @@ internal class NotesViewModel
                 }
             }
 
-            private fun NoteItem.toUi(moments: List<Moment>): NoteItemUi {
+            fun NoteItem.toUi(moments: List<Moment>): NoteItemUi {
                 val moment = momentId?.let { id -> moments.firstOrNull { it.id == id } }
                 val startedAt = moment?.startedAt?.atZone(WARSAW_ZONE)
                 return NoteItemUi(
@@ -355,12 +358,6 @@ internal class NotesViewModel
                     momentTime = startedAt?.toLocalTime(),
                     momentDescription = moment?.description,
                 )
-            }
-
-            private fun NoteCycle.toArchiveUi(config: PatientConfig?): ArchivedCycleUi {
-                val session = config?.sessions?.firstOrNull { it.id == sessionId }
-                val date = session?.startsAt?.warsawDate() ?: (archivedAt ?: startedAt).warsawDate()
-                return ArchivedCycleUi(id = id, sessionDate = date)
             }
         }
     }
