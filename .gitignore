@@ -1,0 +1,14 @@
+.agent/
+build/
+.gradle/
+.kotlin/
+local.properties
+*.keystore
+*.jks
+.idea/
+*.iml
+captures/
+.cxx/
+.DS_Store
+.externalNativeBuild/
+node_modules/

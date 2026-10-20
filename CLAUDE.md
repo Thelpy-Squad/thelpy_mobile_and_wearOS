@@ -1,0 +1,141 @@
+# Thelpy — Android client (agent instructions)
+
+Thelpy is a native Android app (Kotlin, Jetpack Compose) for psychotherapy patients between sessions.
+It pairs with a Samsung Galaxy Watch 8/9, keeps all private data on the phone, and talks to a
+Spring Boot backend through a shared OpenAPI contract. This repository is built by an autonomous
+agent working in a loop. **Read `docs/agent/LOOP.md` for the iteration protocol.**
+
+Source of truth, in this order:
+1. `docs/agent/SPEC.md` — product, design tokens, components, screens, data model, API, fixtures.
+2. `docs/agent/PLAN.md` — milestones and tasks with acceptance criteria.
+3. `docs/agent/PROGRESS.md` — task status (the only file that says what is done).
+4. `docs/agent/DECISIONS.md` — decisions taken during the build (append-only).
+5. `docs/agent/BLOCKERS.md` — what needs a human.
+
+If SPEC and PLAN disagree, SPEC wins and you log the conflict in DECISIONS.md.
+
+## Hard rules (never break these)
+
+- **Private data never leaves the phone.** Wellbeing ratings, notes, moment descriptions, raw sensor
+  data, HRV windows and baselines have NO remote implementation. Only these go to the server:
+  link/token calls, `GET /patient/config`, `GET /patient/tasks`, task completions, moment counters
+  (date × part of day × source), a note the patient explicitly shares on session day, and `DELETE /patient`
+  (delete-all). Adding any other outbound data path is forbidden. Single exception: the **debug-build-only**,
+  user-initiated CSV export of sensor windows via the share sheet (T-065) for the algorithm team; a test
+  guarantees it does not exist in release.
+- **No analytics, crash reporting or tracking SDKs** (no Firebase, Crashlytics, Sentry, Amplitude, …).
+  No Google Play Services dependencies, with one exception: `play-services-wearable` (Wearable Data Layer)
+  in `:core:sensors`, needed to receive data from the watch (its transitive `play-services-base`,
+  `-basement` and `-tasks` are allowed with it).
+- **No AI/ML in the app.** Stress detection uses explicit thresholds (see SPEC §10).
+- **No real personal data** anywhere (fixtures, tests, screenshots). Use the fixture persona P-27.
+- **No secrets in the repo.** Base URLs come from Gradle properties; never commit tokens or keys.
+- **Polish UI only** (all user-facing text in `strings.xml`, gender-neutral wording, see SPEC §6).
+- **Stress is information, not an alarm:** never use `error` color, red, or alarm wording for stress data.
+- **HEAD stays green.** Commit only after `./scripts/verify.sh` passes.
+- **Never push**, never rewrite history (`--amend` included), never delete branches or stashes. The harness
+  pushes if configured.
+- **Protected files:** never edit `scripts/agent-loop.sh`, `scripts/verify.sh`, `.claude/**`, `gradle/wrapper/**`.
+  `scripts/verify-tasks*.txt` are append-only.
+- **Contract:** until T-023 is `done`, fix `contracts/openapi.yaml` whenever generation or strict fixture decoding
+  exposes a bug in it, and log a D-0xx decision. After T-023, do not edit it; contract changes go to BLOCKERS.md
+  as a proposal for the team (B-001).
+- **Do not touch `:wear` or `:core:sensing` algorithm internals** beyond what PLAN tasks specify;
+  they are owned by the team (CODEOWNERS). Interfaces and test harnesses are yours.
+
+## Commands
+
+```bash
+./scripts/verify.sh            # full gate: format, static analysis, boundaries, lint, unit + screenshot tests, builds
+./scripts/verify.sh --fast     # inner loop: spotless + unit tests of changed modules
+./gradlew assembleMockDebug    # app on mock data (default dev target)
+./gradlew assembleRemoteDebug  # app against BASE_URL (Prism or backend)
+./gradlew recordRoborazziDebug recordRoborazziMockDebug   # re-record screenshots after an intended UI change
+./gradlew :core:network:openApiGenerate   # regenerate DTOs from the contract
+```
+
+`scripts/verify-tasks.txt` lists the Gradle tasks of the gate. When a task adds a check (detekt, lint, tests,
+screenshots, boundaries), append it there. Never remove or weaken an entry. Check real task names with
+`./gradlew tasks --all` — flavored tasks (`testMockDebugUnitTest`) exist only in `:app`; libraries have
+`testDebugUnitTest`/`verifyRoborazziDebug`; JVM modules have `test`.
+
+Screenshot baselines live in `src/test/screenshots/` of each module (Roborazzi `outputDir`) and are committed.
+Record them on Linux only (same as CI).
+
+No emulator is available to the agent. All UI tests run on the JVM with Robolectric
+(`createComposeRule`) and Roborazzi. Do not add instrumented (`androidTest`) tests unless a task says so.
+
+## Architecture
+
+Modules (Gradle paths) and allowed dependencies — see SPEC §2 for packages:
+
+```
+:app ─────────────► :feature:* , :core:designsystem, :core:data, :core:model, :core:common,
+                     :core:notifications, :core:sensors, :core:network   (the last three for DI wiring,
+                     mock flavor and debug menu only)
+:feature:*  ──────► :core:data, :core:designsystem, :core:model, :core:common   (NOTHING else)
+:core:data  ──────► :core:network, :core:database, :core:datastore, :core:sensors, :core:sensing,
+                     :core:notifications, :core:model, :core:common
+:core:notifications ► :core:model, :core:common, :core:designsystem
+:core:sensors ────► :core:model, :core:common
+:core:network, :core:database, :core:datastore ► :core:model, :core:common
+:core:sensing (JVM) ► :core:model, :core:common
+:core:common (JVM) ► :core:model
+:core:model (JVM) ► nothing
+:core:testing-jvm (JVM, test helpers) ► :core:model, :core:common
+:core:testing (Android, test helpers) ► anything; re-exports :core:testing-jvm
+```
+
+- The boundary check looks at production configurations only (`api`, `implementation`, `compileOnly`,
+  `runtimeOnly` and their variant/flavor forms). Test configurations may use `:core:testing*`.
+- **Upward calls go through interfaces.** When a lower module needs something from a higher one, declare a small
+  interface in the lower module, implement it in `:core:data`, bind it in `:app`. Examples: `TaskDoneHandler` in
+  `:core:notifications` (notification action "Zrobione"), `SensorBatchSink` in `:core:sensors` (watch data ingest).
+- Product flavors (`mock`/`remote`) exist **only in `:app`**. Library modules are unflavored. Mock-only code
+  (MockInterceptor, fixtures, MockSettings, simulated sensor binding) lives in `:app/src/mock`; remote bindings in
+  `:app/src/remote`. Code in `main` or `debug` talks to flavor code only through interfaces (e.g. `DebugControls`).
+
+- Features never see DTOs, Room entities, Retrofit or Room. Mapping happens in `:core:data`.
+- Features never depend on other features. Each feature exposes `NavGraphBuilder.xxxGraph()`.
+- `checkModuleBoundaries` (part of verify) enforces this. Never weaken the check.
+- DI: Hilt. Each core module owns its `@Module`. `:app` flavor source sets swap the OkHttp interceptor (mock vs
+  real) and the sensor source (simulated vs watch).
+- Offline-first: screens observe Room `Flow`s; network refreshes Room. Outbox pattern for uploads.
+
+## Code conventions
+
+- Kotlin official style (ktlint via Spotless), explicit API visibility: `internal` by default in modules.
+- Screen pattern per feature: `XxxRoute` (gets ViewModel) → stateless `XxxScreen(state, onEvent)`;
+  `XxxViewModel` exposes `StateFlow<XxxUiState>` built with `stateIn(viewModelScope, WhileSubscribed(5_000), …)`;
+  `XxxUiState` is a sealed interface (`Loading`, `Content`, `Error`, optional `Empty`);
+  `XxxEvent` sealed interface for user actions; one-off effects via `Channel` → `receiveAsFlow()`.
+- Coroutines: inject dispatchers (`@IoDispatcher`, `@DefaultDispatcher`); never `GlobalScope`;
+  repositories are main-safe.
+- Time: inject `java.time.Clock`; never call `Instant.now()`/`LocalDate.now()` without the clock.
+  Zone for business logic: `Europe/Warsaw`.
+- Errors: repositories return `Result<T>` or throw `AppError` subclasses mapped from HTTP/IO; UI shows
+  Polish messages from `strings.xml` keyed by error code.
+- Compose: every public composable has `@Preview` (light, dark, fontScale 2f) and `Modifier` as first
+  optional param; no hardcoded colors/dimensions — use `ThelpyTheme` tokens; touch targets ≥ 48.dp;
+  content descriptions for icon-only buttons.
+- No `!!`, no `lateinit` in ViewModels, no business logic in composables.
+- Strings: `strings.xml` in the module that uses them; plurals for counts.
+
+## Testing conventions
+
+- ViewModels: JUnit + Turbine + `MainDispatcherRule` + fakes from `:core:testing` (no mocking libraries
+  for our own interfaces; MockK only for framework types if unavoidable).
+- Robolectric tests that start the app use `HiltTestApplication` with `@TestInstallIn` replacements for
+  Keystore crypto, SQLCipher and WorkManager (neither Keystore nor SQLCipher native libs exist on the JVM).
+- JVM modules (`:core:model`, `:core:common`, `:core:sensing`) use `TestClock` and signal builders from
+  `:core:testing-jvm`.
+- Repositories: in-memory Room (Robolectric) + MockWebServer or the fixture interceptor.
+- Screens: Roborazzi screenshot per state listed in SPEC §5; Compose UI tests for flows listed in PLAN.
+- `:core:sensing`: pure JVM tests with synthetic signals + golden vectors in `src/test/resources/golden/`.
+- A task is not done without tests for its acceptance criteria.
+
+## Git
+
+- Conventional Commits with task id: `feat(rating): add feelings step [T-033]`.
+- Small commits inside a task are fine; the last commit of a task updates PROGRESS.md.
+- Never commit `.agent/` logs, `local.properties`, keystores or generated sources.

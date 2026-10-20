@@ -1,0 +1,17 @@
+# Full gate. One Gradle task per line. Append only (harness rejects removals; `help` may be removed).
+# Use real task names after checking `./gradlew tasks --all`. Target end state (after T-007):
+#   spotlessCheck
+#   <type-resolved detekt tasks, e.g. detektMain for JVM modules, detektDebug / detektMockDebug for Android>
+#   checkModuleBoundaries
+#   lintMockDebug                (with lint { checkDependencies = true } in :app → covers library modules)
+#   testDebugUnitTest            (unflavored Android libraries)
+#   testMockDebugUnitTest        (:app)
+#   :core:model:test
+#   :core:common:test
+#   :core:testing-jvm:test
+#   :core:sensing:test
+#   verifyRoborazziDebug         (component/screen screenshots in libraries)
+#   verifyRoborazziMockDebug     (:app screenshots)
+#   assembleMockDebug
+#   assembleRemoteDebug
+help

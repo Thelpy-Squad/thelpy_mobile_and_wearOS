@@ -1,0 +1,8 @@
+# Fast gate (inner loop). Append only. Target after T-007:
+#   spotlessCheck
+#   testDebugUnitTest
+#   testMockDebugUnitTest
+#   :core:model:test
+#   :core:common:test
+#   :core:sensing:test
+help

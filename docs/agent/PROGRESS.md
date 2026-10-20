@@ -1,0 +1,79 @@
+# Progress
+
+Single source of truth for task status. Statuses: `todo`, `in_progress`, `done`, `blocked`, `skipped`.
+Tags go at the start of the Summary column: `needs-human: <what>` (on `done` tasks — still satisfies dependencies),
+`attempt N`, stash names. Every task in PLAN.md has exactly one row here, in PLAN order.
+Update this file in the last commit of every task.
+
+| Task | Title | Status | Date | Summary / files / follow-ups |
+| --- | --- | --- | --- | --- |
+| T-001 | Gradle project skeleton | todo | | |
+| T-002 | Convention plugins | todo | | |
+| T-003 | Module skeleton | todo | | |
+| T-004 | Flavors, BuildConfig, manifest baseline | todo | | |
+| T-005 | Static analysis | todo | | |
+| T-006 | Module boundary check | todo | | |
+| T-007 | verify.sh and CI | todo | | |
+| T-008 | Testing infrastructure | todo | | |
+| T-009 | App shell | todo | | |
+| T-010 | Contract v0 | todo | | |
+| T-011 | Colors and typography | todo | | |
+| T-012 | Theme, shapes, spacing | todo | | |
+| T-013 | Components A — actions and navigation | todo | | |
+| T-014 | Components B — input | todo | | |
+| T-015 | Components C — content | todo | | |
+| T-016 | Components D — data viz | todo | | |
+| T-017 | Design system catalog | todo | | |
+| T-020 | Domain models | todo | | |
+| T-021 | Common utilities | todo | | |
+| T-022 | Network layer and code generation | todo | | |
+| T-023 | MockInterceptor and fixtures | todo | | |
+| T-024 | DataStore and crypto | todo | | |
+| T-025 | Room database | todo | | |
+| T-026 | Repositories | todo | | |
+| T-027 | Workers | todo | | |
+| T-028 | Debug menu | todo | | |
+| T-030 | Navigation | todo | | |
+| T-031 | Onboarding P01–P05 | todo | | |
+| T-032 | Today P10 and P20 | todo | | |
+| T-033 | Rating flow P11–P13 | todo | | |
+| T-034 | Help P28 | todo | | |
+| T-035a | Moments PoC — simulated pipeline | todo | | |
+| T-035b | Moments PoC — screens P16 and P17 | todo | | |
+| T-036 | PoC UI flows | todo | | |
+| M3-GATE | PoC report | todo | | |
+| T-040 | Remote flavor wiring | todo | | |
+| T-041 | Homework P21–P22 | todo | | |
+| T-042 | Notifications and reminders | todo | | |
+| T-043 | Onboarding P06–P09 | todo | | |
+| T-044 | Rating history P14 | todo | | |
+| T-045 | Session expiry | todo | | |
+| T-050 | Notes P24 | todo | | |
+| T-051 | Take to session | todo | | |
+| T-052 | Session day and sharing | todo | | |
+| T-053 | Archive P26 and preview P27 | todo | | |
+| T-054 | Session-day edge cases | todo | | |
+| T-060 | Signal pipeline | todo | | |
+| T-061 | Detector interface, naive detector, golden tests | todo | | |
+| T-062 | Wear data receiver | todo | | |
+| T-063 | Detection orchestration and moment notifications | todo | | |
+| T-064 | Moment detail, settings, buckets | todo | | |
+| T-065 | Debug CSV export | todo | | |
+| T-066 | Baseline and retention scheduling | todo | | |
+| T-070 | Encrypted database | todo | | |
+| T-071 | App lock | todo | | |
+| T-072 | Privacy hardening | todo | | |
+| T-073 | Settings P29–P31 | todo | | |
+| T-074 | Therapy ended P32 | todo | | |
+| T-075 | Privacy audit | todo | | |
+| M7-GATE | Feature freeze | todo | | |
+| T-080 | QR scanning P04 | todo | | |
+| T-081 | Accessibility pass | todo | | |
+| T-082 | Dark mode pass | todo | | |
+| T-083 | Release build quality | todo | | |
+| T-084 | Developer docs | todo | | |
+| M8-GATE | MVP report | todo | | |
+
+## Notes
+
+- (iteration notes, stashes, orphaned work)
