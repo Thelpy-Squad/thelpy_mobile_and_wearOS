@@ -186,9 +186,18 @@ private fun MomentDetailContent(
                 )
             }
         }
+        // What the note item says (and, if the patient shares the note, the therapist reads): no time, no description.
+        val sessionItemLabel =
+            stringResource(
+                if (state.source == MomentSource.WATCH) {
+                    R.string.moments_session_item_watch
+                } else {
+                    R.string.moments_session_item_manual
+                },
+            )
         TakeToSessionButton(
             added = state.takeToSession,
-            onToggle = { onEvent(MomentDetailEvent.TakeToSessionChanged(it)) },
+            onToggle = { onEvent(MomentDetailEvent.TakeToSessionChanged(it, sessionItemLabel)) },
         )
         Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
             ThelpyButton(

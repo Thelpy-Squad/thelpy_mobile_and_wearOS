@@ -19,6 +19,7 @@ import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.today
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.SensorRepository
+import pl.thelpy.core.data.repository.TakeToSession
 import pl.thelpy.core.model.Moment
 import pl.thelpy.core.model.MomentStatus
 import pl.thelpy.feature.moments.common.observeTension
@@ -37,6 +38,7 @@ internal class MomentDetailViewModel
         savedStateHandle: SavedStateHandle,
         private val momentRepository: MomentRepository,
         sensorRepository: SensorRepository,
+        private val takeToSession: TakeToSession,
         private val clock: Clock,
     ) : ViewModel() {
         /** Route argument of `MomentDetailRoute(momentId)`. */
@@ -83,22 +85,45 @@ internal class MomentDetailViewModel
             val content = uiState.value as? Content ?: return
             if (content.busy) return
             when (event) {
-                MomentDetailEvent.Edit -> viewModelScope.launch { effects.send(MomentDetailEffect.OpenEdit(momentId)) }
-                is MomentDetailEvent.TakeToSessionChanged -> setTakeToSession(content, event.added)
-                MomentDetailEvent.DeleteRequested -> confirmingDelete.value = true
-                MomentDetailEvent.DeleteDismissed -> confirmingDelete.value = false
-                MomentDetailEvent.DeleteConfirmed -> delete()
+                MomentDetailEvent.Edit -> {
+                    viewModelScope.launch { effects.send(MomentDetailEffect.OpenEdit(momentId)) }
+                }
+
+                is MomentDetailEvent.TakeToSessionChanged -> {
+                    setTakeToSession(content, event.added, event.sessionItemLabel)
+                }
+
+                MomentDetailEvent.DeleteRequested -> {
+                    confirmingDelete.value = true
+                }
+
+                MomentDetailEvent.DeleteDismissed -> {
+                    confirmingDelete.value = false
+                }
+
+                MomentDetailEvent.DeleteConfirmed -> {
+                    delete()
+                }
             }
         }
 
-        /** Same save as P16 (a moment taken to the session counts as described there too). */
+        /**
+         * Same save as P16 (a moment taken to the session counts as described there too): the flag on the moment and
+         * the item in the active note cycle ([TakeToSession], T-051) change together.
+         */
         private fun setTakeToSession(
             content: Content,
             added: Boolean,
+            sessionItemLabel: String,
         ) {
             if (added == content.takeToSession) return
             perform {
                 momentRepository.describe(momentId, content.description, content.feelings, takeToSession = added)
+                if (added) {
+                    takeToSession.addMoment(momentId, sessionItemLabel)
+                } else {
+                    takeToSession.removeMoment(momentId)
+                }
             }
         }
 

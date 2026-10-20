@@ -11,14 +11,20 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import pl.thelpy.core.common.SessionCalendar
+import pl.thelpy.core.data.repository.NoteCycleSync
+import pl.thelpy.core.data.repository.TakeToSession
 import pl.thelpy.core.model.Feelings
 import pl.thelpy.core.model.Moment
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.MomentStatus
 import pl.thelpy.core.model.PartOfDay
 import pl.thelpy.core.testing.MainDispatcherRule
+import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeMomentRepository
+import pl.thelpy.core.testing.fakes.repository.FakeNotesRepository
 import pl.thelpy.core.testing.fakes.repository.FakeSensorRepository
+import pl.thelpy.core.testing.fakes.repository.TestData
 import pl.thelpy.core.testing.jvm.TestClock
 import pl.thelpy.feature.moments.detail.MomentDetailUiState.Content
 import java.time.Instant
@@ -55,14 +61,23 @@ class MomentDetailViewModelTest {
         )
     private val moments = FakeMomentRepository(clock, listOf(described, toDescribe))
     private val sensors = FakeSensorRepository()
+    private val notes = FakeNotesRepository(clock)
+    private val config = FakeConfigRepository(TestData.config)
 
     private fun viewModel(id: String?) =
         MomentDetailViewModel(
             savedStateHandle = SavedStateHandle(if (id == null) emptyMap() else mapOf("momentId" to id)),
             momentRepository = moments,
             sensorRepository = sensors,
+            takeToSession = TakeToSession(notes, NoteCycleSync(config, notes, SessionCalendar(clock))),
             clock = clock,
         )
+
+    private suspend fun noteItems() =
+        notes.activeNote
+            .first()
+            ?.items
+            .orEmpty()
 
     @Test
     fun describedMoment_showsItsContent() =
@@ -118,13 +133,57 @@ class MomentDetailViewModelTest {
             val viewModel = viewModel(described.id)
             viewModel.uiState.test {
                 awaitContent()
-                viewModel.onEvent(MomentDetailEvent.TakeToSessionChanged(added = true))
+                viewModel.onEvent(
+                    MomentDetailEvent.TakeToSessionChanged(added = true, sessionItemLabel = SESSION_LABEL),
+                )
                 assertTrue(awaitContentWhere { it.takeToSession }.takeToSession)
+                cancelAndIgnoreRemainingEvents()
             }
             val stored = moments.observeMoment(described.id).first()
             assertEquals("Telefon od szefa", stored?.description)
             assertEquals(setOf(Feelings.UNEASE), stored?.feelings)
             assertEquals(true, stored?.takeToSession)
+            // T-051: P18 adds the same note item as P16, labelled by source only (no time, no description).
+            val item = noteItems().single()
+            assertEquals(described.id, item.momentId)
+            assertEquals(SESSION_LABEL, item.label)
+        }
+
+    @Test
+    fun takeToSessionOff_removesTheItemFromTheActiveNote_only() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            moments.momentsFlow.value = listOf(described.copy(takeToSession = true), toDescribe)
+            // An archived cycle keeps its item (read-only); the active cycle has its own.
+            notes.addItem(momentId = described.id, feeling = null, label = SESSION_LABEL)
+            notes.startNewCycle(TestData.nextSession.id)
+            notes.addItem(momentId = described.id, feeling = null, label = SESSION_LABEL)
+            val viewModel = viewModel(described.id)
+            viewModel.uiState.test {
+                assertTrue(awaitContent().takeToSession)
+                viewModel.onEvent(
+                    MomentDetailEvent.TakeToSessionChanged(added = false, sessionItemLabel = SESSION_LABEL),
+                )
+                awaitContentWhere { !it.takeToSession }
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertFalse(moments.observeMoment(described.id).first()?.takeToSession == true)
+            assertTrue(noteItems().isEmpty())
+            val archived = notes.notesFlow.value.single { !it.cycle.isActive }
+            assertEquals(listOf(described.id), archived.items.map { it.momentId })
+        }
+
+    @Test
+    fun unchangedToggle_leavesTheNoteAlone() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val viewModel = viewModel(described.id)
+            viewModel.uiState.test {
+                assertFalse(awaitContent().takeToSession)
+                viewModel.onEvent(
+                    MomentDetailEvent.TakeToSessionChanged(added = false, sessionItemLabel = SESSION_LABEL),
+                )
+                expectNoEvents()
+            }
+            assertTrue(noteItems().isEmpty())
         }
 
     @Test
@@ -170,5 +229,9 @@ class MomentDetailViewModelTest {
         var state = awaitItem()
         while (state !is Content || !predicate(state)) state = awaitItem()
         return state
+    }
+
+    private companion object {
+        const val SESSION_LABEL = "Moment z zegarka"
     }
 }
