@@ -7,8 +7,9 @@ Map and screen list: SPEC §5.1–§5.2.
 
 ```
 ThelpyNavHost (:app, pl.thelpy.app.navigation)
-├─ OnboardingGraph            onboardingGraph()   :feature:onboarding   start when no session
-├─ MainGraph (:app)                                                   start when a session is stored
+├─ OnboardingGraph  P01–P05  onboardingGraph()   :feature:onboarding   start when no session
+├─ OnboardingSetupGraph P06–P09 (same call)     :feature:onboarding   start when linked, onboarding not completed
+├─ MainGraph (:app)                                                   start when linked and onboarding completed
 │   ├─ TodayRoute             todayGraph()        :feature:today      start of MainGraph, tab "Dziś"
 │   ├─ RatingGraph + P14      ratingGraph()       :feature:rating
 │   ├─ Moments P16–P19        momentsGraph()      :feature:moments
@@ -24,12 +25,15 @@ ThelpyNavHost (:app, pl.thelpy.app.navigation)
   and callbacks for every exit that leaves the feature; `:app` (`ThelpyNavHost.kt`) wires the callbacks.
 - Every screen draws its own `ThelpyTopBar`. Help and Profile come in as `onOpenHelp` / `onOpenProfile` (P28 itself
   hides both; onboarding screens show none).
-- Root decision: `ThelpyAppViewModel` (`:app`) maps `SessionRepository.state` → `AppSession` and
-  `ConfigRepository.widgets` → tabs; it also calls `ConfigRepository.refresh()` each time the phone becomes linked.
-  The start destination is decided once, when the session has been read (`AppUiState.Loading` paints the splash background until then). Afterwards:
-  - onboarding finishes itself through `onFinished` → `navigateToMain()` (clears the back stack);
-  - `SignedOut` (sign-out, delete-all) or `Expired` while anything of `MainGraph` is on the back stack → back stack
-    cleared, `OnboardingGraph` (or `LinkRoute(sessionExpired = true)` for `Expired`). Screens
+- Root decision: `ThelpyAppViewModel` (`:app`) maps `SessionRepository.state` → `AppSession`,
+  `SettingsRepository.settings.onboardingCompleted` → `onboardingCompleted` and `ConfigRepository.widgets` → tabs; it
+  also calls `ConfigRepository.refresh()` each time the phone becomes linked. The start destination (`AppStart`:
+  `ONBOARDING` / `SETUP` / `MAIN`) is decided once, when session and settings have been read (`AppUiState.Loading`
+  paints the splash background until then). Afterwards:
+  - onboarding finishes itself on P09 (stores `onboardingCompleted`, T-043) through `onFinished` → `navigateToMain()`
+    (clears the back stack);
+  - `SignedOut` (sign-out, delete-all) or `Expired` while anything of `MainGraph` or `OnboardingSetupGraph` is on the
+    back stack → back stack cleared, `OnboardingGraph` (or `LinkRoute(sessionExpired = true)` for `Expired`). Screens
     never navigate after delete-all; the session change does it.
   - `Expired` also replaces the back stack with `LinkRoute(sessionExpired = true)` when P03 is not on it yet (an
     activity started after the expiry). That P03 shows the expiry banner and has no back arrow (T-045).
@@ -42,8 +46,8 @@ ThelpyNavHost (:app, pl.thelpy.app.navigation)
 | P02 | `BeforeYouStartRoute` | onboarding (T-031) | "Zobacz numery pomocy" → `onOpenHelp` |
 | P03 | `LinkRoute(sessionExpired = false)` | onboarding (T-031, T-045) | after linking navigate to `LinkedRoute` |
 | P04 | `QrScanRoute` | onboarding (T-031, T-080) | |
-| P05 | `LinkedRoute` | onboarding (T-031) | "Dalej" → `onFinished` until T-043, then → `WatchRoute` |
-| P06–P09 | `WatchRoute`, `ConsentsRoute`, `AppLockRoute`, `LearningRoute` | onboarding (T-043) | registered, not yet chained; P07 → `onOpenDataSent`; P09 → `onFinished` |
+| P05 | `LinkedRoute` | onboarding (T-031) | "Dalej" → `OnboardingSetupGraph` (P06) |
+| P06–P09 | `WatchRoute`, `ConsentsRoute`, `AppLockRoute`, `LearningRoute` | onboarding (T-043) | in `OnboardingSetupGraph` (start `WatchRoute`); P07 → `onOpenDataSent`; P09 stores `onboardingCompleted` → `onFinished` |
 | P10 (+P20, P32) | `TodayRoute` | today (T-032) | tab; P20 snackbar and P32 banner are states, not routes |
 | P11 | `RatingFeelingsRoute` | rating (T-033) | start of `RatingGraph`; deep link `thelpy://rating` |
 | P12 | `RatingFaceRoute` | rating (T-033) | |
@@ -103,5 +107,4 @@ with `Intent(ACTION_VIEW, Uri.parse("thelpy://task/$id"))` targeted at `MainActi
 - T-050: the Notes tab hosts P17 in its "Momenty" sub-tab. Notes cannot import `:feature:moments`; expose a public
   `MomentsTab(...)` composable (or its content) from moments and pass it into `notesGraph(momentsContent = …)` from
   `:app`.
-- T-043: onboarding-completed flag; with a session but without the flag, start inside `OnboardingGraph` at P06.
 - T-071: app lock overlays the host; it does not use a route.

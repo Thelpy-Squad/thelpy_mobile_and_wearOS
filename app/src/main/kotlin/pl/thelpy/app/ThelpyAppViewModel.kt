@@ -16,6 +16,7 @@ import pl.thelpy.app.navigation.topLevelTabsFor
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.SessionRepository
 import pl.thelpy.core.data.repository.SessionState
+import pl.thelpy.core.data.repository.SettingsRepository
 import javax.inject.Inject
 
 /** Root navigation decision (T-030). */
@@ -37,20 +38,53 @@ internal sealed interface AppUiState {
     data class Content(
         val session: AppSession,
         val tabs: List<TopLevelTab>,
+        /** `AppSettings.onboardingCompleted` (set on P09, T-043); decides between Dziś and P06 for a stored session. */
+        val onboardingCompleted: Boolean = false,
     ) : AppUiState
 }
 
-/** Session and bottom tabs for the whole app; refreshes the config whenever the phone becomes linked. */
+/** Where the app starts (decided once, when session and settings have been read). */
+internal enum class AppStart {
+    /** No usable session: P01 (or P03 with the expiry explanation, see `ThelpyApp`). */
+    ONBOARDING,
+
+    /** Linked, but P06–P09 not completed (the app was closed during the setup): P06. */
+    SETUP,
+
+    /** Linked and onboarding completed: Dziś. */
+    MAIN,
+}
+
+internal fun AppUiState.Content.start(): AppStart =
+    when {
+        session != AppSession.LINKED -> AppStart.ONBOARDING
+        onboardingCompleted -> AppStart.MAIN
+        else -> AppStart.SETUP
+    }
+
+/**
+ * Session, onboarding completion and bottom tabs for the whole app; refreshes the config whenever the phone becomes
+ * linked.
+ */
 @HiltViewModel
 internal class ThelpyAppViewModel
     @Inject
     constructor(
         sessionRepository: SessionRepository,
         configRepository: ConfigRepository,
+        settingsRepository: SettingsRepository,
     ) : ViewModel() {
         val uiState: StateFlow<AppUiState> =
-            combine(sessionRepository.state, configRepository.widgets) { session, widgets ->
-                AppUiState.Content(session = session.toAppSession(), tabs = topLevelTabsFor(widgets))
+            combine(
+                sessionRepository.state,
+                configRepository.widgets,
+                settingsRepository.settings.map { it.onboardingCompleted }.distinctUntilChanged(),
+            ) { session, widgets, onboardingCompleted ->
+                AppUiState.Content(
+                    session = session.toAppSession(),
+                    tabs = topLevelTabsFor(widgets),
+                    onboardingCompleted = onboardingCompleted,
+                )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AppUiState.Loading)
 
         init {

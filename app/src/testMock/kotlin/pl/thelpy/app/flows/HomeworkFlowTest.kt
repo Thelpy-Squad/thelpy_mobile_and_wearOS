@@ -34,6 +34,7 @@ import pl.thelpy.app.MainActivity
 import pl.thelpy.core.common.today
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.SessionRepository
+import pl.thelpy.core.data.repository.SettingsRepository
 import pl.thelpy.core.data.repository.TaskRepository
 import java.time.Clock
 import javax.inject.Inject
@@ -56,6 +57,9 @@ internal class HomeworkFlowTest {
     lateinit var sessionRepository: SessionRepository
 
     @Inject
+    lateinit var settingsRepository: SettingsRepository
+
+    @Inject
     lateinit var configRepository: ConfigRepository
 
     @Inject
@@ -71,6 +75,7 @@ internal class HomeworkFlowTest {
         hiltRule.inject()
         runBlocking {
             sessionRepository.link("K7M4QX").getOrThrow()
+            settingsRepository.update { it.copy(onboardingCompleted = true) }
             configRepository.refresh().getOrThrow()
             taskRepository.refresh().getOrThrow()
         }

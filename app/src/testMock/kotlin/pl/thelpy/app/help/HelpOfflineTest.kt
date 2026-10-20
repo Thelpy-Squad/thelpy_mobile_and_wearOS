@@ -28,6 +28,7 @@ import pl.thelpy.app.debug.ForcedError
 import pl.thelpy.app.mock.MockSettings
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.SessionRepository
+import pl.thelpy.core.data.repository.SettingsRepository
 import javax.inject.Inject
 
 /**
@@ -48,6 +49,9 @@ internal class HelpOfflineTest {
     lateinit var sessionRepository: SessionRepository
 
     @Inject
+    lateinit var settingsRepository: SettingsRepository
+
+    @Inject
     lateinit var configRepository: ConfigRepository
 
     @Inject
@@ -62,6 +66,7 @@ internal class HelpOfflineTest {
     fun offlineWithoutCacheShowsTheBundledListInOrder() {
         runBlocking {
             sessionRepository.link("K7M4QX").getOrThrow()
+            settingsRepository.update { it.copy(onboardingCompleted = true) }
             mockSettings.setForcedError(ForcedError.OFFLINE)
             assertTrue(configRepository.refresh().isFailure)
             assertNull(configRepository.config.first())

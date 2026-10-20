@@ -399,7 +399,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   POST_NOTIFICATIONS request, P08 app-lock choice (stores setting; enforcement in T-071), P09 learning (stores learning
   start date). Onboarding completion flag.
 - Acceptance:
-  - [ ] Screenshots for all states; test: onboarding completed → app starts on Dziś next time.
+  - [x] Screenshots for all states; test: onboarding completed → app starts on Dziś next time.
 
 ### T-044 Rating history P14
 - Depends: T-033

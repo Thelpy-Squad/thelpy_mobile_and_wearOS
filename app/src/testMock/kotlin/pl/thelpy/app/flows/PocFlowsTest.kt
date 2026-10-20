@@ -46,6 +46,7 @@ import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.SensorRepository
 import pl.thelpy.core.data.repository.SessionRepository
+import pl.thelpy.core.data.repository.SettingsRepository
 import pl.thelpy.core.model.Feelings
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.MomentStatus
@@ -73,6 +74,9 @@ internal class PocFlowsTest {
 
     @Inject
     lateinit var sessionRepository: SessionRepository
+
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
 
     @Inject
     lateinit var configRepository: ConfigRepository
@@ -286,11 +290,23 @@ internal class PocFlowsTest {
 
         await(heading("Połączono z: Marta Wiśniewska"))
         click(hasText("Dalej") and hasClickAction())
+
+        // P06–P09 (T-043) with the defaults: simulated watch connected, consents off, app lock on.
+        await(heading("Połącz zegarek"))
+        await(hasText("Dalej") and hasClickAction())
+        click(hasText("Dalej") and hasClickAction())
+        await(heading("Zgody"))
+        click(hasText("Dalej") and hasClickAction())
+        await(heading("Blokada aplikacji"))
+        click(hasText("Dalej") and hasClickAction())
+        await(heading("Pierwszy tydzień"))
+        click(hasText("Przejdź do aplikacji") and hasClickAction())
     }
 
     private fun linkPersona() {
         runBlocking {
             sessionRepository.link("K7M4QX").getOrThrow()
+            settingsRepository.update { it.copy(onboardingCompleted = true) }
             configRepository.refresh().getOrThrow()
         }
     }

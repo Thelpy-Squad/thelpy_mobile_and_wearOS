@@ -3,6 +3,7 @@ package pl.thelpy.app
 import app.cash.turbine.test
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import pl.thelpy.app.navigation.TopLevelTab
@@ -11,17 +12,22 @@ import pl.thelpy.core.model.WidgetType
 import pl.thelpy.core.testing.MainDispatcherRule
 import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeSessionRepository
+import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
 import pl.thelpy.core.testing.fakes.repository.TestData
 
-/** T-030: root decision via SessionRepository, bottom tabs via ConfigRepository. */
+/**
+ * T-030: root decision via SessionRepository, bottom tabs via ConfigRepository; T-043: a linked phone starts on Dziś only
+ * once the onboarding is completed (`AppSettings.onboardingCompleted`), otherwise at P06.
+ */
 internal class ThelpyAppViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
     private val session = FakeSessionRepository()
     private val config = FakeConfigRepository()
+    private val settings = FakeSettingsRepository()
 
-    private fun viewModel() = ThelpyAppViewModel(session, config)
+    private fun viewModel() = ThelpyAppViewModel(session, config, settings)
 
     @Test
     fun noSessionMeansOnboarding() =
@@ -84,4 +90,28 @@ internal class ThelpyAppViewModelTest {
             session.link("K7M4QX")
             assertEquals(2, config.refreshCalls.count)
         }
+
+    @Test
+    fun linkedWithoutCompletedOnboardingStartsInTheSetup() =
+        runTest {
+            session.stateFlow.value = SessionState.Linked("patient-27", "P-27")
+
+            viewModel().uiState.test {
+                val state = awaitItem() as AppUiState.Content
+                assertFalse(state.onboardingCompleted)
+                assertEquals(AppStart.SETUP, state.start())
+
+                settings.update { it.copy(onboardingCompleted = true) }
+                assertEquals(AppStart.MAIN, (awaitItem() as AppUiState.Content).start())
+            }
+        }
+
+    @Test
+    fun startDecision() {
+        val tabs = listOf(TopLevelTab.TODAY)
+        assertEquals(AppStart.ONBOARDING, AppUiState.Content(AppSession.SIGNED_OUT, tabs, true).start())
+        assertEquals(AppStart.ONBOARDING, AppUiState.Content(AppSession.EXPIRED, tabs, true).start())
+        assertEquals(AppStart.SETUP, AppUiState.Content(AppSession.LINKED, tabs, false).start())
+        assertEquals(AppStart.MAIN, AppUiState.Content(AppSession.LINKED, tabs, true).start())
+    }
 }
