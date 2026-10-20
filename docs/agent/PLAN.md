@@ -332,7 +332,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   `SensorBatchSink` → windows (T-060) → `NaiveStressDetector` (T-061) → moment (no notifications yet, no rate
   limiting beyond what T-061 provides). Tests seed a fixed `Baseline` instead of simulating 7 learning days.
 - Acceptance:
-  - [ ] With a seeded baseline, scenario `three-moments` at accelerated time creates exactly 3 moments; `bus-run` creates 0.
+  - [x] With a seeded baseline, scenario `three-moments` at accelerated time creates exactly 3 moments; `bus-run` creates 0.
 
 ### T-035b Moments PoC — screens P16 and P17
 - Depends: T-035a, T-016, T-030

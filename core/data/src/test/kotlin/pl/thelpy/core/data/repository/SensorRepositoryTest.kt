@@ -10,6 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.thelpy.core.data.DataTest
+import pl.thelpy.core.data.sensing.DetectionRequester
 import pl.thelpy.core.data.sync.SyncRequester
 import pl.thelpy.core.model.Baseline
 import pl.thelpy.core.model.EdaSample
@@ -31,7 +32,7 @@ class SensorRepositoryTest : DataTest() {
         LocalMomentRepository(db, db.momentDao(), db.momentBucketDao(), db.noteContentDao(), SyncRequester {}, clock)
     }
     private val repository by lazy {
-        LocalSensorRepository(db, SignalPipeline(), moments, clock, io)
+        LocalSensorRepository(db, SignalPipeline(), moments, DetectionRequester {}, clock, io)
     }
     private val t0 = Instant.parse("2026-03-02T08:00:00Z")
 
