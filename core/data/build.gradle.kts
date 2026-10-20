@@ -10,12 +10,22 @@ android {
 }
 
 dependencies {
-    implementation(project(":core:model"))
-    implementation(project(":core:common"))
+    // Repository interfaces expose domain models, Result/AppError and SessionCalendar to features.
+    api(project(":core:model"))
+    api(project(":core:common"))
     implementation(project(":core:network"))
     implementation(project(":core:database"))
     implementation(project(":core:datastore"))
     implementation(project(":core:sensors"))
     implementation(project(":core:sensing"))
     implementation(project(":core:notifications"))
+
+    api(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.coroutines.android)
+    // ThelpyDatabase is a RoomDatabase (cross-DAO transactions).
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.kotlinx.serialization.json)
+
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.retrofit.kotlinx.serialization)
 }
