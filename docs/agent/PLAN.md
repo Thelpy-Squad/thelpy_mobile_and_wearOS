@@ -478,8 +478,9 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   `MessageClient` only after successful ingest), connection state via `CapabilityClient`/`NodeClient`; bound only in
   `:app/src/remote`.
 - Acceptance:
-  - [ ] Unit tests for parsing, idempotency, malformed payload ignored; service compiles. Finish as `done` with
+  - [x] Unit tests for parsing, idempotency, malformed payload ignored; service compiles. Finish as `done` with
         `needs-human: on-device test with the team's :wear build (same applicationId + debug keystore)`.
+        (On-device part still open: needs-human, B-002; the `:wear` app must also declare capability `thelpy_watch`.)
 
 ### T-063 Detection orchestration and moment notifications
 - Depends: T-061, T-062, T-042, T-035a
