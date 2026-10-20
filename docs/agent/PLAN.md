@@ -139,10 +139,10 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: SPEC §3.1–3.2. `ThelpyColors` (all tokens, light/dark), Material `ColorScheme` mapping, Figtree fonts
   (download per SPEC §3, include OFL.txt), `ThelpyTypography`, `LocalThelpyColors`.
 - Acceptance:
-  - [ ] Unit test checks WCAG contrast ≥ 4.5 for textPrimary/textSecondary on background/surface/surfaceMuted and
+  - [x] Unit test checks WCAG contrast ≥ 4.5 for textPrimary/textSecondary on background/surface/surfaceMuted and
         onPrimary on primary, onPrimaryContainer on primaryContainer, in both themes; ≥ 3.0 for outlineStrong and accent
         on background/surface.
-  - [ ] Preview screenshot "Tokens" sheet (light/dark) recorded.
+  - [x] Preview screenshot "Tokens" sheet (light/dark) recorded.
 
 ### T-012 Theme, shapes, spacing
 - Depends: T-011

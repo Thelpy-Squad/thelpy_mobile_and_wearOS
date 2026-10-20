@@ -55,3 +55,11 @@ complexity:
     ignoreAnnotated: ['Composable']
   TooManyFunctions:
     ignoreAnnotatedFunctions: ['Preview']
+
+Compose:
+  CompositionLocalAllowlist:
+    active: true
+    # Design-system theme locals only (T-011/T-012); everything else goes through parameters.
+    allowedCompositionLocals:
+      - LocalThelpyColors
+      - LocalThelpyTypography
