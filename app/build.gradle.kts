@@ -4,6 +4,8 @@ plugins {
     id("thelpy.android.application")
     id("thelpy.android.hilt")
     id("thelpy.android.test")
+    // Type-safe navigation routes (@Serializable) in ThelpyNavHost.
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -73,4 +75,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     // MainActivity : FragmentActivity (BiometricPrompt, SPEC §12).
     implementation(libs.androidx.fragment.ktx)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.navigation.compose)
+    // Logging facade; a tree is planted in debug builds only (SPEC §12).
+    implementation(libs.timber)
 }

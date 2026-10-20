@@ -118,7 +118,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: `ThelpyApp` composable with placeholder `ThelpyNavHost`, Hilt entry points, splash via `core-splashscreen`
   (background token color), Timber planted only in debug.
 - Acceptance:
-  - [ ] App launches in a Robolectric smoke test (`@HiltAndroidTest`, `@Config(application = HiltTestApplication::class)`,
+  - [x] App launches in a Robolectric smoke test (`@HiltAndroidTest`, `@Config(application = HiltTestApplication::class)`,
         activity scenario) without crash.
 
 ### T-010 Contract v0

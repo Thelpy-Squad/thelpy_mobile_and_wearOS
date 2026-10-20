@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Window theme only; all UI colors come from ThelpyTheme (T-012). -->
-    <style name="Theme.Thelpy" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Thelpy" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/thelpy_background</item>
+    </style>
+
+    <!-- Launch theme of MainActivity (core-splashscreen); replaced by Theme.Thelpy in installSplashScreen(). -->
+    <style name="Theme.Thelpy.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/thelpy_background</item>
+        <item name="postSplashScreenTheme">@style/Theme.Thelpy</item>
+    </style>
 </resources>
