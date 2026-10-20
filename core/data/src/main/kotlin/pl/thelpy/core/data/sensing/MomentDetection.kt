@@ -19,16 +19,17 @@ import java.util.UUID
 import javax.inject.Inject
 
 /**
- * Turns analysis windows into [MomentSource.WATCH] moments (SPEC §10.3 step 4): runs the bound [StressDetector] over
- * the windows of the last [LOOKBACK] before `until` against the latest baseline and records every new candidate.
+ * Turns analysis windows into [MomentSource.WATCH] moment candidates (SPEC §10.3 step 4): runs the bound
+ * [StressDetector] over the windows of the last [LOOKBACK] before `until` against the latest baseline.
  *
- * Without a baseline nothing is detected. Rate limiting, quiet hours, the learning period and notifications are
- * added on top of this by T-063; this class only decides *which* moments exist.
+ * Without a baseline nothing is detected. This class only decides *which* episodes exist; whether one becomes a moment
+ * and whether it asks the patient (cooldown, daily limit, quiet hours, only-record, learning period) is decided by
+ * [DetectionOrchestrator] (T-063).
  *
  * Deduplication across calls (the detector sees overlapping ranges): a moment's id is derived from the detector
- * version and the candidate start, so recording the same episode twice is a no-op ([MomentRepository.record] is
- * idempotent by id). A candidate starting at the very first window of the range may be the tail of an episode that
- * began earlier; it is skipped because an earlier call (whose range covered the whole episode) already saw it.
+ * version and the candidate start, so an episode that is already stored is never returned again ([record] is
+ * idempotent by id as well). A candidate starting at the very first window of the range may be the tail of an episode
+ * that began earlier; it is skipped because an earlier call (whose range covered the whole episode) already saw it.
  */
 internal class MomentDetection
     @Inject
@@ -42,8 +43,8 @@ internal class MomentDetection
         private val windowDao: SensorWindowDao = database.sensorWindowDao()
         private val momentDao: MomentDao = database.momentDao()
 
-        /** Detects over windows starting before [until]; returns only the moments created by this call. */
-        suspend fun detect(until: Instant): List<Moment> {
+        /** Candidates over windows starting before [until] that are not stored yet, oldest first. */
+        suspend fun newCandidates(until: Instant): List<MomentCandidate> {
             val baseline = windowDao.latestBaseline()?.toModel() ?: return emptyList()
             val from = pipeline.alignDown(until.minus(LOOKBACK))
             val windows = windowDao.windowsBetween(from, until).map { it.toModel() }
@@ -52,22 +53,27 @@ internal class MomentDetection
                 if (windows.isEmpty()) {
                     emptyList()
                 } else {
-                    withContext(defaultDispatcher) { detector.detect(windows, baseline) }
-                        .filter { !it.startedAt.isBefore(earliestComplete) }
+                    withContext(
+                        defaultDispatcher,
+                    ) { detector.detect(windows, baseline) }
                 }
-            return candidates.mapNotNull { candidate -> recordIfNew(candidate) }
+            return candidates
+                .filter { !it.startedAt.isBefore(earliestComplete) }
+                .filter { momentDao.get(momentId(it)) == null }
+                .sortedBy { it.startedAt }
         }
 
-        private suspend fun recordIfNew(candidate: MomentCandidate): Moment? {
-            val id = momentId(candidate)
-            if (momentDao.get(id) != null) return null
-            return momentRepository.record(
+        /** Stores [candidate] as a WATCH moment "Do opisu" (counted in its bucket); idempotent by its stable id. */
+        suspend fun record(candidate: MomentCandidate): Moment =
+            momentRepository.record(
                 source = MomentSource.WATCH,
                 startedAt = candidate.startedAt,
                 detectorVersion = candidate.detectorVersion,
-                id = id,
+                id = momentId(candidate),
             )
-        }
+
+        /** Records every new candidate without any rate limiting (tests of the detection itself). */
+        suspend fun detect(until: Instant): List<Moment> = newCandidates(until).map { record(it) }
 
         companion object {
             /** How far back each call looks; longer than any episode we expect, short enough to stay cheap. */
@@ -83,19 +89,9 @@ internal class MomentDetection
 
 /**
  * Asks for stress detection after new windows were stored (SPEC §11: `DetectionWorker` after a sensor batch is
- * stored). [InlineDetectionRequester] runs it right away; T-063 swaps the binding for the worker with rate limiting.
+ * stored). Bound to [WorkManagerDetectionRequester]; tests pass a lambda.
  */
 internal fun interface DetectionRequester {
     /** Windows starting before [until] changed. */
     suspend fun requestDetection(until: Instant)
 }
-
-internal class InlineDetectionRequester
-    @Inject
-    constructor(
-        private val detection: MomentDetection,
-    ) : DetectionRequester {
-        override suspend fun requestDetection(until: Instant) {
-            detection.detect(until)
-        }
-    }

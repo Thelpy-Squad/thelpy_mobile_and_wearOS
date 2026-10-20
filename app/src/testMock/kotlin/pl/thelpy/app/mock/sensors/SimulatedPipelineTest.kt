@@ -1,6 +1,7 @@
 package pl.thelpy.app.mock.sensors
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.WorkManager
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
@@ -13,8 +14,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.SensorRepository
+import pl.thelpy.core.data.repository.SettingsRepository
 import pl.thelpy.core.data.repository.WatchRepository
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.MomentStatus
@@ -28,8 +31,9 @@ import javax.inject.Inject
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * T-035a: simulator → `SensorBatchSink` → windows → `NaiveStressDetector` → moments, through the real app graph
- * (in-memory Room). The baseline is seeded instead of simulating the 7 learning days.
+ * T-035a/T-063: simulator → `SensorBatchSink` → windows → `DetectionWorker` (`NaiveStressDetector` + rate limiting) →
+ * moments, through the real app graph (in-memory Room, test WorkManager). The baseline is seeded and the learning
+ * period ended instead of simulating the 7 learning days.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -53,6 +57,15 @@ internal class SimulatedPipelineTest {
     @Inject
     lateinit var watchRepository: WatchRepository
 
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
+
+    @Inject
+    lateinit var configRepository: ConfigRepository
+
+    @Inject
+    lateinit var workManager: WorkManager
+
     private val clock = TestClock(Instant.parse("2026-03-03T18:00:00Z"))
     private val simulator by lazy { SimulatedSensorSource(sink, clock) }
 
@@ -62,17 +75,19 @@ internal class SimulatedPipelineTest {
     }
 
     private suspend fun seedBaseline() {
-        sensorRepository.saveBaseline(
-            SimulatedSensorSource.simulatedBaseline(clock.instant().minus(Duration.ofDays(1))),
-        )
+        prepareSimulatedDetection(sensorRepository, settingsRepository, configRepository, clock)
     }
+
+    /** Plays [scenario] and waits until the detection of every stored batch has run. */
+    private suspend fun play(scenario: SensorScenario): Int =
+        simulator.play(scenario, SimulationPace.ACCELERATED).also { workManager.awaitDetectionIdle() }
 
     @Test
     fun threeMomentsScenarioCreatesExactlyThreeWatchMoments() =
         runTest(timeout = 5.minutes) {
             seedBaseline()
 
-            val stored = simulator.play(SensorScenario.THREE_MOMENTS, SimulationPace.ACCELERATED)
+            val stored = play(SensorScenario.THREE_MOMENTS)
 
             assertEquals(SensorScenario.THREE_MOMENTS.batchCount, stored)
             val moments = momentRepository.moments.first().sortedBy { it.startedAt }
@@ -93,7 +108,7 @@ internal class SimulatedPipelineTest {
         runTest(timeout = 5.minutes) {
             seedBaseline()
 
-            simulator.play(SensorScenario.BUS_RUN, SimulationPace.ACCELERATED)
+            play(SensorScenario.BUS_RUN)
 
             assertEquals(emptyList<Any>(), momentRepository.moments.first())
             // The run itself produced windows, all of them invalid because of the motion.
@@ -109,12 +124,12 @@ internal class SimulatedPipelineTest {
     @Test
     fun calmDayCreatesNoMomentAndWithoutBaselineNothingIsDetected() =
         runTest(timeout = 5.minutes) {
-            simulator.play(SensorScenario.THREE_MOMENTS, SimulationPace.ACCELERATED)
+            play(SensorScenario.THREE_MOMENTS)
             assertEquals(emptyList<Any>(), momentRepository.moments.first())
 
             seedBaseline()
             clock.advanceBy(Duration.ofHours(6)) // beyond the detection lookback of the first timeline
-            simulator.play(SensorScenario.CALM_DAY, SimulationPace.ACCELERATED)
+            play(SensorScenario.CALM_DAY)
             assertEquals(emptyList<Any>(), momentRepository.moments.first())
         }
 
@@ -122,10 +137,10 @@ internal class SimulatedPipelineTest {
     fun replayingTheSameTimelineIsIdempotent() =
         runTest(timeout = 5.minutes) {
             seedBaseline()
-            simulator.play(SensorScenario.THREE_MOMENTS, SimulationPace.ACCELERATED)
+            play(SensorScenario.THREE_MOMENTS)
 
             // Same clock → same batch ids: nothing is stored twice and no moment is duplicated.
-            val storedAgain = simulator.play(SensorScenario.THREE_MOMENTS, SimulationPace.ACCELERATED)
+            val storedAgain = play(SensorScenario.THREE_MOMENTS)
 
             assertEquals(SensorScenario.THREE_MOMENTS.batchCount, storedAgain)
             assertEquals(3, momentRepository.moments.first().size)

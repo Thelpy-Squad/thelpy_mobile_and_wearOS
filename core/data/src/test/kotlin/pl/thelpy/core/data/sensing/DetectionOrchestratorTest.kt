@@ -1,0 +1,381 @@
+package pl.thelpy.core.data.sensing
+
+import android.Manifest
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import androidx.core.app.NotificationCompat
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
+import androidx.work.Data
+import androidx.work.ListenableWorker
+import androidx.work.NetworkType
+import androidx.work.WorkManager
+import androidx.work.WorkerFactory
+import androidx.work.WorkerParameters
+import androidx.work.testing.SynchronousExecutor
+import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.testing.WorkManagerTestInitHelper
+import androidx.work.workDataOf
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.robolectric.Shadows.shadowOf
+import pl.thelpy.core.common.WARSAW_ZONE
+import pl.thelpy.core.data.DataTest
+import pl.thelpy.core.data.repository.LocalMomentRepository
+import pl.thelpy.core.data.sync.SyncRequester
+import pl.thelpy.core.data.work.DetectionWorker
+import pl.thelpy.core.data.work.WorkManagerDetectionRequester
+import pl.thelpy.core.data.work.WorkNames
+import pl.thelpy.core.database.model.BaselineEntity
+import pl.thelpy.core.database.model.SensorWindowEntity
+import pl.thelpy.core.model.AppSettings
+import pl.thelpy.core.model.Baseline
+import pl.thelpy.core.model.Consents
+import pl.thelpy.core.model.LearningPeriod
+import pl.thelpy.core.model.MomentCandidate
+import pl.thelpy.core.model.MomentSource
+import pl.thelpy.core.model.SensorWindow
+import pl.thelpy.core.model.TherapyStatus
+import pl.thelpy.core.model.WidgetType
+import pl.thelpy.core.notifications.ThelpyNotifier
+import pl.thelpy.core.sensing.SignalPipeline
+import pl.thelpy.core.sensing.StressDetector
+import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
+import pl.thelpy.core.testing.fakes.repository.FakeLearningPeriodRepository
+import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
+import pl.thelpy.core.testing.fakes.repository.TestData
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+/**
+ * T-063 rate limiting with a [pl.thelpy.core.testing.jvm.TestClock] (Monday 2026-03-02, Europe/Warsaw), the real
+ * database, the real notifier (Robolectric) and a scripted detector: each test decides where episodes start.
+ */
+class DetectionOrchestratorTest : DataTest() {
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private val notifications = shadowOf(app.getSystemService(NotificationManager::class.java))
+    private val monday = LocalDate.of(2026, 3, 2)
+    private val detector = ScriptedDetector()
+    private val settings = FakeSettingsRepository(AppSettings(consents = Consents(notifications = true)))
+    private val config = FakeConfigRepository(TestData.config)
+    private val learning =
+        FakeLearningPeriodRepository(LearningPeriod.Completed(monday.minusDays(14), monday.minusDays(7)))
+    private val moments by lazy {
+        LocalMomentRepository(db, db.momentDao(), db.momentBucketDao(), db.noteContentDao(), SyncRequester {}, clock)
+    }
+    private val orchestrator by lazy {
+        DetectionOrchestrator(
+            db,
+            MomentDetection(db, detector, SignalPipeline(), moments, io),
+            learning,
+            settings,
+            config,
+            ThelpyNotifier(app),
+            clock,
+        )
+    }
+
+    @Before
+    fun setUp() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    private fun at(
+        hour: Int,
+        minute: Int,
+        date: LocalDate = monday,
+    ): Instant = LocalDateTime.of(date, LocalTime.of(hour, minute)).atZone(WARSAW_ZONE).toInstant()
+
+    /**
+     * An episode starting at [start] (the detector reports only this one), detected 3 minutes later (the clock is
+     * moved there).
+     */
+    private suspend fun episodeAt(start: Instant): List<DetectionOutcome> {
+        db.sensorWindowDao().upsertBaseline(BASELINE)
+        db.sensorWindowDao().upsertWindows(listOf(window(start)))
+        detector.starts.clear()
+        detector.starts += start
+        val now = start.plus(DETECTION_DELAY)
+        clock.setTo(now)
+        return orchestrator.run(until = now)
+    }
+
+    private fun shown(): List<Notification> = notifications.allNotifications
+
+    @Test
+    fun anEpisodeBecomesAMomentAndAsksTheP15Question() =
+        runTest {
+            val outcome = episodeAt(at(14, 32)).single()
+
+            assertTrue(outcome is DetectionOutcome.Prompted)
+            val moment = moments.moments.first().single()
+            assertEquals(MomentSource.WATCH, moment.source)
+            assertEquals(at(14, 32), moment.startedAt)
+            val notification = shown().single()
+            assertEquals(ThelpyNotifier.CHANNEL_MOMENTS, notification.channelId)
+            assertEquals(
+                "Twoje ciało było przed chwilą bardziej spięte",
+                notification.extras.getCharSequence(NotificationCompat.EXTRA_TITLE).toString(),
+            )
+            assertEquals(
+                "Chcesz zapisać, co się działo?",
+                notification.extras.getCharSequence(NotificationCompat.EXTRA_TEXT).toString(),
+            )
+            assertEquals(listOf("Opisz teraz", "Później"), notification.actions.map { it.title.toString() })
+            assertEquals(Notification.VISIBILITY_PRIVATE, notification.visibility)
+            assertEquals(
+                "Masz chwilę?",
+                notification.publicVersion.extras
+                    .getCharSequence(NotificationCompat.EXTRA_TEXT)
+                    .toString(),
+            )
+        }
+
+    @Test
+    fun cooldown_noSecondMomentWithin30MinutesOfAnother() =
+        runTest {
+            assertTrue(episodeAt(at(10, 0)).single() is DetectionOutcome.Prompted)
+
+            val tooSoon = episodeAt(at(10, 29)).single()
+            assertTrue(tooSoon is DetectionOutcome.SkippedCooldown)
+
+            val afterCooldown = episodeAt(at(10, 30)).single()
+            assertTrue(afterCooldown is DetectionOutcome.Prompted)
+            assertEquals(listOf(at(10, 30), at(10, 0)), moments.moments.first().map { it.startedAt })
+            assertEquals(2, shown().size)
+        }
+
+    @Test
+    fun cooldown_alsoAfterAManualMark() =
+        runTest {
+            moments.record(MomentSource.MANUAL, at(12, 0))
+
+            assertTrue(episodeAt(at(12, 10)).single() is DetectionOutcome.SkippedCooldown)
+
+            assertEquals(listOf(MomentSource.MANUAL), moments.moments.first().map { it.source })
+            assertTrue(shown().isEmpty())
+        }
+
+    @Test
+    fun dailyLimit_fourthMomentOfTheDayIsSavedSilentlyWithLimit3() =
+        runTest {
+            val outcomes = listOf(at(9, 0), at(10, 0), at(11, 0), at(12, 0)).map { episodeAt(it).single() }
+
+            assertTrue(outcomes.take(3).all { it is DetectionOutcome.Prompted })
+            assertEquals(DetectionOutcome.Silent::class, outcomes[3]::class)
+            assertEquals(SilentReason.DAILY_LIMIT, (outcomes[3] as DetectionOutcome.Silent).reason)
+            assertEquals(4, moments.moments.first().size)
+            assertEquals(3, shown().size)
+
+            // The next day starts a new count.
+            assertTrue(episodeAt(at(9, 0, monday.plusDays(1))).single() is DetectionOutcome.Prompted)
+        }
+
+    @Test
+    fun dailyLimit_patientOverrideOfZeroMeansNeverAsk() =
+        runTest {
+            settings.update { it.copy(momentPromptLimit = 0) }
+
+            assertEquals(SilentReason.DAILY_LIMIT, silentReason(episodeAt(at(15, 0))))
+            assertEquals(1, moments.moments.first().size)
+        }
+
+    @Test
+    fun quietHours_momentIsSavedSilently() =
+        runTest {
+            // Config default 22:00–07:00.
+            assertEquals(SilentReason.QUIET_HOURS, silentReason(episodeAt(at(22, 30))))
+            assertEquals(SilentReason.QUIET_HOURS, silentReason(episodeAt(at(6, 40, monday.plusDays(1)))))
+            assertTrue(episodeAt(at(7, 10, monday.plusDays(1))).single() is DetectionOutcome.Prompted)
+
+            assertEquals(3, moments.moments.first().size)
+            assertEquals(1, shown().size)
+        }
+
+    @Test
+    fun quietHours_patientOverrideWinsOverTheConfig() =
+        runTest {
+            settings.update { it.copy(quietHoursStart = LocalTime.of(13, 0), quietHoursEnd = LocalTime.of(15, 0)) }
+
+            assertEquals(SilentReason.QUIET_HOURS, silentReason(episodeAt(at(13, 30))))
+            assertTrue(episodeAt(at(22, 30)).single() is DetectionOutcome.Prompted)
+        }
+
+    @Test
+    fun onlyRecordMode_isAlwaysSilent() =
+        runTest {
+            settings.update { it.copy(onlyRecordMode = true) }
+
+            assertEquals(SilentReason.ONLY_RECORD, silentReason(episodeAt(at(11, 0))))
+            assertEquals(1, moments.moments.first().size)
+            assertTrue(shown().isEmpty())
+        }
+
+    @Test
+    fun learningPeriod_noAutomaticMoments() =
+        runTest {
+            learning.stateFlow.value = LearningPeriod.InProgress(monday.minusDays(2), monday.plusDays(5))
+            assertEquals(emptyList<Any>(), episodeAt(at(11, 0)))
+
+            learning.stateFlow.value = LearningPeriod.NotStarted
+            assertEquals(emptyList<Any>(), episodeAt(at(12, 0)))
+
+            assertEquals(emptyList<Any>(), moments.moments.first())
+            assertTrue(shown().isEmpty())
+        }
+
+    @Test
+    fun learningPeriodEnded_theSameEpisodeIsDetected() =
+        runTest {
+            learning.stateFlow.value = LearningPeriod.InProgress(monday.minusDays(2), monday.plusDays(5))
+            assertEquals(emptyList<Any>(), episodeAt(at(11, 0)))
+
+            learning.stateFlow.value = LearningPeriod.Completed(monday.minusDays(7), monday)
+            assertTrue(orchestrator.run(clock.instant()).single() is DetectionOutcome.Prompted)
+        }
+
+    @Test
+    fun anOldEpisodeFromALateWatchSyncIsSavedSilently() =
+        runTest {
+            val start = at(11, 0)
+            db.sensorWindowDao().upsertBaseline(BASELINE)
+            db.sensorWindowDao().upsertWindows(listOf(window(start)))
+            detector.starts += start
+            clock.setTo(start.plus(Duration.ofMinutes(61)))
+
+            assertEquals(SilentReason.STALE, silentReason(orchestrator.run(clock.instant())))
+        }
+
+    @Test
+    fun withoutNotificationConsentOrPermission_isSilent() =
+        runTest {
+            settings.update { it.copy(consents = Consents(notifications = false)) }
+            assertEquals(SilentReason.NOTIFICATIONS_OFF, silentReason(episodeAt(at(11, 0))))
+
+            settings.update { it.copy(consents = Consents(notifications = true)) }
+            shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+            assertEquals(SilentReason.NOTIFICATIONS_OFF, silentReason(episodeAt(at(12, 0))))
+
+            assertEquals(2, moments.moments.first().size)
+            assertTrue(shown().isEmpty())
+        }
+
+    @Test
+    fun momentsWidgetOffOrTherapyEnded_isSilent() =
+        runTest {
+            config.configFlow.value = TestData.config.copy(widgets = setOf(WidgetType.WELLBEING_RATING))
+            assertEquals(SilentReason.MOMENTS_UNAVAILABLE, silentReason(episodeAt(at(11, 0))))
+
+            config.configFlow.value = TestData.config.copy(therapyStatus = TherapyStatus.ENDED)
+            assertEquals(SilentReason.MOMENTS_UNAVAILABLE, silentReason(episodeAt(at(12, 0))))
+
+            assertTrue(shown().isEmpty())
+        }
+
+    @Test
+    fun rerunningOverTheSameRange_neitherDuplicatesNorAsksAgain() =
+        runTest {
+            episodeAt(at(16, 0))
+
+            assertEquals(emptyList<Any>(), orchestrator.run(clock.instant()))
+            assertEquals(emptyList<Any>(), orchestrator.run(clock.instant().plusSeconds(60)))
+
+            assertEquals(1, moments.moments.first().size)
+            assertEquals(1, shown().size)
+        }
+
+    @Test
+    fun detectionWorker_runsTheOrchestratorUpToItsInput() =
+        runTest {
+            val start = at(14, 0)
+            db.sensorWindowDao().upsertBaseline(BASELINE)
+            db.sensorWindowDao().upsertWindows(listOf(window(start)))
+            detector.starts += start
+            clock.setTo(start.plus(DETECTION_DELAY))
+
+            assertEquals(ListenableWorker.Result.success(), worker(inputUntil = null).doWork())
+            assertEquals(emptyList<Any>(), moments.moments.first())
+
+            assertEquals(ListenableWorker.Result.success(), worker(inputUntil = clock.instant()).doWork())
+            assertEquals(listOf(start), moments.moments.first().map { it.startedAt })
+            assertEquals(1, shown().size)
+        }
+
+    @Test
+    fun detectionRequester_enqueuesUniqueLocalWork() =
+        runTest {
+            WorkManagerTestInitHelper.initializeTestWorkManager(
+                app,
+                Configuration.Builder().setExecutor(SynchronousExecutor()).build(),
+            )
+            val workManager = WorkManager.getInstance(app)
+            WorkManagerDetectionRequester(workManager).requestDetection(at(10, 0))
+
+            val work = workManager.getWorkInfosForUniqueWork(WorkNames.DETECTION).get().single()
+            assertTrue(WorkNames.TAG in work.tags)
+            assertEquals(NetworkType.NOT_REQUIRED, work.constraints.requiredNetworkType)
+        }
+
+    private fun worker(inputUntil: Instant?): DetectionWorker {
+        val factory =
+            object : WorkerFactory() {
+                override fun createWorker(
+                    appContext: Context,
+                    workerClassName: String,
+                    workerParameters: WorkerParameters,
+                ): ListenableWorker = DetectionWorker(appContext, workerParameters, orchestrator)
+            }
+        val input = inputUntil?.let { workDataOf(DetectionWorker.KEY_UNTIL_MILLIS to it.toEpochMilli()) } ?: Data.EMPTY
+        return TestListenableWorkerBuilder<DetectionWorker>(app)
+            .setWorkerFactory(factory)
+            .setInputData(input)
+            .build()
+    }
+
+    private fun silentReason(outcomes: List<DetectionOutcome>): SilentReason? =
+        (outcomes.single() as? DetectionOutcome.Silent)?.reason
+
+    /** Returns one candidate per scripted start that falls into the windows it is given. */
+    private class ScriptedDetector : StressDetector {
+        val starts = mutableListOf<Instant>()
+        override val version: String = "scripted-1"
+
+        override fun computeBaseline(history: List<SensorWindow>): Baseline? = null
+
+        override fun detect(
+            windows: List<SensorWindow>,
+            baseline: Baseline,
+        ): List<MomentCandidate> {
+            val inRange = windows.map { it.windowStart }.toSet()
+            return starts
+                .filter { it in inRange }
+                .sorted()
+                .map { MomentCandidate(it, it.plusSeconds(90), confidence = 0.6, detectorVersion = version) }
+        }
+    }
+
+    private companion object {
+        val DETECTION_DELAY: Duration = Duration.ofMinutes(3)
+        val BASELINE =
+            BaselineEntity(
+                computedAt = Instant.parse("2026-02-23T00:00:00Z"),
+                rmssdMedian = 35.0,
+                rmssdMad = 6.0,
+                hrMedian = 75.0,
+                hrMad = 3.0,
+                daysOfData = 7,
+            )
+
+        fun window(start: Instant) =
+            SensorWindowEntity(start, rmssd = 20.0, meanHr = 90.0, edaLevel = null, motion = 0.01, valid = true)
+    }
+}

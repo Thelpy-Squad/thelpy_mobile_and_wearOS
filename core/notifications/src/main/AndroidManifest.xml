@@ -12,6 +12,9 @@
             android:name="pl.thelpy.core.notifications.TaskDoneReceiver"
             android:exported="false" />
         <receiver
+            android:name="pl.thelpy.core.notifications.MomentLaterReceiver"
+            android:exported="false" />
+        <receiver
             android:name="pl.thelpy.core.notifications.ReminderAlarmReceiver"
             android:exported="false" />
         <receiver

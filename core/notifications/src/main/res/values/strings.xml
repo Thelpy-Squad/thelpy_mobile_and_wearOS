@@ -14,6 +14,12 @@
     <string name="notifications_rating_title">Jak minął dzień?</string>
     <string name="notifications_rating_text">Jeśli masz chwilę, możesz zapisać ocenę dnia.</string>
 
+    <!-- P15 moment prompt (SPEC §6 moment_prompt_*): neutral wording, stress is information, not an alarm. -->
+    <string name="notifications_moment_title">Twoje ciało było przed chwilą bardziej spięte</string>
+    <string name="notifications_moment_text">Chcesz zapisać, co się działo?</string>
+    <string name="notifications_moment_describe">Opisz teraz</string>
+    <string name="notifications_moment_later">Później</string>
+
     <!-- P23 task reminder. -->
     <string name="notifications_task_title">Zadanie na dziś</string>
     <string name="notifications_task_done">Zrobione</string>

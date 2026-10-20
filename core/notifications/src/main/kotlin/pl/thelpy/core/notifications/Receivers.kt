@@ -31,6 +31,23 @@ public class TaskDoneReceiver : BroadcastReceiver() {
     }
 }
 
+/** P15 action "Później": only removes the notification; the moment stays "Do opisu" in P17. */
+public class MomentLaterReceiver : BroadcastReceiver() {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
+        val momentId = intent.getStringExtra(EXTRA_MOMENT_ID)
+        if (intent.action != ACTION_LATER || momentId.isNullOrBlank()) return
+        context.notificationsEntryPoint().thelpyNotifier().cancelMomentPrompt(momentId)
+    }
+
+    internal companion object {
+        const val ACTION_LATER = "pl.thelpy.core.notifications.MOMENT_LATER"
+        const val EXTRA_MOMENT_ID = "momentId"
+    }
+}
+
 /** The inexact reminder alarm of [ReminderAlarm]. */
 public class ReminderAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(

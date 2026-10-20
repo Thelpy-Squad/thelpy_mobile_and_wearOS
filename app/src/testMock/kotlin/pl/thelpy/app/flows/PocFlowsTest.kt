@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.WorkManager
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
@@ -42,15 +43,17 @@ import pl.thelpy.app.mock.MockSettings
 import pl.thelpy.app.mock.sensors.SensorScenario
 import pl.thelpy.app.mock.sensors.SimulatedSensorSource
 import pl.thelpy.app.mock.sensors.SimulationPace
+import pl.thelpy.app.mock.sensors.awaitDetectionIdle
+import pl.thelpy.app.mock.sensors.prepareSimulatedDetection
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.SensorRepository
 import pl.thelpy.core.data.repository.SessionRepository
+import pl.thelpy.core.data.repository.SettingsRepository
 import pl.thelpy.core.model.Feelings
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.MomentStatus
 import java.time.Clock
-import java.time.Duration
 import javax.inject.Inject
 
 /**
@@ -85,6 +88,12 @@ internal class PocFlowsTest {
 
     @Inject
     lateinit var simulator: SimulatedSensorSource
+
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
+
+    @Inject
+    lateinit var workManager: WorkManager
 
     @Inject
     lateinit var mockSettings: MockSettings
@@ -218,10 +227,9 @@ internal class PocFlowsTest {
     fun simulatedWatchMomentIsDescribedFromTheList() {
         linkPersona()
         runBlocking {
-            sensorRepository.saveBaseline(
-                SimulatedSensorSource.simulatedBaseline(clock.instant().minus(Duration.ofDays(1))),
-            )
+            prepareSimulatedDetection(sensorRepository, settingsRepository, configRepository, clock)
             simulator.play(SensorScenario.THREE_MOMENTS, SimulationPace.ACCELERATED)
+            workManager.awaitDetectionIdle()
             assertEquals(3, momentRepository.moments.first().size)
         }
         launch().use {
