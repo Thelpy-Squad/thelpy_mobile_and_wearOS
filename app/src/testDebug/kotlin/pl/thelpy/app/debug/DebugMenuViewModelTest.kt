@@ -1,0 +1,212 @@
+package pl.thelpy.app.debug
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.cash.turbine.test
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.HiltTestApplication
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import pl.thelpy.app.R
+import pl.thelpy.core.common.WARSAW_ZONE
+import pl.thelpy.core.data.repository.MomentRepository
+import pl.thelpy.core.data.repository.NotesRepository
+import pl.thelpy.core.data.repository.RatingRepository
+import pl.thelpy.core.data.repository.SessionRepository
+import pl.thelpy.core.model.Feelings
+import pl.thelpy.core.model.MomentSource
+import pl.thelpy.core.model.MomentStatus
+import pl.thelpy.core.testing.MainDispatcherRule
+import java.time.Clock
+import java.time.DayOfWeek
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
+import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
+
+/** T-028: the debug menu through the real app graph of the current flavor (mock or remote), in-memory Room. */
+@HiltAndroidTest
+@RunWith(AndroidJUnit4::class)
+@Config(application = HiltTestApplication::class)
+internal class DebugMenuViewModelTest {
+    @get:Rule(order = 0)
+    val hiltRule = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @Inject lateinit var apiControls: DebugControls
+
+    @Inject lateinit var sensorControls: DebugSensorControls
+
+    @Inject lateinit var debugClock: DebugClock
+
+    @Inject lateinit var appClock: Clock
+
+    @Inject lateinit var sampleData: DebugSampleData
+
+    @Inject lateinit var momentRepository: MomentRepository
+
+    @Inject lateinit var ratingRepository: RatingRepository
+
+    @Inject lateinit var notesRepository: NotesRepository
+
+    @Inject lateinit var sessionRepository: SessionRepository
+
+    private val viewModel by lazy {
+        DebugMenuViewModel(apiControls, sensorControls, debugClock, sampleData, momentRepository, sessionRepository)
+    }
+
+    /** Thursday 2026-03-05 12:00 Europe/Warsaw. */
+    private val thursdayNoon = ZonedDateTime.of(2026, 3, 5, 12, 0, 0, 0, WARSAW_ZONE).toInstant()
+
+    @Before
+    fun setUp() {
+        hiltRule.inject()
+        debugClock.setTo(thursdayNoon)
+    }
+
+    private suspend fun content(): DebugMenuUiState.Content =
+        viewModel.uiState.filterIsInstance<DebugMenuUiState.Content>().first()
+
+    @Test
+    fun theAppClockIsTheDebugClock() {
+        assertTrue(appClock is DebugClock)
+        val drift = Duration.between(thursdayNoon, appClock.instant()).abs()
+        assertTrue(drift < Duration.ofMinutes(1))
+    }
+
+    @Test
+    fun flavorSectionsFollowTheFlavorControls() =
+        runTest {
+            val state = content()
+
+            assertEquals(apiControls.available, state.api != null)
+            assertEquals(sensorControls.available, state.sensors != null)
+            assertTrue(state.clock.overridden)
+            assertEquals(LocalDate.of(2026, 3, 5), state.clock.now.toLocalDate())
+        }
+
+    @Test
+    fun apiSelectionsReachTheMockBackend() =
+        runTest {
+            val api = content().api ?: return@runTest // remote: nothing to switch
+
+            viewModel.onEvent(DebugMenuEvent.SelectScenario("session-day"))
+            viewModel.onEvent(DebugMenuEvent.SelectLatency(1_500L))
+            viewModel.onEvent(DebugMenuEvent.SelectForcedError(ForcedError.OFFLINE))
+
+            assertEquals("default", api.scenario)
+            assertEquals(DebugApiSettings("session-day", 1_500L, ForcedError.OFFLINE), apiControls.settings.value)
+            val updated =
+                viewModel.uiState
+                    .filterIsInstance<DebugMenuUiState.Content>()
+                    .first { it.api?.scenario == "session-day" }
+            assertEquals(ForcedError.OFFLINE, updated.api?.forcedError)
+        }
+
+    @Test
+    fun clockShiftsJumpToSessionDayAndReset() =
+        runTest {
+            viewModel.onEvent(DebugMenuEvent.ShiftClock(Duration.ofDays(1)))
+            assertEquals(LocalDate.of(2026, 3, 6), appClock.instant().atZone(WARSAW_ZONE).toLocalDate())
+
+            // Friday → next Thursday 16:30.
+            viewModel.onEvent(DebugMenuEvent.ClockToSessionDay)
+            val sessionDay = appClock.instant().atZone(WARSAW_ZONE)
+            assertEquals(DayOfWeek.THURSDAY, sessionDay.dayOfWeek)
+            assertEquals(LocalDate.of(2026, 3, 12), sessionDay.toLocalDate())
+            assertEquals(LocalTime.of(16, 30), sessionDay.toLocalTime().truncatedTo(ChronoUnit.MINUTES))
+
+            viewModel.onEvent(DebugMenuEvent.ResetClock)
+            assertEquals(Duration.ZERO, debugClock.offset.value)
+            assertFalse(content().clock.overridden)
+        }
+
+    @Test
+    fun simulateMomentAddsAWatchMomentNow() =
+        runTest {
+            viewModel.effect.test(timeout = EFFECT_TIMEOUT) {
+                viewModel.onEvent(DebugMenuEvent.SimulateMoment)
+                assertEquals(DebugMenuEffect.Message(R.string.debug_menu_moment_added), awaitItem())
+            }
+
+            val moment = momentRepository.moments.first().single()
+            assertEquals(MomentSource.WATCH, moment.source)
+            assertEquals(MomentStatus.TO_DESCRIBE, moment.status)
+            assertTrue(Duration.between(thursdayNoon, moment.startedAt).abs() < Duration.ofMinutes(1))
+        }
+
+    @Test
+    fun seedFillsSpecSampleDataOnceAndClearErasesIt() =
+        runTest {
+            viewModel.effect.test(timeout = EFFECT_TIMEOUT) {
+                viewModel.onEvent(DebugMenuEvent.SeedSampleData)
+                assertEquals(DebugMenuEffect.Message(R.string.debug_menu_seeded), awaitItem())
+                viewModel.onEvent(DebugMenuEvent.SeedSampleData)
+                awaitItem()
+            }
+
+            // Thursday 2026-03-05 → Tuesday 03-03 and Wednesday 03-04 of the same week.
+            val moments = momentRepository.moments.first().sortedBy { it.startedAt }
+            assertEquals(
+                listOf(
+                    LocalDateTime.of(2026, 3, 3, 9, 12),
+                    LocalDateTime.of(2026, 3, 3, 14, 32),
+                    LocalDateTime.of(2026, 3, 4, 8, 47),
+                ),
+                moments.map { LocalDateTime.ofInstant(it.startedAt, WARSAW_ZONE) },
+            )
+            val (call, mother, undescribed) = moments
+            assertEquals(MomentSource.WATCH, call.source)
+            assertEquals("Telefon od szefa", call.description)
+            assertEquals(setOf(Feelings.UNEASE, Feelings.ANGER), call.feelings)
+            assertTrue(call.takeToSession)
+            assertEquals(MomentSource.MANUAL, mother.source)
+            assertEquals("Spotkanie z mamą", mother.description)
+            assertEquals(MomentStatus.TO_DESCRIBE, undescribed.status)
+            assertEquals(
+                listOf(call.id),
+                notesRepository.activeNote
+                    .first()
+                    ?.items
+                    ?.map { it.momentId },
+            )
+
+            val ratings =
+                ratingRepository.observeRatings(LocalDate.of(2026, 2, 27), LocalDate.of(2026, 3, 5)).first()
+            assertEquals(
+                mapOf(
+                    LocalDate.of(2026, 2, 27) to 3,
+                    LocalDate.of(2026, 2, 28) to 2,
+                    LocalDate.of(2026, 3, 2) to 4,
+                    LocalDate.of(2026, 3, 3) to 4,
+                    LocalDate.of(2026, 3, 4) to 5,
+                ),
+                ratings.associate { it.date to it.face },
+            )
+
+            viewModel.effect.test(timeout = EFFECT_TIMEOUT) {
+                viewModel.onEvent(DebugMenuEvent.ClearData)
+                assertEquals(DebugMenuEffect.Message(R.string.debug_menu_cleared), awaitItem())
+            }
+            assertEquals(emptyList<Any>(), momentRepository.moments.first())
+            assertNull(notesRepository.activeNote.first())
+        }
+}
+
+private val EFFECT_TIMEOUT = 10.seconds
