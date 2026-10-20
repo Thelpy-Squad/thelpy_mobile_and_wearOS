@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Requested on P07 with an explanation only (SPEC §11); reminders also need the patient's consent. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Alarms do not survive a reboot: BootReceiver plans the reminders again. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application>
+        <!-- Our own components are never exported (SPEC §12); PendingIntents and system broadcasts still reach them. -->
+        <receiver
+            android:name="pl.thelpy.core.notifications.TaskDoneReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="pl.thelpy.core.notifications.ReminderAlarmReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="pl.thelpy.core.notifications.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>

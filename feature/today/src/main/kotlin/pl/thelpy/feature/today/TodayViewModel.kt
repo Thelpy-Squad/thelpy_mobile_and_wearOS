@@ -18,8 +18,10 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pl.thelpy.core.common.SessionCalendar
+import pl.thelpy.core.common.TaskDayStatus
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.nowInWarsaw
+import pl.thelpy.core.common.statusOn
 import pl.thelpy.core.common.today
 import pl.thelpy.core.common.warsawDate
 import pl.thelpy.core.data.repository.ConfigRepository
@@ -35,7 +37,6 @@ import pl.thelpy.core.model.Note
 import pl.thelpy.core.model.PatientConfig
 import pl.thelpy.core.model.Rating
 import pl.thelpy.core.model.TaskCompletion
-import pl.thelpy.core.model.TaskKind
 import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.core.model.WidgetType
 import java.time.Clock
@@ -234,24 +235,18 @@ internal class TodayViewModel
     }
 
 /**
- * Today's homework: recurring tasks due on today's weekday plus one-off tasks not completed on an earlier day (they
- * can be done any day until they are done; an overdue one is "Czeka", never an alarm). [TodayCard.Tasks.done] counts
- * those with a completion dated today.
+ * Today's homework ([statusOn], shared with the Terapia tab and reminders): recurring tasks due on today's weekday plus
+ * one-off tasks not completed on an earlier day (they can be done any day until they are done; an overdue one is
+ * "Czeka", never an alarm). [TodayCard.Tasks.done] counts those with a completion dated today.
  */
 internal fun todayTaskProgress(
     tasks: List<HomeworkTask>,
     completions: List<TaskCompletion>,
     today: LocalDate,
 ): TodayCard.Tasks {
-    val byTask = completions.groupBy { it.taskId }
-    val due =
-        tasks.filter { task ->
-            task.active &&
-                when (task.kind) {
-                    TaskKind.RECURRING -> today.dayOfWeek in task.daysOfWeek
-                    TaskKind.ONCE -> byTask[task.id].orEmpty().none { it.date.isBefore(today) }
-                }
-        }
-    val done = due.count { task -> byTask[task.id].orEmpty().any { it.date == today } }
-    return TodayCard.Tasks(done = done, total = due.size)
+    val statuses = tasks.filter { it.active }.map { it.statusOn(today, completions) }
+    return TodayCard.Tasks(
+        done = statuses.count { it == TaskDayStatus.DONE },
+        total = statuses.count { it.countsForDay },
+    )
 }

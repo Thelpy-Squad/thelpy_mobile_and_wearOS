@@ -14,4 +14,11 @@ Base path `/api/v1`; content follows mobile SPEC §8.
   an explicitly shared note and account deletion are part of the contract.
 - **Examples:** use the fixture persona P-27 only; never real personal data.
 - **Validation:** `./gradlew :core:network:openApiValidate` (part of `./scripts/verify.sh`).
-- **Mock server:** Prism can serve the examples (`npx @stoplight/prism-cli mock contracts/openapi.yaml -p 4010`).
+- **Mock server:** `./scripts/mock-server.sh` serves the examples with Prism on `127.0.0.1:4010` (needs Node/npm).
+  Prism ignores the relative server URL, so the script serves a copy of this file with `/api/v1` prefixed to every
+  path (`build/prism/openapi.yaml`). `./scripts/mock-server.sh --smoke` also runs the JVM smoke test
+  (`:core:network` `PrismSmokeTest`: link, config and tasks decode with the generated DTOs).
+- **App against the mock:** start the script, then `./gradlew installRemoteDebug` (emulator; default `BASE_URL`
+  `http://10.0.2.2:4010/`) or `./gradlew installRemoteDebug -Pthelpy.baseUrl=http://localhost:4010/` on a device after
+  `adb reverse tcp:4010 tcp:4010`. Cleartext is allowed for these two hosts in debug builds only. Without a cached
+  config and without a reachable server, Dziś shows the connection error with "Spróbuj ponownie".
