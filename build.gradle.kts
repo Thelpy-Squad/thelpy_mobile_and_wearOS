@@ -24,7 +24,8 @@ spotless {
     val ktlintVersion = libs.versions.ktlint.get()
     // Explicit roots: walking `.gradle/` or `build/` breaks the configuration cache (locked files).
     val roots = listOf("app", "core", "feature", "build-logic")
-    val excludes = listOf("**/build/**", "**/generated/**")
+    // `.claude/**` holds agent git worktrees (full repo copies); walking them stalls the check for minutes.
+    val excludes = listOf("**/build/**", "**/generated/**", ".claude/**")
     // .editorconfig mandates LF; also avoids git-attributes lookups during configuration.
     lineEndings = com.diffplug.spotless.LineEnding.UNIX
     kotlin {
