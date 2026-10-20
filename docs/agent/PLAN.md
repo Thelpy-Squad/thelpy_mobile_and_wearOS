@@ -501,7 +501,9 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: debug build only — export `sensor_window` rows (and raw IBI optional) to CSV via share sheet for the algorithm team;
   consent dialog text; absent in release. This is the single allowed exception in CLAUDE.md's privacy rule.
 - Acceptance:
-  - [ ] Test that release variant has no export entry point; CSV columns documented in `:core:sensing/README.md`.
+  - [x] Test that release variant has no export entry point; CSV columns documented in `:core:sensing/README.md`.
+        (`ReleaseHasNoDebugExportTest` runs in `:app:testMockReleaseUnitTest` / `testRemoteReleaseUnitTest`;
+        `DebugExportReleaseGuardTest` checks the source sets in the gate.)
 
 ### T-066 Baseline and retention scheduling
 - Depends: T-061, T-027
@@ -518,9 +520,11 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: SQLCipher via `DatabaseFactory`, Keystore-wrapped random key, first-run key creation; tests keep the in-memory
   unencrypted path. Document that existing dev installs must be reinstalled.
 - Acceptance:
-  - [ ] Unit test of key wrapping with fake crypto; Robolectric tests keep the in-memory `@TestInstallIn` factory;
+  - [x] Unit test of key wrapping with fake crypto; Robolectric tests keep the in-memory `@TestInstallIn` factory;
         `assembleRemoteRelease` APK contains `lib/*/libsqlcipher.so` (checked by a test or script reading the APK);
         finish as `done` with `needs-human: on-device check`.
+        (Key wrapping: `DatabaseKeyStoreTest`; APK: `:app:checkRemoteReleaseSqlCipherLibs`. Open: on-device check that
+        the encrypted database opens and survives a restart — needs-human.)
 
 ### T-071 App lock
 - Depends: T-043
