@@ -7,16 +7,21 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import pl.thelpy.core.common.AppError
+import pl.thelpy.core.common.SessionCalendar
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.today
 import pl.thelpy.core.common.warsawDate
@@ -24,11 +29,13 @@ import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.NoteCycleSync
 import pl.thelpy.core.data.repository.NotesRepository
+import pl.thelpy.core.data.repository.SettingsRepository
 import pl.thelpy.core.model.Moment
 import pl.thelpy.core.model.Note
 import pl.thelpy.core.model.NoteCycle
 import pl.thelpy.core.model.NoteItem
 import pl.thelpy.core.model.NoteSectionDef
+import pl.thelpy.core.model.NoteShareMode
 import pl.thelpy.core.model.PatientConfig
 import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.core.model.WidgetType
@@ -36,24 +43,32 @@ import java.time.Clock
 import javax.inject.Inject
 
 /**
- * P24: the private note of the active cycle (local only), the Momenty sub-tab and the archive list.
+ * P24: the private note of the active cycle (local only), the Momenty sub-tab and the archive list; on session day
+ * also P25 and the one outbound path of notes ("Pokaż w widoku sesji", SPEC §7.1).
  *
  * Typing updates an in-memory draft at once and is saved 500 ms after the last keystroke of a section (or right away
- * when the screen is hidden). Opening the screen makes sure an active cycle exists ([NoteCycleSync]).
+ * when the screen is hidden, or before sharing). Each open re-checks the cycle ([NoteCycleSync]: archive at session
+ * start) and shows P25 once per session, before it starts, until a choice is made.
  */
 @HiltViewModel
+@Suppress("TooManyFunctions", "LongParameterList") // One handler per event; one dependency per data source.
 internal class NotesViewModel
     @Inject
     constructor(
         private val savedStateHandle: SavedStateHandle,
-        configRepository: ConfigRepository,
+        private val configRepository: ConfigRepository,
         private val notesRepository: NotesRepository,
         momentRepository: MomentRepository,
+        private val settingsRepository: SettingsRepository,
         private val noteCycleSync: NoteCycleSync,
         private val clock: Clock,
     ) : ViewModel() {
+        private val calendar = SessionCalendar(clock)
         private val drafts = MutableStateFlow(Drafts())
         private val pendingSaves = mutableMapOf<String, PendingSave>()
+        private val sheet = MutableStateFlow(SheetState())
+        private val effects = Channel<NotesEffect>(Channel.BUFFERED)
+        val effect: Flow<NotesEffect> = effects.receiveAsFlow()
 
         private val notesInput: Flow<NotesInput> =
             combine(
@@ -63,29 +78,97 @@ internal class NotesViewModel
                 momentRepository.moments,
             ) { config, note, archived, moments -> NotesInput(config, note, archived, moments) }
 
-        val uiState: StateFlow<NotesUiState> =
+        private val localState: Flow<LocalState> =
             combine(
-                notesInput,
                 drafts,
                 savedStateHandle.getStateFlow<String?>(TAB_KEY, null),
-            ) { input, drafts, requestedTab -> content(input, drafts, requestedTab) }
+                sheet,
+            ) { drafts, requestedTab, sheet -> LocalState(drafts, requestedTab, sheet) }
+
+        val uiState: StateFlow<NotesUiState> =
+            combine(notesInput, localState, ::content)
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), NotesUiState.Loading)
 
         init {
-            syncCycle()
+            onOpened()
         }
 
         fun onEvent(event: NotesEvent) {
             when (event) {
-                NotesEvent.Opened -> syncCycle()
+                NotesEvent.Opened -> onOpened()
                 NotesEvent.Hidden -> flushPendingSaves()
                 is NotesEvent.TabSelected -> savedStateHandle[TAB_KEY] = event.tab.name
                 is NotesEvent.SectionChanged -> editSection(event)
+                NotesEvent.OpenSessionSheet -> sheet.value = SheetState(visible = true)
+                NotesEvent.DismissSessionSheet -> sheet.value = SheetState()
+                is NotesEvent.SessionChoice -> choose(event.mode)
             }
         }
 
-        private fun syncCycle() {
-            viewModelScope.launch { noteCycleSync.syncNow() }
+        /** Re-checks the cycle, then shows P25 if today is a session day and it was not shown for this session. */
+        private fun onOpened() {
+            viewModelScope.launch {
+                val cycle = noteCycleSync.syncNow()
+                val config = configRepository.config.first() ?: return@launch
+                val day = sessionDayFor(config, cycle.shareMode) ?: return@launch
+                val shownFor = settingsRepository.settings.first().sessionDaySheetShownFor
+                if (cycle.shareMode != NoteShareMode.NONE || shownFor == day.sessionId) return@launch
+                settingsRepository.update { it.copy(sessionDaySheetShownFor = day.sessionId) }
+                sheet.value = SheetState(visible = true)
+            }
+        }
+
+        private fun choose(mode: NoteShareMode) {
+            val content = uiState.value as? NotesUiState.Content
+            val day = content?.sessionDay
+            val cycleId = content?.cycleId
+            if (day == null || cycleId == null || sheet.value.sharing) return
+            when (mode) {
+                NoteShareMode.SHARED -> {
+                    share(cycleId, day.sessionId)
+                }
+
+                NoteShareMode.AT_SESSION, NoteShareMode.PRIVATE -> {
+                    sheet.value = SheetState()
+                    viewModelScope.launch { notesRepository.setShareMode(cycleId, mode) }
+                }
+
+                NoteShareMode.NONE -> {
+                    Unit
+                }
+            }
+        }
+
+        /** The only outbound note data: what the patient wrote and took to the session, on explicit choice. */
+        private fun share(
+            cycleId: String,
+            sessionId: String,
+        ) {
+            sheet.value = SheetState(visible = true, sharing = true)
+            viewModelScope.launch {
+                savePendingNow()
+                val result = notesRepository.share(cycleId, sessionId)
+                val failure = result.exceptionOrNull()
+                sheet.value = if (failure == null) SheetState() else SheetState(visible = true)
+                effects.send(
+                    when (failure) {
+                        null -> NotesEffect.Shared
+                        is AppError.NotSessionDay -> NotesEffect.ShareNotSessionDay
+                        else -> NotesEffect.ShareFailed
+                    },
+                )
+            }
+        }
+
+        /** Today's session before its start, for a note that can be edited (else `null`: no card, no sheet). */
+        private fun sessionDayFor(
+            config: PatientConfig,
+            shareMode: NoteShareMode,
+        ): SessionDayUi? {
+            val editable = config.therapyStatus != TherapyStatus.ENDED && NotesTab.NOTE in tabsFor(config.widgets)
+            val session =
+                calendar.sessionOn(config.sessions)?.takeIf { editable && clock.instant().isBefore(it.startsAt) }
+            return session?.let { SessionDayUi(it.id, it.startsAt.atZone(WARSAW_ZONE).toLocalTime(), shareMode) }
         }
 
         private fun editSection(event: NotesEvent.SectionChanged) {
@@ -122,6 +205,16 @@ internal class NotesViewModel
             }
         }
 
+        /** Saves the pending edits before the note is shared, so the payload has what the patient sees. */
+        private suspend fun savePendingNow() {
+            val pending = pendingSaves.toMap()
+            pendingSaves.clear()
+            pending.forEach { (key, save) ->
+                save.job?.cancel()
+                notesRepository.saveSection(key, save.title, save.text)
+            }
+        }
+
         override fun onCleared() {
             flushPendingSaves()
             super.onCleared()
@@ -129,16 +222,17 @@ internal class NotesViewModel
 
         private fun content(
             input: NotesInput,
-            drafts: Drafts,
-            requestedTab: String?,
+            local: LocalState,
         ): NotesUiState {
             val config = input.config
             val note = input.note
             val tabs = tabsFor(config?.widgets)
-            val selected = tabs.firstOrNull { it.name == requestedTab } ?: tabs.first()
+            val selected = tabs.firstOrNull { it.name == local.requestedTab } ?: tabs.first()
             // A draft belongs to the cycle it was typed in; after a new cycle starts the stored (empty) text wins.
             val cycleId = note?.cycle?.id
+            val drafts = local.drafts
             val texts = if (drafts.cycleId == null || drafts.cycleId == cycleId) drafts.texts else emptyMap()
+            val sessionDay = if (config != null && note != null) sessionDayFor(config, note.cycle.shareMode) else null
             return NotesUiState.Content(
                 cycleId = cycleId,
                 tabs = tabs,
@@ -147,8 +241,26 @@ internal class NotesViewModel
                 archive = input.archived.map { it.toArchiveUi(config) },
                 today = clock.today(),
                 readOnly = config?.therapyStatus == TherapyStatus.ENDED,
+                sessionDay = sessionDay,
+                sessionSheet =
+                    if (sessionDay != null && local.sheet.visible) {
+                        SessionSheetUi(sessionDay.startsAt, local.sheet.sharing)
+                    } else {
+                        null
+                    },
             )
         }
+
+        private data class SheetState(
+            val visible: Boolean = false,
+            val sharing: Boolean = false,
+        )
+
+        private data class LocalState(
+            val drafts: Drafts,
+            val requestedTab: String?,
+            val sheet: SheetState,
+        )
 
         private class PendingSave(
             val title: String,

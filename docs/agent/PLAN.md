@@ -434,7 +434,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: on session day show P25 once (first open after 00:00); modes Share / At session / Private; Share → `PUT shared-note`
   (handles 409 `NOT_SESSION_DAY`); at session start time archive cycle (read-only) and start a new one (worker or on-open check).
 - Acceptance:
-  - [ ] Tests with TestClock: not session day → no sheet; session day → sheet once; after 17:00 → archived + new cycle; share
+  - [x] Tests with TestClock: not session day → no sheet; session day → sheet once; after 17:00 → archived + new cycle; share
         payload contains only sections and items (no moments' timestamps or descriptions unless the user wrote them in sections).
 
 ### T-053 Archive P26 and preview P27

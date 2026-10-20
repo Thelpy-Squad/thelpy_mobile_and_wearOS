@@ -26,6 +26,7 @@ import pl.thelpy.core.testing.MainDispatcherRule
 import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeMomentRepository
 import pl.thelpy.core.testing.fakes.repository.FakeNotesRepository
+import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
 import pl.thelpy.core.testing.fakes.repository.TestData
 import pl.thelpy.core.testing.jvm.TestClock
 import java.time.Instant
@@ -46,6 +47,7 @@ class NotesViewModelTest {
             configRepository = config,
             notesRepository = notes,
             momentRepository = moments,
+            settingsRepository = FakeSettingsRepository(),
             noteCycleSync = NoteCycleSync(config, notes, SessionCalendar(clock)),
             clock = clock,
         )

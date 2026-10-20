@@ -27,6 +27,15 @@ class NotesScreenshotTest {
     @Test
     fun p24_archive_empty() = notes("p24_archive_empty", NotesPreviewData.archiveEmpty)
 
+    @Test
+    fun p24_notes_session_day() = notes("p24_notes_session_day", NotesPreviewData.sessionDay)
+
+    @Test
+    fun p25_session_day_sheet() =
+        captureAllVariants("p25_session_day_sheet") {
+            ThelpyTheme { SessionDaySheetContent(sheet = NotesPreviewData.sessionSheet, onChoose = {}) }
+        }
+
     private fun notes(
         name: String,
         state: NotesUiState,

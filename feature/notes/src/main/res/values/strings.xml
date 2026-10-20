@@ -26,6 +26,23 @@
     <string name="notes_item_moment_described">Moment z %1$s · %2$s</string>
     <string name="notes_day_time">%1$s, %2$s</string>
 
+    <!-- Session day (T-052): card on Notatka and P25 -->
+    <string name="notes_session_card_title">Dziś sesja o %1$s</string>
+    <string name="notes_session_status_none">Możesz zdecydować, co zrobić z notesem.</string>
+    <string name="notes_session_status_shared">Notatka jest w widoku sesji.</string>
+    <string name="notes_session_status_at_session">Otworzysz notatkę na sesji.</string>
+    <string name="notes_session_status_private">Notatka zostaje tylko dla Ciebie.</string>
+    <string name="notes_session_choose">Wybierz</string>
+    <string name="notes_session_change">Zmień</string>
+    <string name="notes_session_sheet_title">Dziś sesja o %1$s. Co zrobić z notesem?</string>
+    <string name="notes_session_share">Pokaż w widoku sesji</string>
+    <string name="notes_session_at_session">Otworzę na sesji</string>
+    <string name="notes_session_private">Zostaw dla siebie</string>
+    <string name="notes_session_sheet_privacy">Terapeuta zobaczy notatkę tylko wtedy, gdy wybierzesz „Pokaż w widoku sesji”. Opisy momentów i oceny zostają na telefonie.</string>
+    <string name="notes_shared">Notatka jest w widoku sesji</string>
+    <string name="notes_share_not_session_day">Notatkę można pokazać tylko w dniu sesji.</string>
+    <string name="notes_share_failed">Nie udało się połączyć. Spróbuj ponownie za chwilę.</string>
+
     <!-- P24 Archiwum (list; the read-only detail is P26, T-053) -->
     <string name="notes_archive_empty_title">Nic tu jeszcze nie ma</string>
     <string name="notes_archive_empty_body">Po każdej sesji notatka z minionego tygodnia trafi tutaj.</string>

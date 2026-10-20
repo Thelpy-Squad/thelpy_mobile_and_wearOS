@@ -1,6 +1,7 @@
 package pl.thelpy.feature.notes
 
 import pl.thelpy.core.model.NoteItemKind
+import pl.thelpy.core.model.NoteShareMode
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -79,4 +80,10 @@ internal object NotesPreviewData {
     val archiveEmpty: NotesUiState.Content = empty.copy(selectedTab = NotesTab.ARCHIVE)
 
     val readOnly: NotesUiState.Content = withItems.copy(readOnly = true)
+
+    /** Thursday before the session: the session-day card above the note (T-052). */
+    val sessionDay: NotesUiState.Content =
+        withItems.copy(sessionDay = SessionDayUi("session-1", LocalTime.of(17, 0), NoteShareMode.NONE))
+
+    val sessionSheet: SessionSheetUi = SessionSheetUi(startsAt = LocalTime.of(17, 0))
 }

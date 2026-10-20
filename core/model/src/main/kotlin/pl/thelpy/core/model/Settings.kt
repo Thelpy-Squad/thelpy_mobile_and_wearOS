@@ -25,6 +25,8 @@ public data class AppSettings(
     val onboardingCompleted: Boolean = false,
     /** First day of the learning period (baseline, SPEC §10.3); `null` until sensor data collection starts. */
     val learningStartDate: LocalDate? = null,
+    /** The session whose session-day sheet (P25) was already shown; it is shown once per session (T-052). */
+    val sessionDaySheetShownFor: String? = null,
 ) {
     init {
         require(momentPromptLimit == null || momentPromptLimit in PROMPT_LIMIT_RANGE) {

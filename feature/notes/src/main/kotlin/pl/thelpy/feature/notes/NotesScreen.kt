@@ -19,15 +19,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -37,6 +40,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import pl.thelpy.core.designsystem.component.BannerTone
 import pl.thelpy.core.designsystem.component.EmptyState
 import pl.thelpy.core.designsystem.component.NoteItem
@@ -44,6 +48,7 @@ import pl.thelpy.core.designsystem.component.NoteSection
 import pl.thelpy.core.designsystem.component.ThelpyBanner
 import pl.thelpy.core.designsystem.component.ThelpyButton
 import pl.thelpy.core.designsystem.component.ThelpyButtonVariant
+import pl.thelpy.core.designsystem.component.ThelpySnackbarHost
 import pl.thelpy.core.designsystem.component.ThelpyTopBar
 import pl.thelpy.core.designsystem.icon.ThelpyIcons
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
@@ -77,6 +82,20 @@ internal fun NotesRoute(
         viewModel.onEvent(NotesEvent.Opened)
         onStopOrDispose { viewModel.onEvent(NotesEvent.Hidden) }
     }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    LaunchedEffect(viewModel) {
+        viewModel.effect.collect { effect ->
+            val message =
+                when (effect) {
+                    NotesEffect.Shared -> R.string.notes_shared
+                    NotesEffect.ShareNotSessionDay -> R.string.notes_share_not_session_day
+                    NotesEffect.ShareFailed -> R.string.notes_share_failed
+                }
+            snackbarHostState.currentSnackbarData?.dismiss()
+            launch { snackbarHostState.showSnackbar(resources.getString(message)) }
+        }
+    }
     SecureScreenEffect()
     NotesScreen(
         state = state,
@@ -87,7 +106,16 @@ internal fun NotesRoute(
         onOpenSessionPreview = onOpenSessionPreview,
         momentsContent = momentsContent,
         modifier = modifier,
+        snackbarHostState = snackbarHostState,
     )
+    val sheet = (state as? NotesUiState.Content)?.sessionSheet
+    if (sheet != null) {
+        SessionDaySheet(
+            sheet = sheet,
+            onChoose = { viewModel.onEvent(NotesEvent.SessionChoice(it)) },
+            onDismiss = { viewModel.onEvent(NotesEvent.DismissSessionSheet) },
+        )
+    }
 }
 
 /**
@@ -104,8 +132,41 @@ internal fun NotesScreen(
     onOpenSessionPreview: () -> Unit,
     momentsContent: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    Column(modifier = modifier.fillMaxSize().background(ThelpyTheme.colors.background)) {
+    Box(modifier = modifier.fillMaxSize().background(ThelpyTheme.colors.background)) {
+        NotesContent(
+            state = state,
+            onEvent = onEvent,
+            onOpenHelp = onOpenHelp,
+            onOpenProfile = onOpenProfile,
+            onOpenArchivedCycle = onOpenArchivedCycle,
+            onOpenSessionPreview = onOpenSessionPreview,
+            momentsContent = momentsContent,
+        )
+        ThelpySnackbarHost(
+            hostState = snackbarHostState,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(ThelpyTheme.spacing.l),
+        )
+    }
+}
+
+@Composable
+private fun NotesContent(
+    state: NotesUiState,
+    onEvent: (NotesEvent) -> Unit,
+    onOpenHelp: () -> Unit,
+    onOpenProfile: () -> Unit,
+    onOpenArchivedCycle: (String) -> Unit,
+    onOpenSessionPreview: () -> Unit,
+    momentsContent: @Composable (Modifier) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxSize()) {
         ThelpyTopBar(
             title = stringResource(R.string.notes_title_notes),
             large = true,
@@ -202,6 +263,9 @@ private fun NoteTabContent(
     modifier: Modifier = Modifier,
 ) {
     TabColumn(modifier = modifier.imePadding()) {
+        state.sessionDay?.let { day ->
+            SessionDayCard(day = day, onOpenSheet = { onEvent(NotesEvent.OpenSessionSheet) })
+        }
         ThelpyBanner(
             text =
                 stringResource(
