@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Design system: actions and navigation (T-013). Polish, gender-neutral (SPEC §6). -->
+<resources>
+    <string name="ds_button_loading">Trwa ładowanie</string>
+    <string name="ds_help_button">Pomoc</string>
+    <string name="ds_top_bar_back">Wróć</string>
+    <string name="ds_top_bar_profile">Profil i prywatność</string>
+    <string name="ds_take_to_session">Weź na sesję</string>
+    <string name="ds_take_to_session_added">Dodano do sesji</string>
+    <string name="ds_step_dots">Krok %1$d z %2$d</string>
+</resources>

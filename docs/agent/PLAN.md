@@ -156,8 +156,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: C01 `ThelpyButton`, C04 `HelpButton`, C14 `TakeToSessionButton`, C02 `ThelpyTopBar`, C03 `ThelpyBottomBar`,
   C24 `StepDots`. Icons per SPEC §3.3.
 - Acceptance:
-  - [ ] Every variant/state from SPEC §4 has a Roborazzi screenshot (light, dark, fontScale 2).
-  - [ ] Semantics: buttons have roles; icon-only buttons have content descriptions; min touch 48 dp asserted in a Compose test.
+  - [x] Every variant/state from SPEC §4 has a Roborazzi screenshot (light, dark, fontScale 2).
+  - [x] Semantics: buttons have roles; icon-only buttons have content descriptions; min touch 48 dp asserted in a Compose test.
 
 ### T-014 Components B — input
 - Depends: T-012, T-008
