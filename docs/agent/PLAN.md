@@ -163,7 +163,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Depends: T-012, T-008
 - Scope: C06 `EmotionChip`, C07 `EmotionGroup` (rows + wrap), C08 `FaceScale`, C20 `CodeInput`, C19 `ToggleRow`, C13 `NoteSection`.
 - Acceptance:
-  - [ ] Screenshots per state; Compose tests: toggling chips updates count; FaceScale exposes radio semantics with labels 1–5;
+  - [x] Screenshots per state; Compose tests: toggling chips updates count; FaceScale exposes radio semantics with labels 1–5;
         CodeInput uppercases and limits to 6 alnum chars.
 
 ### T-015 Components C — content
