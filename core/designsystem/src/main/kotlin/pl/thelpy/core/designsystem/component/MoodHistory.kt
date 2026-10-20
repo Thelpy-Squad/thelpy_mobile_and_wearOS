@@ -132,16 +132,16 @@ private fun moodHistoryDescription(
     mode: MoodHistoryMode,
 ): String {
     val rated = days.count { it.face != null }
-    if (rated == 0) return stringResource(R.string.mood_history_cd_empty)
-    val faceLabels = FACE_RANGE.associateWith { faceLabel(it) }
-    val noRating = stringResource(R.string.mood_no_rating)
+    if (rated == 0) return stringResource(R.string.ds_mood_history_cd_empty)
+    val faceLabels = FACE_RANGE.associateWith { stringResource(faceLabel(it)) }
+    val noRating = stringResource(R.string.ds_mood_no_rating)
     val details =
         when (mode) {
             MoodHistoryMode.Week -> {
                 days
                     .map { day ->
                         stringResource(
-                            R.string.mood_history_cd_day,
+                            R.string.ds_mood_history_cd_day,
                             day.accessibilityLabel,
                             day.face?.let { faceLabels.getValue(it) } ?: noRating,
                         )
@@ -151,11 +151,11 @@ private fun moodHistoryDescription(
             MoodHistoryMode.Month -> {
                 moodCounts(days)
                     .map { (face, count) ->
-                        stringResource(R.string.mood_history_cd_count, faceLabels.getValue(face), count)
+                        stringResource(R.string.ds_mood_history_cd_count, faceLabels.getValue(face), count)
                     }.joinToString(separator = ", ")
             }
         }
-    return stringResource(R.string.mood_history_cd, rated, days.size, details)
+    return stringResource(R.string.ds_mood_history_cd, rated, days.size, details)
 }
 
 /** How many days have each rating, ordered from 1 to 5, ratings that never occur omitted. */
@@ -166,19 +166,7 @@ internal fun moodCounts(days: List<DayMood>): Map<Int, Int> =
         .eachCount()
         .toSortedMap()
 
-@Composable
-private fun faceLabel(face: Int): String =
-    stringResource(
-        when (face) {
-            1 -> R.string.mood_face_1
-            2 -> R.string.mood_face_2
-            3 -> R.string.mood_face_3
-            4 -> R.string.mood_face_4
-            else -> R.string.mood_face_5
-        },
-    )
-
-private val FACE_RANGE = 1..5
+private val FACE_RANGE = FACE_SCALE_MIN..FACE_SCALE_MAX
 private const val NEUTRAL_FACE = 3
 private const val DAYS_PER_ROW = 7
 

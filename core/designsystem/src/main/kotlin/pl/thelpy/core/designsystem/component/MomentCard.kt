@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import pl.thelpy.core.designsystem.R
+import pl.thelpy.core.designsystem.icon.ThelpyIcons
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 
 /** Where a moment came from. */
@@ -103,7 +104,7 @@ private fun MomentSourceLabel(source: MomentCardSource) {
         horizontalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.xs),
     ) {
         Icon(
-            imageVector = if (source == MomentCardSource.Watch) ContentIcons.Watch else ContentIcons.Manual,
+            imageVector = if (source == MomentCardSource.Watch) ThelpyIcons.Watch else ThelpyIcons.Manual,
             contentDescription = null,
             tint = color,
             modifier = Modifier.size(SourceIconSize),
@@ -114,9 +115,9 @@ private fun MomentSourceLabel(source: MomentCardSource) {
                     if (source ==
                         MomentCardSource.Watch
                     ) {
-                        R.string.moment_source_watch
+                        R.string.ds_moment_source_watch
                     } else {
-                        R.string.moment_source_manual
+                        R.string.ds_moment_source_manual
                     },
                 ),
             style = ThelpyTheme.typography.bodySmall,
@@ -130,17 +131,17 @@ private fun MomentStatusTag(status: MomentCardStatus) {
     val colors = ThelpyTheme.colors
     when (status) {
         MomentCardStatus.ToDescribe -> {
-            StatusTag(text = stringResource(R.string.moment_status_to_describe))
+            StatusTag(text = stringResource(R.string.ds_moment_status_to_describe))
         }
 
         MomentCardStatus.Described -> {
-            StatusTag(text = stringResource(R.string.moment_status_described), contentColor = colors.textSecondary)
+            StatusTag(text = stringResource(R.string.ds_moment_status_described), contentColor = colors.textSecondary)
         }
 
         MomentCardStatus.ForSession -> {
             StatusTag(
-                text = stringResource(R.string.moment_status_for_session),
-                icon = ContentIcons.Check,
+                text = stringResource(R.string.ds_moment_status_for_session),
+                icon = ThelpyIcons.Check,
                 containerColor = colors.primaryContainer,
                 contentColor = colors.onPrimaryContainer,
             )

@@ -12,9 +12,9 @@ import pl.thelpy.core.testing.captureAllVariants
 class ContentScreenshotTest {
     @Test
     fun everyContentComponentState() {
-        ContentSamples.forEach { (name, content) ->
-            captureAllVariants(name) {
-                ThelpyPreviewBackdrop(Modifier.fillMaxSize()) { content() }
+        ContentSamples.forEach { sample ->
+            captureAllVariants(sample.name) {
+                ThelpyPreviewBackdrop(Modifier.fillMaxSize()) { sample.content() }
             }
         }
     }

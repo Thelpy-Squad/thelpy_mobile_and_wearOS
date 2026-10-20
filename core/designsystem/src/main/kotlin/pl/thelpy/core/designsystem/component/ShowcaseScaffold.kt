@@ -41,3 +41,24 @@ internal fun ShowcaseItem(
         content()
     }
 }
+
+/**
+ * One state of a component for showcases: [name] is the Roborazzi baseline name (`<name>_{light,dark,font2x}.png`),
+ * [label] the caption in the catalog. Fixture persona P-27 data only.
+ */
+internal class ShowcaseSample(
+    val name: String,
+    val label: String,
+    val content: @Composable () -> Unit,
+)
+
+/** Every sample of one component, labelled, on a [ShowcaseColumn] (catalog page, T-017). */
+@Composable
+internal fun SamplesShowcase(
+    samples: List<ShowcaseSample>,
+    modifier: Modifier = Modifier,
+) {
+    ShowcaseColumn(modifier) {
+        samples.forEach { sample -> ShowcaseItem(sample.label) { sample.content() } }
+    }
+}

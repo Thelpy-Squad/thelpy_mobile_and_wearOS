@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import pl.thelpy.core.designsystem.R
+import pl.thelpy.core.designsystem.icon.ThelpyIcons
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 
 /**
@@ -44,7 +45,7 @@ public fun WidgetCard(
                 horizontalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.m),
             ) {
                 if (state == WidgetCardState.Done) {
-                    IconBadge(icon = ContentIcons.Check, containerColor = colors.primary, iconColor = colors.onPrimary)
+                    IconBadge(icon = ThelpyIcons.Check, containerColor = colors.primary, iconColor = colors.onPrimary)
                 } else {
                     IconBadge(icon = icon)
                 }
@@ -58,15 +59,15 @@ public fun WidgetCard(
             when (state) {
                 WidgetCardState.Done -> {
                     StatusTag(
-                        text = stringResource(R.string.widget_card_done),
-                        icon = ContentIcons.Check,
+                        text = stringResource(R.string.ds_widget_card_done),
+                        icon = ThelpyIcons.Check,
                         containerColor = colors.primaryContainer,
                         contentColor = colors.onPrimaryContainer,
                     )
                 }
 
                 WidgetCardState.Learning -> {
-                    StatusTag(text = stringResource(R.string.widget_card_learning), icon = ContentIcons.Learning)
+                    StatusTag(text = stringResource(R.string.ds_widget_card_learning), icon = ThelpyIcons.Learning)
                 }
 
                 WidgetCardState.Empty, WidgetCardState.InProgress -> {
@@ -75,7 +76,12 @@ public fun WidgetCard(
             }
             content?.invoke(this)
             if (actionLabel != null) {
-                CardActionButton(text = actionLabel, onClick = onAction)
+                ThelpyButton(
+                    text = actionLabel,
+                    onClick = onAction,
+                    variant = ThelpyButtonVariant.Tonal,
+                    size = ThelpyButtonSize.Small,
+                )
             }
         }
     }
@@ -103,14 +109,14 @@ public enum class WidgetCardState {
 private fun WidgetCardPreview() {
     ThelpyPreviewBackdrop {
         WidgetCard(
-            icon = ContentIcons.Learning,
+            icon = ThelpyIcons.Learning,
             title = "Samopoczucie",
             meta = "Jeszcze bez oceny na dziś",
             state = WidgetCardState.Empty,
             actionLabel = "Oceń dzień",
         )
         WidgetCard(
-            icon = ContentIcons.Learning,
+            icon = ThelpyIcons.Learning,
             title = "Samopoczucie",
             meta = "Ocena zapisana o 21:10",
             state = WidgetCardState.Done,

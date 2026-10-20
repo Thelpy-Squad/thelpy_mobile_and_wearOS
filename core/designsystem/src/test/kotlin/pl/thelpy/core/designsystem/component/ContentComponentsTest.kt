@@ -25,6 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import pl.thelpy.core.designsystem.icon.ThelpyIcons
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 
 /** Touch bounds (layout bounds plus Material's minimum interactive size) are at least 48 × 48 dp. */
@@ -51,7 +52,7 @@ class ContentComponentsTest {
         composeRule.setContent {
             ThelpyTheme {
                 WidgetCard(
-                    icon = ContentIcons.Check,
+                    icon = ThelpyIcons.Check,
                     title = "Samopoczucie",
                     state = WidgetCardState.Done,
                     actionLabel = "Historia",
@@ -233,7 +234,11 @@ class ContentComponentsTest {
                     onDismissRequest = {},
                     title = "Dziś sesja o 17:00",
                     subtitle = "Co zrobić z notesem?",
-                    actions = { CardActionButton(text = "Otworzę na sesji", onClick = { actions++ }) },
+                    actions = {
+                        ThelpyButton(text = "Otworzę na sesji", onClick = {
+                            actions++
+                        }, variant = ThelpyButtonVariant.Tonal, fullWidth = true)
+                    },
                 ) {
                     ThelpyBanner(text = "Tylko dla Ciebie", tone = BannerTone.Privacy)
                 }

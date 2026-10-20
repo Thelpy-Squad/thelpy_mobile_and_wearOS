@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import pl.thelpy.core.designsystem.R
+import pl.thelpy.core.designsystem.icon.ThelpyIcons
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 
 /**
@@ -43,15 +44,15 @@ public fun SessionCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.m),
             ) {
-                IconBadge(icon = ContentIcons.Session)
+                IconBadge(icon = ThelpyIcons.Session)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.session_card_label),
+                        text = stringResource(R.string.ds_session_card_label),
                         style = ThelpyTheme.typography.caption,
                         color = colors.textSecondary,
                     )
                     Text(
-                        text = stringResource(R.string.session_card_date_time, dateLabel, timeLabel),
+                        text = stringResource(R.string.ds_session_card_date_time, dateLabel, timeLabel),
                         style = ThelpyTheme.typography.titleSmall,
                         color = colors.textPrimary,
                     )
@@ -82,7 +83,7 @@ private fun SessionViewLine(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = if (today) ContentIcons.Session else ContentIcons.Privacy,
+            imageVector = if (today) ThelpyIcons.Session else ThelpyIcons.Privacy,
             contentDescription = null,
             tint = contentColor,
             modifier = Modifier.size(LineIconSize),
@@ -90,9 +91,9 @@ private fun SessionViewLine(
         Text(
             text =
                 if (today) {
-                    stringResource(R.string.session_today, therapistName)
+                    stringResource(R.string.ds_session_today, therapistName)
                 } else {
-                    stringResource(R.string.session_locked)
+                    stringResource(R.string.ds_session_locked)
                 },
             style = ThelpyTheme.typography.bodySmall,
             color = contentColor,

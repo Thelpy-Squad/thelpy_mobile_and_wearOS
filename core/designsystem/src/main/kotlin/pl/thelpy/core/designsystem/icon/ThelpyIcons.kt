@@ -2,9 +2,11 @@ package pl.thelpy.core.designsystem.icon
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Eco
@@ -75,4 +77,10 @@ public object ThelpyIcons {
 
     /** Bottom tab "Terapia". */
     public val Therapy: ImageVector get() = Icons.Rounded.Spa
+
+    /** Call a helpline. */
+    public val Call: ImageVector get() = Icons.Rounded.Call
+
+    /** Open a helpline chat (mirrored in RTL). */
+    public val Chat: ImageVector get() = Icons.AutoMirrored.Rounded.Chat
 }

@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import pl.thelpy.core.designsystem.R
+import pl.thelpy.core.designsystem.icon.ThelpyIcons
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 
 /**
@@ -68,7 +69,7 @@ public fun TaskItem(
                     color = colors.textSecondary,
                 )
                 if (state == TaskItemState.Waiting) {
-                    StatusTag(text = stringResource(R.string.task_waiting_tag))
+                    StatusTag(text = stringResource(R.string.ds_task_waiting_tag))
                 }
             }
         }
@@ -82,7 +83,7 @@ private fun TaskToggle(
     onToggle: () -> Unit,
 ) {
     val colors = ThelpyTheme.colors
-    val stateText = stringResource(if (checked) R.string.task_state_done else R.string.task_state_todo)
+    val stateText = stringResource(if (checked) R.string.ds_task_state_done else R.string.ds_task_state_todo)
     Box(
         modifier =
             Modifier
@@ -101,7 +102,7 @@ private fun TaskToggle(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = ContentIcons.Check,
+                    imageVector = ThelpyIcons.Check,
                     contentDescription = null,
                     tint = colors.onPrimary,
                     modifier = Modifier.size(CheckIconSize),

@@ -1,29 +1,21 @@
 package pl.thelpy.core.designsystem.component
 
 import android.content.res.Configuration
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.thelpy.core.designsystem.R
+import pl.thelpy.core.designsystem.icon.ThelpyIcons
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 
 /**
@@ -65,7 +57,7 @@ public fun HelplineRow(
             ) {
                 CallButton(number = number, onCall = onCall)
                 if (chatLabel != null) {
-                    ChatButton(chatLabel = chatLabel, onChat = onChat, contentColor = contentColor)
+                    ChatButton(chatLabel = chatLabel, onChat = onChat)
                 }
             }
         }
@@ -81,62 +73,37 @@ private fun helplineNumberStyle() =
         fontFeatureSettings = "tnum",
     )
 
+/** Primary call action: C01 Filled, Regular (56 dp high); its description names the [number]. */
 @Composable
 private fun CallButton(
     number: String,
     onCall: () -> Unit,
 ) {
-    val description = stringResource(R.string.helpline_call_cd, number)
-    Button(
+    val description = stringResource(R.string.ds_helpline_call_cd, number)
+    ThelpyButton(
+        text = stringResource(R.string.ds_helpline_call),
         onClick = onCall,
-        modifier =
-            Modifier
-                .heightIn(min = ThelpyTheme.sizes.buttonHeight)
-                .semantics { contentDescription = description },
-        shape = ThelpyTheme.shapes.full,
-        colors =
-            ButtonDefaults.buttonColors(
-                containerColor = ThelpyTheme.colors.primary,
-                contentColor = ThelpyTheme.colors.onPrimary,
-            ),
-        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-    ) {
-        Icon(imageVector = ContentIcons.Call, contentDescription = null, modifier = Modifier.size(ButtonIconSize))
-        Text(
-            text = stringResource(R.string.helpline_call),
-            style = ThelpyTheme.typography.label,
-            modifier = Modifier.padding(start = ThelpyTheme.spacing.s),
-        )
-    }
+        modifier = Modifier.semantics { contentDescription = description },
+        icon = ThelpyIcons.Call,
+    )
 }
 
+/** Secondary chat action: C01 Tonal, Regular. */
 @Composable
 private fun ChatButton(
     chatLabel: String,
     onChat: () -> Unit,
-    contentColor: Color,
 ) {
-    OutlinedButton(
+    ThelpyButton(
+        text = stringResource(R.string.ds_helpline_chat, chatLabel),
         onClick = onChat,
-        modifier = Modifier.heightIn(min = ThelpyTheme.sizes.buttonHeight),
-        shape = ThelpyTheme.shapes.full,
-        border = BorderStroke(ThelpyTheme.sizes.border, ThelpyTheme.colors.outlineStrong),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor),
-        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-    ) {
-        Icon(imageVector = ContentIcons.Chat, contentDescription = null, modifier = Modifier.size(ButtonIconSize))
-        Text(
-            text = stringResource(R.string.helpline_chat, chatLabel),
-            style = ThelpyTheme.typography.label,
-            modifier = Modifier.padding(start = ThelpyTheme.spacing.s),
-        )
-    }
+        variant = ThelpyButtonVariant.Tonal,
+        icon = ThelpyIcons.Chat,
+    )
 }
 
 private val NumberFontSize = 28.sp
 private val NumberLineHeight = 36.sp
-
-private val ButtonIconSize = 20.dp
 
 @Preview(name = "light")
 @Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)

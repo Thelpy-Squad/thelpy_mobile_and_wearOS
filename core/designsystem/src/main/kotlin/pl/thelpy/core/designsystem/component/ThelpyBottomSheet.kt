@@ -103,7 +103,14 @@ private fun ThelpyBottomSheetContentPreview() {
         ThelpyBottomSheetContent(
             title = "Dziś sesja o 17:00",
             subtitle = "Co zrobić z notesem?",
-            actions = { CardActionButton(text = "Otworzę na sesji", onClick = {}) },
+            actions = {
+                ThelpyButton(
+                    text = "Otworzę na sesji",
+                    onClick = {},
+                    variant = ThelpyButtonVariant.Tonal,
+                    fullWidth = true,
+                )
+            },
         ) {
             ThelpyBanner(
                 text = "Tylko dla Ciebie — terapeuta nie widzi notatki w tygodniu.",

@@ -4,13 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -103,31 +99,6 @@ internal fun StatusTag(
             )
         }
         Text(text = text, style = ThelpyTheme.typography.caption, color = contentColor)
-    }
-}
-
-/**
- * Small tonal pill action inside cards (40 dp high, 48 dp touch target). Mirrors the C01 Tonal/Small button so the
- * content components do not depend on T-013; swap for `ThelpyButton` once both are merged.
- */
-@Composable
-internal fun CardActionButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    FilledTonalButton(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = ThelpyTheme.sizes.buttonHeightSmall),
-        shape = ThelpyTheme.shapes.full,
-        colors =
-            ButtonDefaults.filledTonalButtonColors(
-                containerColor = ThelpyTheme.colors.primaryContainer,
-                contentColor = ThelpyTheme.colors.onPrimaryContainer,
-            ),
-        contentPadding = PaddingValues(horizontal = ThelpyTheme.spacing.l, vertical = ThelpyTheme.spacing.s),
-    ) {
-        Text(text = text, style = ThelpyTheme.typography.label)
     }
 }
 

@@ -43,8 +43,9 @@ public const val FACE_SCALE_MAX: Int = 5
 private val FaceLabels: List<Int> =
     listOf(R.string.ds_face_1, R.string.ds_face_2, R.string.ds_face_3, R.string.ds_face_4, R.string.ds_face_5)
 
+/** Label of face [value] (clamped to 1–5); the single source of face labels, also used by [MoodHistory]. */
 @StringRes
-private fun faceLabel(value: Int): Int = FaceLabels[value - FACE_SCALE_MIN]
+internal fun faceLabel(value: Int): Int = FaceLabels[value.coerceIn(FACE_SCALE_MIN, FACE_SCALE_MAX) - FACE_SCALE_MIN]
 
 /** Mouth curvature per value: −1 frown (1) … 0 flat (3) … +1 smile (5). */
 private fun mouthCurve(value: Int): Float {

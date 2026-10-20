@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,8 +53,8 @@ class NoErrorColorTest {
             CompositionLocalProvider(LocalThelpyColors provides colors) {
                 MaterialTheme(colorScheme = colors.toColorScheme()) {
                     Column(Modifier.fillMaxSize().background(colors.background)) {
-                        ContentSamples[sampleIndex].second()
-                        DataVizSamples[sampleIndex % DataVizSamples.size]()
+                        ContentSamples[sampleIndex].content()
+                        DataVizSamples[sampleIndex % DataVizSamples.size].content()
                     }
                 }
             }
@@ -66,7 +65,7 @@ class NoErrorColorTest {
                 sampleIndex = index
                 composeRule.waitForIdle()
                 val sentinelPixels = countSentinelPixels()
-                val name = ContentSamples[index].first
+                val name = ContentSamples[index].name
                 assertTrue("$name (dark=$theme) draws $sentinelPixels pixels in the error color", sentinelPixels == 0)
             }
         }
@@ -133,11 +132,7 @@ class NoErrorColorTest {
                 "ContentSupport.kt",
                 "TensionChart.kt",
                 "MoodHistory.kt",
-            )
-        val DataVizSamples =
-            listOf<@Composable () -> Unit>(
-                { TensionChart(series = SampleTensionSeries, markerIndex = 15, timeLabel = "14:32") },
-                { MoodHistory(days = SampleMonthMoods, mode = MoodHistoryMode.Month) },
+                "ContentShowcases.kt",
             )
     }
 }

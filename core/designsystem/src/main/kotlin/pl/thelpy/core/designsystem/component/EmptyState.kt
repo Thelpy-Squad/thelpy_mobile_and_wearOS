@@ -56,7 +56,12 @@ public fun EmptyState(
             )
         }
         if (actionLabel != null) {
-            CardActionButton(text = actionLabel, onClick = onAction)
+            ThelpyButton(
+                text = actionLabel,
+                onClick = onAction,
+                variant = ThelpyButtonVariant.Tonal,
+                size = ThelpyButtonSize.Small,
+            )
         }
     }
 }

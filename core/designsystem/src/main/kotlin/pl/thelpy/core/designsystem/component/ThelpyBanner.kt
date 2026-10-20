@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import pl.thelpy.core.designsystem.icon.ThelpyIcons
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 
 /** C22 banner (SPEC §4): icon, optional [title] and [text] on a small-radius tinted surface. */
@@ -76,7 +77,7 @@ private fun bannerStyle(tone: BannerTone): BannerStyle {
     val colors = ThelpyTheme.colors
     return when (tone) {
         BannerTone.Neutral -> {
-            BannerStyle(colors.surface, colors.textPrimary, colors.textSecondary, ContentIcons.Info)
+            BannerStyle(colors.surface, colors.textPrimary, colors.textSecondary, ThelpyIcons.Info)
         }
 
         BannerTone.Privacy -> {
@@ -84,12 +85,12 @@ private fun bannerStyle(tone: BannerTone): BannerStyle {
                 colors.primaryContainer,
                 colors.onPrimaryContainer,
                 colors.onPrimaryContainer,
-                ContentIcons.Privacy,
+                ThelpyIcons.Privacy,
             )
         }
 
         BannerTone.Learning -> {
-            BannerStyle(colors.surfaceMuted, colors.textPrimary, colors.primary, ContentIcons.Learning)
+            BannerStyle(colors.surfaceMuted, colors.textPrimary, colors.primary, ThelpyIcons.Learning)
         }
     }
 }

@@ -78,20 +78,20 @@ private fun TensionAxis(timeLabel: String?) {
                 .padding(top = ThelpyTheme.spacing.xs),
     ) {
         Text(
-            text = stringResource(R.string.tension_axis_before),
+            text = stringResource(R.string.ds_tension_axis_before),
             style = style,
             color = color,
             modifier = Modifier.weight(1f),
         )
         Text(
-            text = timeLabel ?: stringResource(R.string.tension_axis_moment),
+            text = timeLabel ?: stringResource(R.string.ds_tension_axis_moment),
             style = style,
             color = color,
             textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f),
         )
         Text(
-            text = stringResource(R.string.tension_axis_after),
+            text = stringResource(R.string.ds_tension_axis_after),
             style = style,
             color = color,
             textAlign = TextAlign.End,
@@ -154,14 +154,14 @@ private fun tensionChartDescription(
     markerIndex: Int?,
     timeLabel: String?,
 ): String {
-    val summary = tensionSummary(series, markerIndex) ?: return stringResource(R.string.tension_chart_cd_empty)
+    val summary = tensionSummary(series, markerIndex) ?: return stringResource(R.string.ds_tension_chart_cd_empty)
     val before = tensionLevelLabel(summary.before)
     val at = tensionLevelLabel(summary.at)
     val after = tensionLevelLabel(summary.after)
     return if (timeLabel != null) {
-        stringResource(R.string.tension_chart_cd_time, timeLabel, before, at, after)
+        stringResource(R.string.ds_tension_chart_cd_time, timeLabel, before, at, after)
     } else {
-        stringResource(R.string.tension_chart_cd, before, at, after)
+        stringResource(R.string.ds_tension_chart_cd, before, at, after)
     }
 }
 
@@ -169,10 +169,10 @@ private fun tensionChartDescription(
 private fun tensionLevelLabel(level: TensionLevel?): String =
     stringResource(
         when (level) {
-            TensionLevel.Low -> R.string.tension_level_low
-            TensionLevel.Mid -> R.string.tension_level_mid
-            TensionLevel.High -> R.string.tension_level_high
-            null -> R.string.tension_level_none
+            TensionLevel.Low -> R.string.ds_tension_level_low
+            TensionLevel.Mid -> R.string.ds_tension_level_mid
+            TensionLevel.High -> R.string.ds_tension_level_high
+            null -> R.string.ds_tension_level_none
         },
     )
 
