@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tasks_title_therapy">Terapia</string>
+
+    <!-- Placeholder screens (T-030); replaced by P21/P22 (T-041). -->
+    <string name="tasks_placeholder_title">Ten ekran jeszcze powstaje</string>
+    <string name="tasks_placeholder_body">Ekran %1$s</string>
+    <string name="tasks_title_task">Zadanie</string>
+    <string name="tasks_action_session_preview">Co zobaczy terapeuta</string>
+</resources>
