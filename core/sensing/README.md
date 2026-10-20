@@ -80,6 +80,27 @@ window_start,rmssd,mean_hr,eda_level,motion,valid
 Synthetic vectors: `synthetic-two-episodes` (2 h rest, then two seated stress episodes → 2 candidates) and
 `synthetic-exercise-no-moment` (2 h rest, then 15 min of exercise with high HR, low RMSSD and motion → 0 candidates).
 
+## Debug CSV export (T-065)
+
+Debug builds only: launcher entry **"Thelpy · eksport CSV"** (`SensorCsvExportActivity` in `app/src/debug`). After a
+consent dialog it writes every stored `sensor_window` row to `cache/debug-export/thelpy-sensor-windows-<UTC time>.csv`
+and opens the share sheet (read-only `DebugExportFileProvider`, temporary read grant). This is the single allowed way for private data to leave
+the phone (CLAUDE.md); release builds contain no export code, activity or provider (`ReleaseHasNoDebugExportTest`,
+`DebugExportReleaseGuardTest`). Export only recordings of consenting team members, never patient data.
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `window_start` | ISO-8601 instant, UTC (`2026-03-02T08:00:00Z`) | inclusive start of the 60 s window (step 30 s) |
+| `rmssd` | decimal (ms) or empty | RMSSD of the accepted inter-beat intervals |
+| `mean_hr` | decimal (bpm) or empty | mean heart rate of the accepted beats |
+| `eda_level` | decimal or empty | median EDA level; empty when the watch sent no EDA |
+| `motion` | decimal or empty | maximum accelerometer variance in the window |
+| `valid` | `true` / `false` | enough clean beats and no significant motion |
+
+Rows are sorted by `window_start` (oldest first), the decimal separator is always `.`, an empty cell means `null`.
+The file has exactly the golden-vector format above, so a cut of it can be saved as `golden/<name>.csv`. Raw IBI
+samples are not exported (optional in PLAN T-065; the windows are what the detector consumes).
+
 ## Known limitation of the naive rule
 
 `median ± 1.5 MAD` sits near the 7th/93rd percentile, so on long stationary rest the rule still fires now and then

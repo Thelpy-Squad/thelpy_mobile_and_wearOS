@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: CSV export of sensor windows for the algorithm team (T-065). Developer UI, Polish. -->
+<resources>
+    <string name="debug_export_launcher_label">Thelpy · eksport CSV</string>
+    <string name="debug_export_title">Eksport danych z czujników</string>
+    <string name="debug_export_intro">Tylko w wersji deweloperskiej. Eksportuje wszystkie zapisane okna analizy z zegarka (RMSSD, tętno, EDA, ruch) do pliku CSV dla zespołu algorytmu.</string>
+    <string name="debug_export_columns">Kolumny: window_start, rmssd, mean_hr, eda_level, motion, valid. Opis formatu: core/sensing/README.md.</string>
+    <string name="debug_export_button">Eksportuj CSV</string>
+    <string name="debug_export_consent_title">Te dane opuszczą telefon</string>
+    <string name="debug_export_consent_text">Plik zawiera prywatne dane z czujników zegarka. Po udostępnieniu aplikacja nie ma nad nim kontroli. Udostępniaj go wyłącznie zespołowi algorytmu i tylko z nagrań osób z zespołu, które się na to zgodziły. Nigdy nie eksportuj danych pacjentów.</string>
+    <string name="debug_export_consent_confirm">Rozumiem, eksportuj</string>
+    <string name="debug_export_consent_cancel">Anuluj</string>
+    <string name="debug_export_share_title">Udostępnij plik CSV</string>
+    <string name="debug_export_empty">Brak okien do eksportu. Połącz zegarek i poczekaj na pierwsze dane.</string>
+    <string name="debug_export_error">Nie udało się zapisać pliku. Spróbuj ponownie.</string>
+    <plurals name="debug_export_done">
+        <item quantity="one">Wyeksportowano %d okno.</item>
+        <item quantity="few">Wyeksportowano %d okna.</item>
+        <item quantity="many">Wyeksportowano %d okien.</item>
+        <item quantity="other">Wyeksportowano %d okna.</item>
+    </plurals>
+</resources>
