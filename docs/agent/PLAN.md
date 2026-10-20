@@ -242,8 +242,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   quiet hours, only-record mode, consents, app-lock on, onboarding completed, learning start date), `CryptoProvider`
   interface with Keystore AES-GCM implementation and a fake for tests.
 - Acceptance:
-  - [ ] Tests with the fake crypto: round trip, clear-all.
-  - [ ] `@TestInstallIn` module in `:core:testing` replaces the Keystore `CryptoProvider` with the fake.
+  - [x] Tests with the fake crypto: round trip, clear-all.
+  - [x] `@TestInstallIn` module in `:core:testing` replaces the Keystore `CryptoProvider` with the fake.
 
 ### T-025 Room database
 - Depends: T-020, T-008
@@ -251,8 +251,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: SPEC §7.3 entities, DAOs with `Flow` queries, type converters, `DatabaseFactory` (unencrypted for now; interface
   ready for SQLCipher), exported schema v1.
 - Acceptance:
-  - [ ] DAO tests (in-memory, Robolectric) for each entity; outbox queries return PENDING rows; retention delete by timestamp.
-  - [ ] `@TestInstallIn` module in `:core:testing` provides an in-memory `DatabaseFactory`.
+  - [x] DAO tests (in-memory, Robolectric) for each entity; outbox queries return PENDING rows; retention delete by timestamp.
+  - [x] `@TestInstallIn` module in `:core:testing` provides an in-memory `DatabaseFactory`.
 
 ### T-026 Repositories
 - Depends: T-022, T-023, T-024, T-025

@@ -1,6 +1,8 @@
 plugins {
     id("thelpy.android.library.compose")
     id("thelpy.android.test")
+    // @TestInstallIn replacements (Keystore crypto, database factory) must be processed by Hilt here.
+    id("thelpy.android.hilt")
 }
 
 android {
@@ -13,6 +15,11 @@ dependencies {
     api(project(":core:testing-jvm"))
     implementation(project(":core:model"))
     implementation(project(":core:common"))
+    // Fakes and @TestInstallIn modules for bindings that cannot run on the JVM.
+    api(project(":core:datastore"))
+    api(project(":core:database"))
+    // ThelpyDatabase is a RoomDatabase; InMemoryDatabaseFactory builds it with Room.
+    api(libs.androidx.room.runtime)
 
     api(libs.junit4)
     api(libs.kotlinx.coroutines.test)
