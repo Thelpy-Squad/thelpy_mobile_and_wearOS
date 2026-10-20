@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -94,6 +95,9 @@ internal class PocFlowsTest {
 
     private val tab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
     private val checkbox = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
+
+    // P17 is the selected "Momenty" sub-tab of the Notes tab (T-050).
+    private val momentsSubTab = tab and hasText("Momenty") and isSelected()
 
     @Before
     fun inject() {
@@ -203,7 +207,7 @@ internal class PocFlowsTest {
             await(hasText("Nic nie czeka na opis"))
             click(hasText("Zobacz momenty") and hasClickAction())
 
-            await(heading("Momenty"))
+            await(momentsSubTab)
             await(hasText(DESCRIPTION, substring = true))
             await(hasText("Opisany", substring = true))
         }
@@ -229,7 +233,7 @@ internal class PocFlowsTest {
             await(hasText("3 momenty do opisu"))
             click(hasText("Zobacz momenty") and hasClickAction())
 
-            await(heading("Momenty"))
+            await(momentsSubTab)
             await(hasText("Zegarek") and hasClickAction())
             composeRule
                 .onAllNodes(hasText("Zegarek", substring = true) and hasClickAction())
@@ -246,7 +250,7 @@ internal class PocFlowsTest {
             click(hasText("Zapisz") and hasClickAction())
 
             // Back on P17 ("Do opisu"): the described moment left the filter, two are still waiting.
-            await(heading("Momenty"))
+            await(momentsSubTab)
             composeRule.waitUntil(timeoutMillis = TIMEOUT_MS) {
                 composeRule.onAllNodes(hasText("Zegarek") and hasClickAction()).fetchSemanticsNodes().size == 2
             }

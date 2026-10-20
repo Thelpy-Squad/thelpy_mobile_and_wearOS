@@ -9,11 +9,15 @@ import androidx.navigation.compose.navigation
 import kotlinx.serialization.Serializable
 import pl.thelpy.feature.help.navigation.HelpRoute
 import pl.thelpy.feature.help.navigation.helpGraph
+import pl.thelpy.feature.moments.list.MomentsTabContent
 import pl.thelpy.feature.moments.navigation.MomentDescribeRoute
-import pl.thelpy.feature.moments.navigation.MomentsRoute
+import pl.thelpy.feature.moments.navigation.MomentDetailRoute
+import pl.thelpy.feature.moments.navigation.MomentSettingsRoute
 import pl.thelpy.feature.moments.navigation.momentsGraph
+import pl.thelpy.feature.notes.NotesTab
 import pl.thelpy.feature.notes.navigation.SessionPreviewRoute
 import pl.thelpy.feature.notes.navigation.notesGraph
+import pl.thelpy.feature.notes.navigation.showNotesTab
 import pl.thelpy.feature.onboarding.navigation.LinkRoute
 import pl.thelpy.feature.onboarding.navigation.OnboardingGraph
 import pl.thelpy.feature.onboarding.navigation.onboardingGraph
@@ -55,9 +59,9 @@ internal fun ThelpyNavHost(
                 onOpenHelp = openHelp,
                 onOpenProfile = openProfile,
                 onOpenRating = { navController.navigate(RatingGraph) },
-                onOpenMoments = { navController.navigate(MomentsRoute) },
+                onOpenMoments = { navController.navigateToNotesTab(NotesTab.MOMENTS) },
                 onOpenTherapy = { navController.navigateToTab(TopLevelTab.THERAPY) },
-                onOpenNotes = { navController.navigateToTab(TopLevelTab.NOTES) },
+                onOpenNotes = { navController.navigateToNotesTab(NotesTab.NOTE) },
                 onDescribeMoment = { momentId -> navController.navigate(MomentDescribeRoute(momentId)) },
             )
             ratingGraph(
@@ -73,7 +77,19 @@ internal fun ThelpyNavHost(
                 onOpenProfile = openProfile,
                 onOpenSessionPreview = { navController.navigate(SessionPreviewRoute) },
             )
-            notesGraph(navController = navController, onOpenHelp = openHelp, onOpenProfile = openProfile)
+            notesGraph(
+                navController = navController,
+                onOpenHelp = openHelp,
+                onOpenProfile = openProfile,
+                momentsContent = { contentModifier ->
+                    MomentsTabContent(
+                        onDescribe = { momentId -> navController.navigate(MomentDescribeRoute(momentId)) },
+                        onOpenDetail = { momentId -> navController.navigate(MomentDetailRoute(momentId)) },
+                        onOpenSettings = { navController.navigate(MomentSettingsRoute) },
+                        modifier = contentModifier,
+                    )
+                },
+            )
             settingsGraph(navController = navController, onOpenHelp = openHelp)
         }
         helpGraph(onBack = { navController.popBackStack() })
@@ -94,6 +110,12 @@ internal fun NavController.navigateToTab(tab: TopLevelTab) {
         launchSingleTop = true
         restoreState = true
     }
+}
+
+/** The Notes tab with one of its sub-tabs selected (Dziś cards "Zobacz momenty" and the notes card). */
+internal fun NavController.navigateToNotesTab(tab: NotesTab) {
+    navigateToTab(TopLevelTab.NOTES)
+    showNotesTab(tab)
 }
 
 /** Onboarding finished: Dziś becomes the only entry (back leaves the app). */

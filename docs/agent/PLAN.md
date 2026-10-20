@@ -421,7 +421,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   Momenty sub-tab; active cycle creation; sections from config incl. custom;
   autosave (debounced 500 ms); privacy banner; `FLAG_SECURE` hook placeholder.
 - Acceptance:
-  - [ ] Tests: autosave persists; custom section appears with "Od terapeuty"; screenshots empty/in progress/with items.
+  - [x] Tests: autosave persists; custom section appears with "Od terapeuty"; screenshots empty/in progress/with items.
 
 ### T-051 Take to session
 - Depends: T-050, T-035b

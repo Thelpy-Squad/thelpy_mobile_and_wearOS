@@ -4,7 +4,6 @@
     <string name="moments_placeholder_title">Ten ekran jeszcze powstaje</string>
     <string name="moments_placeholder_body">Ekran %1$s</string>
 
-    <string name="moments_title_list">Momenty</string>
     <string name="moments_title_describe">Opis momentu</string>
     <string name="moments_title_detail">Szczegóły momentu</string>
     <string name="moments_title_settings">Ustawienia momentów</string>

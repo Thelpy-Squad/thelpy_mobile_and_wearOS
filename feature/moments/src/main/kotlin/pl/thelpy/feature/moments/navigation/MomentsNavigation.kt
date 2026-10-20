@@ -9,11 +9,11 @@ import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
 import pl.thelpy.feature.moments.R
 import pl.thelpy.feature.moments.describe.DescribeMomentRoute
-import pl.thelpy.feature.moments.list.MomentListRoute
 
-/** P17 Momenty — temporary standalone route (T-035b) until T-050 moves the list into the Notes tab. */
-@Serializable
-public data object MomentsRoute
+/*
+ * P17 Momenty has no route: it is the "Momenty" sub-tab of the Notes tab (`MomentsTabContent`, passed into
+ * `notesGraph` by `:app`, T-050).
+ */
 
 /**
  * P16 Opis momentu (sheet in the design); deep link `thelpy://moment/{momentId}` (moment notification, T-063).
@@ -44,16 +44,6 @@ public fun NavGraphBuilder.momentsGraph(
     onOpenHelp: () -> Unit,
     onOpenProfile: () -> Unit,
 ) {
-    composable<MomentsRoute> {
-        MomentListRoute(
-            onBack = { navController.popBackStack() },
-            onDescribe = { id -> navController.navigate(MomentDescribeRoute(id)) },
-            onOpenDetail = { id -> navController.navigate(MomentDetailRoute(id)) },
-            onOpenSettings = { navController.navigate(MomentSettingsRoute) },
-            onOpenHelp = onOpenHelp,
-            onOpenProfile = onOpenProfile,
-        )
-    }
     composable<MomentDescribeRoute>(
         deepLinks = listOf(navDeepLink<MomentDescribeRoute>(basePath = MOMENT_DEEP_LINK)),
     ) {

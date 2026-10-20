@@ -2,11 +2,32 @@
 <resources>
     <string name="notes_title_notes">Notes</string>
 
-    <!-- Placeholder screens (T-030); replaced by P24 (T-050) and P26/P27 (T-053). -->
+    <!-- Placeholder screens (T-030); P26/P27 are replaced by T-053. -->
     <string name="notes_placeholder_title">Ten ekran jeszcze powstaje</string>
     <string name="notes_placeholder_body">Ekran %1$s</string>
     <string name="notes_title_archive">Archiwum</string>
     <string name="notes_title_session_preview">Co zobaczy terapeuta</string>
-    <string name="notes_action_archive">Archiwum</string>
+
+    <!-- P24 Notes: sub-tabs -->
+    <string name="notes_tab_note">Notatka</string>
+    <string name="notes_tab_moments">Momenty</string>
+    <string name="notes_tab_archive">Archiwum</string>
+    <string name="notes_tabs_label">Części notesu</string>
+
+    <!-- P24 Notatka -->
+    <string name="notes_private_banner">Tylko dla Ciebie — terapeuta nie widzi notatki w tygodniu.</string>
+    <string name="notes_read_only_banner">Terapia została zakończona. Notatka jest tylko do odczytu.</string>
+    <string name="notes_section_week">Co się wydarzyło w tym tygodniu</string>
+    <string name="notes_section_feelings">Jakie uczucia były obecne</string>
+    <string name="notes_section_talk">O czym chcę porozmawiać</string>
+    <string name="notes_section_empty_read_only">Bez wpisu</string>
     <string name="notes_action_session_preview">Co zobaczy terapeuta</string>
+    <string name="notes_item_moment">Moment z %1$s</string>
+    <string name="notes_item_moment_described">Moment z %1$s · %2$s</string>
+    <string name="notes_day_time">%1$s, %2$s</string>
+
+    <!-- P24 Archiwum (list; the read-only detail is P26, T-053) -->
+    <string name="notes_archive_empty_title">Nic tu jeszcze nie ma</string>
+    <string name="notes_archive_empty_body">Po każdej sesji notatka z minionego tygodnia trafi tutaj.</string>
+    <string name="notes_archive_cycle">Sesja %1$s</string>
 </resources>
