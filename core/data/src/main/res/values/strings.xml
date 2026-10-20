@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bundled crisis helplines (SPEC §9.4), shown on P28 when no config is cached. -->
+    <string name="helpline_emergency_name">Numer alarmowy</string>
+    <string name="helpline_emergency_availability">Gdy zagrożone jest zdrowie lub życie</string>
+    <string name="helpline_adults_name">Kryzysowy Telefon Zaufania dla dorosłych</string>
+    <string name="helpline_adults_availability">Bezpłatny i anonimowy</string>
+    <string name="helpline_crisis_center_name">Centrum Wsparcia dla Osób Dorosłych w Kryzysie Psychicznym</string>
+    <string name="helpline_youth_name">Telefon Zaufania dla Dzieci i Młodzieży</string>
+    <string name="helpline_round_the_clock">Całodobowo</string>
+</resources>

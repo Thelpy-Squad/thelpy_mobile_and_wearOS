@@ -1,0 +1,129 @@
+package pl.thelpy.core.database
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import pl.thelpy.core.common.IoDispatcher
+import pl.thelpy.core.database.dao.ConfigCacheDao
+import pl.thelpy.core.database.dao.MomentBucketDao
+import pl.thelpy.core.database.dao.MomentDao
+import pl.thelpy.core.database.dao.NoteContentDao
+import pl.thelpy.core.database.dao.NoteCycleDao
+import pl.thelpy.core.database.dao.RatingDao
+import pl.thelpy.core.database.dao.SensorBatchDao
+import pl.thelpy.core.database.dao.SensorSampleDao
+import pl.thelpy.core.database.dao.SensorWindowDao
+import pl.thelpy.core.database.dao.TaskCompletionDao
+import pl.thelpy.core.database.dao.TaskDao
+import pl.thelpy.core.database.model.BaselineEntity
+import pl.thelpy.core.database.model.ConfigCacheEntity
+import pl.thelpy.core.database.model.EdaSampleEntity
+import pl.thelpy.core.database.model.IbiSampleEntity
+import pl.thelpy.core.database.model.MomentBucketEntity
+import pl.thelpy.core.database.model.MomentEntity
+import pl.thelpy.core.database.model.MomentFeelingEntity
+import pl.thelpy.core.database.model.MotionSampleEntity
+import pl.thelpy.core.database.model.NoteCycleEntity
+import pl.thelpy.core.database.model.NoteItemEntity
+import pl.thelpy.core.database.model.NoteSectionEntity
+import pl.thelpy.core.database.model.RatingEntity
+import pl.thelpy.core.database.model.RatingFeelingEntity
+import pl.thelpy.core.database.model.SensorBatchReceiptEntity
+import pl.thelpy.core.database.model.SensorWindowEntity
+import pl.thelpy.core.database.model.TaskCompletionEntity
+import pl.thelpy.core.database.model.TaskEntity
+import javax.inject.Inject
+
+/**
+ * SPEC §7.3. Schema JSON is exported to `core/database/schemas` and committed; every version bump needs a migration.
+ */
+@Database(
+    entities = [
+        ConfigCacheEntity::class,
+        TaskEntity::class,
+        TaskCompletionEntity::class,
+        RatingEntity::class,
+        RatingFeelingEntity::class,
+        NoteCycleEntity::class,
+        NoteSectionEntity::class,
+        NoteItemEntity::class,
+        MomentEntity::class,
+        MomentFeelingEntity::class,
+        MomentBucketEntity::class,
+        IbiSampleEntity::class,
+        EdaSampleEntity::class,
+        MotionSampleEntity::class,
+        SensorWindowEntity::class,
+        BaselineEntity::class,
+        SensorBatchReceiptEntity::class,
+    ],
+    version = ThelpyDatabase.VERSION,
+    exportSchema = true,
+)
+@TypeConverters(ThelpyConverters::class)
+// One accessor per DAO is the Room pattern; splitting the database class would not make it simpler.
+@Suppress("TooManyFunctions")
+public abstract class ThelpyDatabase : RoomDatabase() {
+    public abstract fun configCacheDao(): ConfigCacheDao
+
+    public abstract fun taskDao(): TaskDao
+
+    public abstract fun taskCompletionDao(): TaskCompletionDao
+
+    public abstract fun ratingDao(): RatingDao
+
+    public abstract fun noteCycleDao(): NoteCycleDao
+
+    public abstract fun noteContentDao(): NoteContentDao
+
+    public abstract fun momentDao(): MomentDao
+
+    public abstract fun momentBucketDao(): MomentBucketDao
+
+    public abstract fun sensorBatchDao(): SensorBatchDao
+
+    public abstract fun sensorSampleDao(): SensorSampleDao
+
+    public abstract fun sensorWindowDao(): SensorWindowDao
+
+    public companion object {
+        public const val VERSION: Int = 1
+        public const val NAME: String = "thelpy.db"
+    }
+}
+
+/**
+ * Creates the database. Production: [RoomDatabaseFactory] (file database, unencrypted until T-070 adds SQLCipher by
+ * setting an `openHelperFactory` here). Robolectric tests: `InMemoryDatabaseFactory` from `:core:testing`, installed
+ * for Hilt tests by `TestDatabaseModule` (SQLCipher native libraries do not exist on the JVM).
+ */
+public fun interface DatabaseFactory {
+    public fun create(context: Context): ThelpyDatabase
+}
+
+public class RoomDatabaseFactory
+    @Inject
+    constructor() : DatabaseFactory {
+        override fun create(context: Context): ThelpyDatabase =
+            Room.databaseBuilder(context.applicationContext, ThelpyDatabase::class.java, ThelpyDatabase.NAME).build()
+    }
+
+/** Empties every table (part of "Usuń wszystkie moje dane", SPEC §7.3). */
+public interface DatabaseCleaner {
+    public suspend fun clearAll()
+}
+
+internal class RoomDatabaseCleaner
+    @Inject
+    constructor(
+        private val database: ThelpyDatabase,
+        @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    ) : DatabaseCleaner {
+        override suspend fun clearAll() {
+            withContext(ioDispatcher) { database.clearAllTables() }
+        }
+    }
