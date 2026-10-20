@@ -111,3 +111,9 @@ internal fun NavController.navigateToOnboarding(sessionExpired: Boolean) {
 
 /** Whether any entry of the back stack belongs to the main graph (also after a deep link without a session). */
 internal fun NavController.hasMainGraphInBackStack(): Boolean = runCatching { getBackStackEntry<MainGraph>() }.isSuccess
+
+/** Whether P03 is on the back stack (the expired-session landing, or the user is already linking again). */
+internal fun NavController.hasLinkScreenInBackStack(): Boolean =
+    runCatching {
+        getBackStackEntry<LinkRoute>()
+    }.isSuccess

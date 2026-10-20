@@ -2,6 +2,7 @@ package pl.thelpy.core.network
 
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import okhttp3.Interceptor
 import pl.thelpy.core.network.auth.AuthEvents
 import pl.thelpy.core.network.auth.AuthInterceptor
 import pl.thelpy.core.network.auth.AuthTokenStore
@@ -38,13 +39,14 @@ internal class FakeAuthTokenStore(
 internal class TestNetwork(
     server: MockWebServer,
     val store: FakeAuthTokenStore,
+    appInterceptors: List<Interceptor> = emptyList(),
 ) {
     val events = AuthEvents()
     val retrofit: Retrofit
 
     init {
         val origin = server.url("/").toString()
-        val authless = NetworkFactory.authlessClient(AuthInterceptor(store), emptyList())
+        val authless = NetworkFactory.authlessClient(AuthInterceptor(store), appInterceptors)
         val refreshApi =
             NetworkFactory.retrofit(origin, NetworkFactory.refreshClient(authless)).create(AuthApi::class.java)
         val client = NetworkFactory.authenticatedClient(authless, TokenAuthenticator(store, refreshApi, events))

@@ -31,6 +31,12 @@ internal enum class MockScenario(
 
     /** The valid link code answers `410 EXPIRED_CODE` as well. */
     EXPIRED_CODE("expired-code"),
+
+    /**
+     * The server rejected the session (T-045): every call except linking answers `401 UNAUTHORIZED`, the token
+     * refresh too, so the app clears the tokens and shows P03 with the explanation. Linking still works.
+     */
+    SESSION_EXPIRED("session-expired"),
     ;
 
     companion object {

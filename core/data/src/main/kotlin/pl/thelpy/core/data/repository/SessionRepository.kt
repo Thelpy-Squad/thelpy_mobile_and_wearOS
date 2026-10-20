@@ -1,7 +1,6 @@
 package pl.thelpy.core.data.repository
 
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -13,7 +12,6 @@ import pl.thelpy.core.datastore.AuthTokens
 import pl.thelpy.core.datastore.LocalStoreCleaner
 import pl.thelpy.core.datastore.SessionStore
 import pl.thelpy.core.datastore.StoredSession
-import pl.thelpy.core.network.auth.AuthEvents
 import pl.thelpy.core.network.error.bodyOrThrow
 import pl.thelpy.core.network.error.requireSuccess
 import pl.thelpy.core.network.generated.api.AuthApi
@@ -83,20 +81,20 @@ internal class DefaultSessionRepository
         private val authApi: AuthApi,
         private val patientApi: PatientApi,
         private val sessionStore: SessionStore,
-        private val authEvents: AuthEvents,
         private val localDataWiper: LocalDataWiper,
+        private val sessionExpiry: SessionExpiry,
         private val clock: Clock,
     ) : SessionRepository {
-        private val expired = MutableStateFlow(false)
-
         override val state: Flow<SessionState> =
             channelFlow {
-                // The authenticator has already cleared the tokens when this fires.
-                launch { authEvents.sessionExpired.collect { expired.value = true } }
-                combine(sessionStore.session, expired) { session, isExpired ->
+                // SessionAuthTokenStore raises the flag before clearing the tokens; the event is a fallback.
+                launch { sessionExpiry.followAuthEvents() }
+                // The flag is read when the session changes, not taken from the combined pair: the flag's own
+                // emission may arrive after the cleared session, which must never be shown as SignedOut.
+                combine(sessionStore.session, sessionExpiry.expired) { session, _ ->
                     when {
                         session != null -> SessionState.Linked(session.patientId, session.alias)
-                        isExpired -> SessionState.Expired
+                        sessionExpiry.expired.value -> SessionState.Expired
                         else -> SessionState.SignedOut
                     }
                 }.distinctUntilChanged().collect { send(it) }
@@ -118,13 +116,14 @@ internal class DefaultSessionRepository
                             ),
                     )
                 sessionStore.save(session)
-                expired.value = false
+                sessionExpiry.reset()
                 LinkedPatient(session.patientId, session.alias)
             }
 
+        // The flag is lowered before the session is cleared, so these never show up as Expired.
         override suspend fun signOut() {
+            sessionExpiry.reset()
             sessionStore.clear()
-            expired.value = false
         }
 
         override suspend fun deleteAllData(): Result<Unit> {
@@ -138,8 +137,8 @@ internal class DefaultSessionRepository
         }
 
         override suspend fun deleteLocalData() {
+            sessionExpiry.reset()
             localDataWiper.wipe()
-            expired.value = false
         }
     }
 

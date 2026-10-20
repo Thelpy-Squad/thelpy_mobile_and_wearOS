@@ -6,6 +6,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
+import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
 import pl.thelpy.feature.onboarding.R
 import pl.thelpy.feature.onboarding.beforeyoustart.BeforeYouStartScreenRoute
@@ -90,9 +91,11 @@ private fun NavGraphBuilder.linkScreens(
             onNext = { navController.navigate(LinkRoute()) },
         )
     }
-    composable<LinkRoute> {
+    composable<LinkRoute> { entry ->
+        // After an expired session P03 is the only screen: no back arrow, system back leaves the app.
+        val sessionExpired = entry.toRoute<LinkRoute>().sessionExpired
         LinkScreenRoute(
-            onBack = { navController.popBackStack() },
+            onBack = if (sessionExpired) null else ({ navController.popBackStack() }),
             onScanQr = { navController.navigate(QrScanRoute) { launchSingleTop = true } },
             // Linked: the steps before P05 are done, back from P05 leaves the app instead of returning to P03.
             onLink = {

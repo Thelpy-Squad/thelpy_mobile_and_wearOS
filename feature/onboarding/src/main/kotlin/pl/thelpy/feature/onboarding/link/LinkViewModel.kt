@@ -24,13 +24,18 @@ internal sealed interface LinkUiState {
     /** Uppercase alphanumeric, at most [LINK_CODE_LENGTH] characters. */
     val code: String
 
+    /** P03 was opened because the server ended the session (T-045): explain it, private data stayed on the phone. */
+    val sessionExpired: Boolean
+
     data class Editing(
         override val code: String,
         val error: LinkError? = null,
+        override val sessionExpired: Boolean = false,
     ) : LinkUiState
 
     data class Linking(
         override val code: String,
+        override val sessionExpired: Boolean = false,
     ) : LinkUiState
 }
 
@@ -66,7 +71,10 @@ internal sealed interface LinkEffect {
     data object Linked : LinkEffect
 }
 
-/** P03: links the phone with the therapist's code (`SessionRepository.link`). */
+/**
+ * P03: links the phone with the therapist's code (`SessionRepository.link`). Also the landing screen after an expired
+ * session (`LinkRoute(sessionExpired = true)`, T-045); linking again keeps every local note, rating and moment.
+ */
 @HiltViewModel
 internal class LinkViewModel
     @Inject
@@ -74,9 +82,15 @@ internal class LinkViewModel
         private val sessionRepository: SessionRepository,
         private val savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
+        /** The `LinkRoute.sessionExpired` argument (type-safe routes store arguments under their property names). */
+        private val sessionExpired: Boolean = savedStateHandle[KEY_SESSION_EXPIRED] ?: false
+
         // One state object, so a change of code and error is a single emission. The code is also written to the
         // SavedStateHandle to survive process death; the error and the request do not need to.
-        private val state = MutableStateFlow<LinkUiState>(LinkUiState.Editing(savedStateHandle[KEY_CODE] ?: ""))
+        private val state =
+            MutableStateFlow<LinkUiState>(
+                LinkUiState.Editing(code = savedStateHandle[KEY_CODE] ?: "", sessionExpired = sessionExpired),
+            )
 
         private val effectChannel = Channel<LinkEffect>(Channel.BUFFERED)
         val effects: Flow<LinkEffect> = effectChannel.receiveAsFlow()
@@ -102,14 +116,14 @@ internal class LinkViewModel
             if (sanitized == current.code) return
             savedStateHandle[KEY_CODE] = sanitized
             // A changed code is a new attempt: the message about the previous one no longer applies.
-            state.value = LinkUiState.Editing(sanitized)
+            state.value = LinkUiState.Editing(sanitized, sessionExpired = sessionExpired)
         }
 
         private fun submit() {
             val current = state.value
             if (!current.canSubmit) return
             val code = current.code
-            state.value = LinkUiState.Linking(code)
+            state.value = LinkUiState.Linking(code, sessionExpired)
             viewModelScope.launch {
                 sessionRepository
                     .link(code)
@@ -117,13 +131,14 @@ internal class LinkViewModel
                         // Stays in Linking: the screen is left right away, the button must not flash enabled.
                         effectChannel.send(LinkEffect.Linked)
                     }.onFailure { failure ->
-                        state.value = LinkUiState.Editing(code, failure.toLinkError())
+                        state.value = LinkUiState.Editing(code, failure.toLinkError(), sessionExpired)
                     }
             }
         }
 
         private companion object {
             const val KEY_CODE = "code"
+            const val KEY_SESSION_EXPIRED = "sessionExpired"
             const val STOP_TIMEOUT_MS = 5_000L
         }
     }

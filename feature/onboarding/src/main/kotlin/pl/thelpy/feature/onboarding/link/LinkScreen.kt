@@ -26,10 +26,10 @@ import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.feature.onboarding.R
 import pl.thelpy.feature.onboarding.ui.OnboardingScaffold
 
-/** P03 route: [onLink] fires once after a successful link. */
+/** P03 route: [onLink] fires once after a successful link; [onBack] `null` hides the back arrow. */
 @Composable
 internal fun LinkScreenRoute(
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onScanQr: () -> Unit,
     onLink: () -> Unit,
     modifier: Modifier = Modifier,
@@ -49,13 +49,14 @@ internal fun LinkScreenRoute(
 
 /**
  * P03 Połącz z terapeutą (SPEC §5.2): code field (3 + 3 cells), "Skanuj kod QR" (→ P04), privacy banner, "Połącz".
- * Invalid and expired codes are explained by the field itself; connection problems by a neutral banner.
+ * Invalid and expired codes are explained by the field itself; connection problems by a neutral banner. After an
+ * expired session (T-045) a neutral banner on top says why linking is needed again and that the data stayed.
  */
 @Composable
 internal fun LinkScreen(
     state: LinkUiState,
     onEvent: (LinkEvent) -> Unit,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onScanQr: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -75,6 +76,13 @@ internal fun LinkScreen(
             )
         },
     ) {
+        if (state.sessionExpired) {
+            ThelpyBanner(
+                title = stringResource(R.string.onboarding_session_expired_title),
+                text = stringResource(R.string.onboarding_session_expired_body),
+                tone = BannerTone.Neutral,
+            )
+        }
         Text(
             text = stringResource(R.string.onboarding_link_heading),
             modifier = Modifier.semantics { heading() },
@@ -140,6 +148,21 @@ private fun LinkScreenPreview() {
             state = LinkUiState.Editing(code = "K7M4QX", error = LinkError.InvalidCode),
             onEvent = {},
             onBack = {},
+            onScanQr = {},
+        )
+    }
+}
+
+@Preview(name = "light")
+@Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "font 2x", fontScale = 2f)
+@Composable
+private fun LinkScreenSessionExpiredPreview() {
+    ThelpyTheme {
+        LinkScreen(
+            state = LinkUiState.Editing(code = "", sessionExpired = true),
+            onEvent = {},
+            onBack = null,
             onScanQr = {},
         )
     }

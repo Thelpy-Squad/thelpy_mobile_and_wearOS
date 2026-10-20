@@ -21,6 +21,7 @@ import androidx.navigation.compose.rememberNavController
 import pl.thelpy.app.navigation.AppScaffold
 import pl.thelpy.app.navigation.ThelpyNavHost
 import pl.thelpy.app.navigation.TopLevelTab
+import pl.thelpy.app.navigation.hasLinkScreenInBackStack
 import pl.thelpy.app.navigation.hasMainGraphInBackStack
 import pl.thelpy.app.navigation.navigateToOnboarding
 import pl.thelpy.app.navigation.navigateToTab
@@ -52,10 +53,17 @@ private fun ThelpyAppContent(
     val startInMain = rememberSaveable { state.session == AppSession.LINKED }
     NewIntentDeepLinks(navController)
 
-    // Signed out (delete-all), expired session, or a deep link into the main graph without a session.
+    // Signed out (delete-all), expired session, or a deep link into the main graph without a session. An expired
+    // session always lands on P03 with the explanation (T-045), also when the activity starts after the expiry.
     LaunchedEffect(navController, state.session) {
-        if (state.session != AppSession.LINKED && navController.hasMainGraphInBackStack()) {
-            navController.navigateToOnboarding(sessionExpired = state.session == AppSession.EXPIRED)
+        when {
+            state.session == AppSession.EXPIRED && !navController.hasLinkScreenInBackStack() -> {
+                navController.navigateToOnboarding(sessionExpired = true)
+            }
+
+            state.session != AppSession.LINKED && navController.hasMainGraphInBackStack() -> {
+                navController.navigateToOnboarding(sessionExpired = state.session == AppSession.EXPIRED)
+            }
         }
     }
 

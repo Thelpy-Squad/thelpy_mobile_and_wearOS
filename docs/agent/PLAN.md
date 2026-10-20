@@ -409,7 +409,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Depends: T-022, T-030
 - Scope: on refresh failure: clear tokens (not local private data), navigate to P03 with message; keep outbox.
 - Acceptance:
-  - [ ] Test: expired session keeps ratings/notes, shows P03.
+  - [x] Test: expired session keeps ratings/notes, shows P03.
 
 ---
 

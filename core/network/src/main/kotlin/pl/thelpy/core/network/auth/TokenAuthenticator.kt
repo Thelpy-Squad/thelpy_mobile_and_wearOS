@@ -1,10 +1,9 @@
 package pl.thelpy.core.network.auth
 
 import kotlinx.coroutines.runBlocking
-import okhttp3.Authenticator
+import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
-import okhttp3.Route
 import pl.thelpy.core.network.di.RefreshApi
 import pl.thelpy.core.network.generated.api.AuthApi
 import pl.thelpy.core.network.generated.model.RefreshRequest
@@ -13,6 +12,10 @@ import javax.inject.Inject
 
 /**
  * Answers a `401` on an authenticated endpoint by refreshing the token pair once and retrying the request.
+ *
+ * It is the outermost *application interceptor* rather than an OkHttp `Authenticator`: an authenticator only sees
+ * responses that come from the network, so a `401` answered by a flavor interceptor (the mock backend) would never
+ * reach it and the session could never expire in the mock flavor (T-045).
  *
  * - Single flight: refreshes are serialized; a request that failed with a token another call has already
  *   replaced is retried with the current token without a second refresh.
@@ -31,17 +34,30 @@ internal class TokenAuthenticator
         private val tokenStore: AuthTokenStore,
         @param:RefreshApi private val refreshApi: AuthApi,
         private val events: AuthEvents,
-    ) : Authenticator {
+    ) : Interceptor {
         private val lock = Any()
 
-        override fun authenticate(
-            route: Route?,
+        override fun intercept(chain: Interceptor.Chain): Response {
+            var response = chain.proceed(chain.request())
+            var retries = 0
+            while (response.code == HTTP_UNAUTHORIZED && retries < MAX_RETRIES) {
+                val retry = nextRequest(response, alreadyRetried = retries > 0) ?: return response
+                response.close()
+                response = chain.proceed(retry)
+                retries++
+            }
+            return response
+        }
+
+        /** The request to send after [response] (a `401`), or `null` to give the `401` to the caller. */
+        private fun nextRequest(
             response: Response,
+            alreadyRetried: Boolean,
         ): Request? {
             val failed = response.request
             val sentToken = failed.bearerToken()?.takeIf { failed.requiresAuth() } ?: return null
             return synchronized(lock) {
-                runBlocking { retryRequest(failed, sentToken, alreadyRetried = response.priorResponse != null) }
+                runBlocking { retryRequest(failed, sentToken, alreadyRetried) }
             }
         }
 
@@ -95,6 +111,11 @@ internal class TokenAuthenticator
         }
 
         private companion object {
+            const val HTTP_UNAUTHORIZED = 401
+
+            /** A refresh, plus one retry when another call refreshed in between; then the `401` is final. */
+            const val MAX_RETRIES = 3
+
             /** Refresh token rejected (`401 INVALID_REFRESH`, or a server refusing it as malformed/forbidden). */
             val REJECTED = setOf(400, 401, 403)
         }
