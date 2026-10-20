@@ -1,8 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="help_title">Pomoc w kryzysie</string>
+    <string name="help_intro">Jeśli jest Ci bardzo trudno, porozmawiaj z kimś teraz.</string>
+    <string name="help_not_monitored">Thelpy nie jest monitorowane i nie jest usługą ratunkową.</string>
 
-    <!-- Placeholder screen (T-030); replaced by P28 (T-034). -->
-    <string name="help_placeholder_title">Ten ekran jeszcze powstaje</string>
-    <string name="help_placeholder_body">Ekran %1$s</string>
+    <!-- Shown only if the helpline list cannot be read: the emergency number never disappears. -->
+    <string name="help_emergency_name">Numer alarmowy</string>
+    <string name="help_emergency_number" translatable="false">112</string>
+    <string name="help_emergency_availability">Gdy zagrożone jest zdrowie lub życie</string>
+
+    <!-- No app can handle the intent (no dialer on a tablet, no browser). -->
+    <string name="help_no_dialer">Nie udało się otworzyć telefonu. Numer: %1$s</string>
+    <string name="help_no_browser">Nie udało się otworzyć strony %1$s</string>
 </resources>

@@ -309,8 +309,8 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: greeting by time of day, SessionCard, widget cards for enabled widgets with live data (rating today, moments to
   describe count, today's tasks progress, notes snippet), "Oznacz moment" creates a MANUAL moment and shows P20 snackbar.
 - Acceptance:
-  - [ ] Screenshots: no rating, rated, learning, single-widget, therapy ended, dark, fontScale 2.
-  - [ ] ViewModel tests for card derivation per widget set.
+  - [x] Screenshots: no rating, rated, learning, single-widget, therapy ended, dark, fontScale 2.
+  - [x] ViewModel tests for card derivation per widget set.
 
 ### T-033 Rating flow P11–P13
 - Depends: T-030, T-014, T-016
@@ -324,7 +324,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Depends: T-030, T-015
 - Scope: helplines from `HelplineRepository` (config or bundled fallback), `ACTION_DIAL`, chat links, offline.
 - Acceptance:
-  - [ ] Test: with network error and empty cache, the bundled list (SPEC §9.4) is shown in order with 112 first.
+  - [x] Test: with network error and empty cache, the bundled list (SPEC §9.4) is shown in order with 112 first.
 
 ### T-035a Moments PoC — simulated pipeline
 - Depends: T-026, T-061

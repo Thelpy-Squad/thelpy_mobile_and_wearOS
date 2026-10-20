@@ -2,11 +2,64 @@
 <resources>
     <string name="today_title">Dziś</string>
 
-    <!-- Placeholder screen (T-030); replaced by P10 (T-032). -->
-    <string name="today_placeholder_title">Ten ekran jeszcze powstaje</string>
-    <string name="today_placeholder_body">Ekran %1$s</string>
-    <string name="today_action_rating">Oceń dzień</string>
-    <string name="today_action_moments">Momenty</string>
-    <string name="today_action_therapy">Terapia</string>
-    <string name="today_action_notes">Notes</string>
+    <!-- Greeting by time of day (SPEC P10), never with a name. -->
+    <string name="today_greeting_day">Dzień dobry</string>
+    <string name="today_greeting_evening">Dobry wieczór</string>
+
+    <!-- Session card (C15): relative label of the next session. -->
+    <string name="today_session_today">dziś</string>
+    <string name="today_session_tomorrow">jutro</string>
+    <plurals name="today_session_in_days">
+        <item quantity="one">za %d dzień</item>
+        <item quantity="few">za %d dni</item>
+        <item quantity="many">za %d dni</item>
+        <item quantity="other">za %d dnia</item>
+    </plurals>
+
+    <!-- Wellbeing rating card. -->
+    <string name="today_rating_title">Samopoczucie</string>
+    <string name="today_rating_empty">Jeszcze bez oceny na dziś</string>
+    <string name="today_rating_done">Dziś: %1$s</string>
+    <string name="today_rating_action">Oceń dzień</string>
+    <string name="today_rating_action_edit">Zmień ocenę</string>
+    <string name="today_face_1">Bardzo trudny</string>
+    <string name="today_face_2">Trudny</string>
+    <string name="today_face_3">Różnie</string>
+    <string name="today_face_4">Dość dobry</string>
+    <string name="today_face_5">Dobry</string>
+
+    <!-- Moments card. -->
+    <string name="today_moments_title">Momenty</string>
+    <plurals name="today_moments_to_describe">
+        <item quantity="one">%d moment do opisu</item>
+        <item quantity="few">%d momenty do opisu</item>
+        <item quantity="many">%d momentów do opisu</item>
+        <item quantity="other">%d momentu do opisu</item>
+    </plurals>
+    <string name="today_moments_none">Nic nie czeka na opis</string>
+    <string name="today_moments_learning">Zegarek poznaje Twój spokój. Momenty możesz oznaczać ręcznie.</string>
+    <string name="today_moments_action">Zobacz momenty</string>
+    <string name="today_mark_moment">Oznacz moment</string>
+    <string name="today_moment_saved">Zapisano moment z %1$s</string>
+    <string name="today_moment_describe">Opisz</string>
+    <string name="today_moment_failed">Nie udało się zapisać momentu. Spróbuj ponownie.</string>
+
+    <!-- Homework card. -->
+    <string name="today_tasks_title">Zadania na dziś</string>
+    <string name="today_tasks_progress">Zrobione: %1$d z %2$d</string>
+    <string name="today_tasks_none">Na dziś nie ma zadań</string>
+    <string name="today_tasks_action">Zobacz zadania</string>
+
+    <!-- Notes card. -->
+    <string name="today_notes_title">Notatka</string>
+    <string name="today_notes_private">Tylko dla Ciebie</string>
+    <string name="today_notes_empty">Możesz zapisać, o czym chcesz porozmawiać na sesji</string>
+    <string name="today_notes_action">Otwórz notatkę</string>
+
+    <!-- Banners and other states (SPEC §6). -->
+    <string name="today_learning_banner">Przez 7 dni zegarek poznaje Twój spokój. Do tego czasu oznaczaj momenty ręcznie.</string>
+    <string name="today_therapy_ended">Terapia została zakończona. Twoje dane są tylko do odczytu.</string>
+    <string name="today_no_widgets">Nic tu jeszcze nie ma</string>
+    <string name="today_error">Nie udało się połączyć. Spróbuj ponownie za chwilę.</string>
+    <string name="today_retry">Spróbuj ponownie</string>
 </resources>
