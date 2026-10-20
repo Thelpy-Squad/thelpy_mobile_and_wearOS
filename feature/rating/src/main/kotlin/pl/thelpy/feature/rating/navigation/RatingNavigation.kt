@@ -1,13 +1,21 @@
 package pl.thelpy.feature.rating.navigation
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.navDeepLink
 import kotlinx.serialization.Serializable
+import pl.thelpy.feature.rating.FaceRoute
+import pl.thelpy.feature.rating.FeelingsRoute
 import pl.thelpy.feature.rating.R
+import pl.thelpy.feature.rating.RatingViewModel
+import pl.thelpy.feature.rating.SavedRoute
 
 /**
  * Nested graph of the rating flow P11 → P12 → P13. Navigate here (not to [RatingFeelingsRoute]) to start the flow;
@@ -46,41 +54,31 @@ public fun NavGraphBuilder.ratingGraph(
     navigation<RatingGraph>(startDestination = RatingFeelingsRoute) {
         composable<RatingFeelingsRoute>(
             deepLinks = listOf(navDeepLink<RatingFeelingsRoute>(basePath = RATING_DEEP_LINK)),
-        ) {
-            PlaceholderScreen(
-                title = stringResource(R.string.rating_title_feelings),
-                screenId = "P11",
+        ) { entry ->
+            FeelingsRoute(
+                viewModel = ratingFlowViewModel(navController, entry),
+                onNext = { navController.navigate(RatingFaceRoute) },
                 onBack = { navController.popBackStack() },
                 onHelp = onOpenHelp,
                 onProfile = onOpenProfile,
-                actions =
-                    listOf(placeholderAction(R.string.rating_action_next) { navController.navigate(RatingFaceRoute) }),
             )
         }
-        composable<RatingFaceRoute> {
-            PlaceholderScreen(
-                title = stringResource(R.string.rating_title_face),
-                screenId = "P12",
+        composable<RatingFaceRoute> { entry ->
+            FaceRoute(
+                viewModel = ratingFlowViewModel(navController, entry),
+                onSaveSuccess = { navController.navigate(RatingSavedRoute) { launchSingleTop = true } },
                 onBack = { navController.popBackStack() },
                 onHelp = onOpenHelp,
                 onProfile = onOpenProfile,
-                actions =
-                    listOf(placeholderAction(R.string.rating_action_save) { navController.navigate(RatingSavedRoute) }),
             )
         }
-        composable<RatingSavedRoute> {
-            PlaceholderScreen(
-                title = stringResource(R.string.rating_title_saved),
-                screenId = "P13",
+        composable<RatingSavedRoute> { entry ->
+            SavedRoute(
+                viewModel = ratingFlowViewModel(navController, entry),
+                onBackToToday = onFinished,
+                onOpenHistory = { navController.navigate(RatingHistoryRoute) },
                 onHelp = onOpenHelp,
                 onProfile = onOpenProfile,
-                actions =
-                    listOf(
-                        placeholderAction(R.string.rating_action_history) {
-                            navController.navigate(RatingHistoryRoute)
-                        },
-                        placeholderAction(R.string.rating_action_back_to_today, onFinished),
-                    ),
             )
         }
     }
@@ -93,4 +91,14 @@ public fun NavGraphBuilder.ratingGraph(
             onProfile = onOpenProfile,
         )
     }
+}
+
+/** The flow's ViewModel, shared by P11–P13 through the [RatingGraph] entry. */
+@Composable
+private fun ratingFlowViewModel(
+    navController: NavController,
+    entry: NavBackStackEntry,
+): RatingViewModel {
+    val graphEntry = remember(entry) { navController.getBackStackEntry<RatingGraph>() }
+    return hiltViewModel(graphEntry)
 }

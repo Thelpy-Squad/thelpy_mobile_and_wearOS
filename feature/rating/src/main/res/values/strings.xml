@@ -1,16 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Placeholder screens (T-030); replaced by P11–P13 (T-033) and P14 (T-044). -->
+    <!-- Placeholder screen (T-030); used by P14 until T-044. -->
     <string name="rating_placeholder_title">Ten ekran jeszcze powstaje</string>
     <string name="rating_placeholder_body">Ekran %1$s</string>
 
     <string name="rating_title_feelings">Ocena dnia</string>
     <string name="rating_title_face">Ocena dnia</string>
-    <string name="rating_title_saved">Zapisano</string>
     <string name="rating_title_history">Historia samopoczucia</string>
+
+    <!-- P11–P13 (SPEC §5.2, copy §6). -->
+    <string name="rating_question_feelings">Co było dziś obecne?</string>
+    <string name="rating_question_face">Jak oceniasz cały dzień?</string>
+    <string name="rating_selected_feelings">Wybrane uczucia</string>
+    <string name="rating_edit_feelings">Zmień uczucia</string>
+    <string name="rating_saved">Zapisano ocenę na dziś</string>
+    <string name="rating_week_title">Ostatnie 7 dni</string>
+    <string name="rating_save_failed">Nie udało się zapisać oceny. Spróbuj ponownie.</string>
 
     <string name="rating_action_next">Dalej</string>
     <string name="rating_action_save">Zapisz</string>
     <string name="rating_action_history">Historia samopoczucia</string>
     <string name="rating_action_back_to_today">Wróć do Dziś</string>
+
+    <!-- Short day labels under MoodHistory (Monday … Sunday). -->
+    <string name="rating_day_mon">pn</string>
+    <string name="rating_day_tue">wt</string>
+    <string name="rating_day_wed">śr</string>
+    <string name="rating_day_thu">czw</string>
+    <string name="rating_day_fri">pt</string>
+    <string name="rating_day_sat">sob</string>
+    <string name="rating_day_sun">nd</string>
+
+    <!-- Feelings (SPEC §9.3, keys in :core:model Feelings, D-015). -->
+    <string name="feeling_calm">Spokój</string>
+    <string name="feeling_joy">Radość</string>
+    <string name="feeling_relief">Ulga</string>
+    <string name="feeling_gratitude">Wdzięczność</string>
+    <string name="feeling_curiosity">Ciekawość</string>
+    <string name="feeling_tiredness">Zmęczenie</string>
+    <string name="feeling_sadness">Smutek</string>
+    <string name="feeling_loneliness">Samotność</string>
+    <string name="feeling_indifference">Obojętność</string>
+    <string name="feeling_shame">Wstyd</string>
+    <string name="feeling_unease">Niepokój</string>
+    <string name="feeling_fear">Lęk</string>
+    <string name="feeling_anger">Złość</string>
+    <string name="feeling_frustration">Frustracja</string>
+    <string name="feeling_overwhelm">Przytłoczenie</string>
 </resources>
