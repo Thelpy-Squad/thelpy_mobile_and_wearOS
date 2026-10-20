@@ -339,7 +339,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: describe sheet P16; moments list P17 (list/empty/learning) as a **temporary standalone route** (reachable from
   the Dziś moments card) until T-050 moves it into the Notes tab.
 - Acceptance:
-  - [ ] Screenshots P16 (empty/filled), P17 (list/empty/learning).
+  - [x] Screenshots P16 (empty/filled), P17 (list/empty/learning).
 
 ### T-036 PoC UI flows
 - Depends: T-031, T-032, T-033, T-034, T-035b
