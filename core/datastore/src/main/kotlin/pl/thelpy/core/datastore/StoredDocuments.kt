@@ -42,6 +42,7 @@ internal data class SettingsDocument(
     val appLockEnabled: Boolean? = null,
     val onboardingCompleted: Boolean? = null,
     val learningStartEpochDay: Long? = null,
+    val sessionDaySheetShownFor: String? = null,
 )
 
 internal fun SessionJson.toStoredSession(): StoredSession =
@@ -79,6 +80,7 @@ internal fun SettingsDocument.toAppSettings(): AppSettings {
         appLockEnabled = appLockEnabled ?: defaults.appLockEnabled,
         onboardingCompleted = onboardingCompleted ?: defaults.onboardingCompleted,
         learningStartDate = learningStartEpochDay?.let(::epochDayToDate),
+        sessionDaySheetShownFor = sessionDaySheetShownFor,
     )
 }
 
@@ -96,6 +98,7 @@ internal fun AppSettings.toDocument(): SettingsDocument =
         appLockEnabled = appLockEnabled,
         onboardingCompleted = onboardingCompleted,
         learningStartEpochDay = learningStartDate?.toEpochDay(),
+        sessionDaySheetShownFor = sessionDaySheetShownFor,
     )
 
 private const val MINUTES_PER_HOUR = 60

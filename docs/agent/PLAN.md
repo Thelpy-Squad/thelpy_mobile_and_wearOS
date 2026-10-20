@@ -423,20 +423,20 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   Momenty sub-tab; active cycle creation; sections from config incl. custom;
   autosave (debounced 500 ms); privacy banner; `FLAG_SECURE` hook placeholder.
 - Acceptance:
-  - [ ] Tests: autosave persists; custom section appears with "Od terapeuty"; screenshots empty/in progress/with items.
+  - [x] Tests: autosave persists; custom section appears with "Od terapeuty"; screenshots empty/in progress/with items.
 
 ### T-051 Take to session
 - Depends: T-050, T-035b
 - Scope: TakeToSession from P16/P18 and from rating feelings → `note_item` in "O czym chcę porozmawiać"; snackbar with undo.
 - Acceptance:
-  - [ ] Test: toggle adds and removes item; undo restores state.
+  - [x] Test: toggle adds and removes item; undo restores state.
 
 ### T-052 Session day and sharing
 - Depends: T-050, T-021
 - Scope: on session day show P25 once (first open after 00:00); modes Share / At session / Private; Share → `PUT shared-note`
   (handles 409 `NOT_SESSION_DAY`); at session start time archive cycle (read-only) and start a new one (worker or on-open check).
 - Acceptance:
-  - [ ] Tests with TestClock: not session day → no sheet; session day → sheet once; after 17:00 → archived + new cycle; share
+  - [x] Tests with TestClock: not session day → no sheet; session day → sheet once; after 17:00 → archived + new cycle; share
         payload contains only sections and items (no moments' timestamps or descriptions unless the user wrote them in sections).
 
 ### T-053 Archive P26 and preview P27

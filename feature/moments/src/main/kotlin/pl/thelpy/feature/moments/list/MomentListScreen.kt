@@ -40,7 +40,6 @@ import pl.thelpy.core.designsystem.component.EmptyState
 import pl.thelpy.core.designsystem.component.MomentCard
 import pl.thelpy.core.designsystem.component.MomentCardStatus
 import pl.thelpy.core.designsystem.component.ThelpyBanner
-import pl.thelpy.core.designsystem.component.ThelpyTopBar
 import pl.thelpy.core.designsystem.icon.ThelpyIcons
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.core.model.Feelings
@@ -53,15 +52,31 @@ import pl.thelpy.feature.moments.common.toCardSource
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** P17 destination: wires [MomentListViewModel] to [MomentListScreen]. */
+/**
+ * P17 Momenty as the "Momenty" sub-tab of the Notes tab (P24, T-050). The Notes screen owns the top bar and the
+ * sub-tabs; `:app` passes this composable into `notesGraph` (features never import each other).
+ */
+@Composable
+public fun MomentsTabContent(
+    onDescribe: (momentId: String) -> Unit,
+    onOpenDetail: (momentId: String) -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    MomentListRoute(
+        onDescribe = onDescribe,
+        onOpenDetail = onOpenDetail,
+        onOpenSettings = onOpenSettings,
+        modifier = modifier,
+    )
+}
+
+/** Wires [MomentListViewModel] to [MomentListScreen]. */
 @Composable
 internal fun MomentListRoute(
-    onBack: () -> Unit,
     onDescribe: (String) -> Unit,
     onOpenDetail: (String) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenHelp: () -> Unit,
-    onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MomentListViewModel = hiltViewModel(),
 ) {
@@ -79,35 +94,23 @@ internal fun MomentListRoute(
     MomentListScreen(
         state = state,
         onEvent = viewModel::onEvent,
-        onBack = onBack,
         onOpenSettings = onOpenSettings,
-        onOpenHelp = onOpenHelp,
-        onOpenProfile = onOpenProfile,
         modifier = modifier,
     )
 }
 
 /**
  * P17 Momenty (SPEC §5.2): filter "Do opisu / Wszystkie", gear → P19, MomentCards grouped by day, the learning banner
- * while the watch learns. Stateless. Temporary standalone screen until T-050 moves it into the Notes tab.
+ * while the watch learns. Stateless; drawn below the top bar and sub-tabs of the Notes tab (P24).
  */
 @Composable
 internal fun MomentListScreen(
     state: MomentListUiState,
     onEvent: (MomentListEvent) -> Unit,
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenHelp: () -> Unit,
-    onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize().background(ThelpyTheme.colors.background)) {
-        ThelpyTopBar(
-            title = stringResource(R.string.moments_title_list),
-            onBack = onBack,
-            onHelp = onOpenHelp,
-            onProfile = onOpenProfile,
-        )
         when (state) {
             MomentListUiState.Loading -> {
                 Box(modifier = Modifier.weight(1f))
@@ -372,10 +375,7 @@ private fun MomentListPreview() {
         MomentListScreen(
             state = MomentListPreviewData.list,
             onEvent = {},
-            onBack = {},
             onOpenSettings = {},
-            onOpenHelp = {},
-            onOpenProfile = {},
         )
     }
 }
@@ -389,10 +389,7 @@ private fun MomentListEmptyPreview() {
         MomentListScreen(
             state = MomentListPreviewData.empty,
             onEvent = {},
-            onBack = {},
             onOpenSettings = {},
-            onOpenHelp = {},
-            onOpenProfile = {},
         )
     }
 }
@@ -406,10 +403,7 @@ private fun MomentListLearningPreview() {
         MomentListScreen(
             state = MomentListPreviewData.learning,
             onEvent = {},
-            onBack = {},
             onOpenSettings = {},
-            onOpenHelp = {},
-            onOpenProfile = {},
         )
     }
 }

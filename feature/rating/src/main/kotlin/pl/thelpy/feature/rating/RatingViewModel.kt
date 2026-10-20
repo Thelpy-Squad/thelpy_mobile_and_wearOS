@@ -10,14 +10,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pl.thelpy.core.common.today
+import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.RatingRepository
+import pl.thelpy.core.data.repository.TakeToSession
 import pl.thelpy.core.model.Rating
+import pl.thelpy.core.model.WidgetType
 import java.time.Clock
 import java.time.LocalDate
 import javax.inject.Inject
@@ -33,6 +38,8 @@ internal class RatingViewModel
     @Inject
     constructor(
         private val ratingRepository: RatingRepository,
+        configRepository: ConfigRepository,
+        private val takeToSession: TakeToSession,
         clock: Clock,
     ) : ViewModel() {
         private val date: LocalDate = clock.today()
@@ -43,11 +50,19 @@ internal class RatingViewModel
         private val effects = Channel<RatingEffect>(Channel.BUFFERED)
         val effect: Flow<RatingEffect> = effects.receiveAsFlow()
 
+        /** The last "Weź na sesję" change, for "Cofnij". */
+        private var lastTakeToSession: RatingEvent.TakeFeelingsToSession? = null
+
+        private val notesEnabled: Flow<Boolean> =
+            configRepository.widgets.map { WidgetType.NOTES in it }.distinctUntilChanged()
+
         val uiState: StateFlow<RatingUiState> =
             combine(
                 draft,
                 ratingRepository.observeRatings(date.minusDays(WEEK_DAYS - 1L), date),
-            ) { current, ratings ->
+                notesEnabled,
+                takeToSession.feelingsInActiveNote,
+            ) { current, ratings, notesEnabled, feelingsInNote ->
                 if (current == null) {
                     RatingUiState.Loading
                 } else {
@@ -63,6 +78,8 @@ internal class RatingViewModel
                                 RatingDay(day, byDate[day]?.face)
                             },
                         saving = current.saving,
+                        notesEnabled = notesEnabled,
+                        feelingsInNote = feelingsInNote,
                     )
                 }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), RatingUiState.Loading)
@@ -96,6 +113,28 @@ internal class RatingViewModel
                 RatingEvent.Save -> {
                     save()
                 }
+
+                is RatingEvent.TakeFeelingsToSession -> {
+                    lastTakeToSession = event
+                    viewModelScope.launch {
+                        applyTakeToSession(event)
+                        effects.send(RatingEffect.FeelingsTakenToSession(event.added))
+                    }
+                }
+
+                RatingEvent.UndoTakeFeelingsToSession -> {
+                    val last = lastTakeToSession ?: return
+                    lastTakeToSession = null
+                    viewModelScope.launch { applyTakeToSession(last.copy(added = !last.added)) }
+                }
+            }
+        }
+
+        private suspend fun applyTakeToSession(event: RatingEvent.TakeFeelingsToSession) {
+            if (event.added) {
+                takeToSession.addFeelings(event.labels)
+            } else {
+                takeToSession.removeFeelings(event.labels.keys)
             }
         }
 

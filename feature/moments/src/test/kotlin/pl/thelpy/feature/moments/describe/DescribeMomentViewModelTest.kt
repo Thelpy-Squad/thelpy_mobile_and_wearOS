@@ -3,6 +3,7 @@ package pl.thelpy.feature.moments.describe
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,6 +12,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import pl.thelpy.core.common.SessionCalendar
+import pl.thelpy.core.data.repository.NoteCycleSync
+import pl.thelpy.core.data.repository.TakeToSession
 import pl.thelpy.core.model.Baseline
 import pl.thelpy.core.model.Feelings
 import pl.thelpy.core.model.Moment
@@ -18,8 +22,11 @@ import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.MomentStatus
 import pl.thelpy.core.model.SensorWindow
 import pl.thelpy.core.testing.MainDispatcherRule
+import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeMomentRepository
+import pl.thelpy.core.testing.fakes.repository.FakeNotesRepository
 import pl.thelpy.core.testing.fakes.repository.FakeSensorRepository
+import pl.thelpy.core.testing.fakes.repository.TestData
 import pl.thelpy.core.testing.jvm.TestClock
 import pl.thelpy.feature.moments.common.TensionSeries
 import pl.thelpy.feature.moments.describe.DescribeMomentUiState.Content
@@ -38,14 +45,23 @@ class DescribeMomentViewModelTest {
         Moment("m-1", startedAt, MomentSource.WATCH, MomentStatus.TO_DESCRIBE, null, emptySet(), false, "naive-1")
     private val moments = FakeMomentRepository(clock, listOf(toDescribe))
     private val sensors = FakeSensorRepository()
+    private val notes = FakeNotesRepository(clock)
+    private val config = FakeConfigRepository(TestData.config)
 
     private fun viewModel(id: String? = toDescribe.id) =
         DescribeMomentViewModel(
             savedStateHandle = SavedStateHandle(if (id == null) emptyMap() else mapOf("momentId" to id)),
             momentRepository = moments,
             sensorRepository = sensors,
+            takeToSession = TakeToSession(notes, NoteCycleSync(config, notes, SessionCalendar(clock))),
             clock = clock,
         )
+
+    private suspend fun noteItems() =
+        notes.activeNote
+            .first()
+            ?.items
+            .orEmpty()
 
     @Test
     fun newMoment_showsEmptyDraft_withTimeInWarsaw_andNoChartWithoutWatchData() =
@@ -112,9 +128,10 @@ class DescribeMomentViewModelTest {
                     assertEquals(setOf(Feelings.UNEASE), draft.feelings)
                     assertTrue(draft.takeToSession)
                     assertTrue(draft.canSave)
-                    viewModel.onEvent(DescribeMomentEvent.Save)
+                    viewModel.onEvent(DescribeMomentEvent.Save(SESSION_LABEL))
                     cancelAndIgnoreRemainingEvents()
                 }
+                assertEquals(DescribeMomentEffect.TakeToSessionToggled(added = true), awaitItem())
                 assertEquals(DescribeMomentEffect.Close, awaitItem())
             }
             val saved = moments.momentsFlow.value.single()
@@ -122,6 +139,87 @@ class DescribeMomentViewModelTest {
             assertEquals("Spotkanie w pracy", saved.description)
             assertEquals(setOf(Feelings.UNEASE), saved.feelings)
             assertTrue(saved.takeToSession)
+            // T-051: the moment is an item of the active note, labelled by source only.
+            val item = noteItems().single()
+            assertEquals("m-1", item.momentId)
+            assertEquals(SESSION_LABEL, item.label)
+        }
+
+    @Test
+    fun takeToSessionOff_removesTheItemFromTheActiveNote_only() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            moments.momentsFlow.value =
+                listOf(toDescribe.copy(status = MomentStatus.DESCRIBED, description = "Tramwaj", takeToSession = true))
+            // An archived cycle keeps its item (read-only); the active cycle has its own.
+            notes.addItem(momentId = "m-1", feeling = null, label = SESSION_LABEL)
+            notes.startNewCycle(TestData.nextSession.id)
+            notes.addItem(momentId = "m-1", feeling = null, label = SESSION_LABEL)
+            val viewModel = viewModel()
+            viewModel.effect.test {
+                viewModel.uiState.test {
+                    assertTrue((awaitState() as Content).takeToSession)
+                    viewModel.onEvent(DescribeMomentEvent.TakeToSessionChanged(false))
+                    assertFalse((awaitItem() as Content).takeToSession)
+                    viewModel.onEvent(DescribeMomentEvent.Save(SESSION_LABEL))
+                    cancelAndIgnoreRemainingEvents()
+                }
+                assertEquals(DescribeMomentEffect.TakeToSessionToggled(added = false), awaitItem())
+                assertEquals(DescribeMomentEffect.Close, awaitItem())
+            }
+            assertFalse(
+                moments.momentsFlow.value
+                    .single()
+                    .takeToSession,
+            )
+            assertTrue(noteItems().isEmpty())
+            val archived = notes.notesFlow.value.single { !it.cycle.isActive }
+            assertEquals(listOf("m-1"), archived.items.map { it.momentId })
+        }
+
+    @Test
+    fun undo_restoresTheToggle_andSavingAddsNothing() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val viewModel = viewModel()
+            viewModel.effect.test {
+                viewModel.uiState.test {
+                    awaitState()
+                    viewModel.onEvent(DescribeMomentEvent.DescriptionChanged("Kolejka"))
+                    awaitItem()
+                    viewModel.onEvent(DescribeMomentEvent.TakeToSessionChanged(true))
+                    assertTrue((awaitItem() as Content).takeToSession)
+                    viewModel.onEvent(DescribeMomentEvent.UndoTakeToSession)
+                    assertFalse((awaitItem() as Content).takeToSession)
+                    viewModel.onEvent(DescribeMomentEvent.Save(SESSION_LABEL))
+                    cancelAndIgnoreRemainingEvents()
+                }
+                assertEquals(DescribeMomentEffect.TakeToSessionToggled(added = true), awaitItem())
+                assertEquals(DescribeMomentEffect.Close, awaitItem())
+            }
+            assertFalse(
+                moments.momentsFlow.value
+                    .single()
+                    .takeToSession,
+            )
+            assertTrue(noteItems().isEmpty())
+        }
+
+    @Test
+    fun resavingAMomentAlreadyTaken_doesNotAddItAgain() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            moments.momentsFlow.value =
+                listOf(toDescribe.copy(status = MomentStatus.DESCRIBED, description = "Tramwaj", takeToSession = true))
+            val viewModel = viewModel()
+            viewModel.effect.test {
+                viewModel.uiState.test {
+                    awaitState()
+                    viewModel.onEvent(DescribeMomentEvent.DescriptionChanged("Tramwaj, korek"))
+                    awaitItem()
+                    viewModel.onEvent(DescribeMomentEvent.Save(SESSION_LABEL))
+                    cancelAndIgnoreRemainingEvents()
+                }
+                assertEquals(DescribeMomentEffect.Close, awaitItem())
+            }
+            assertTrue(noteItems().isEmpty())
         }
 
     @Test
@@ -133,7 +231,7 @@ class DescribeMomentViewModelTest {
                     awaitState()
                     viewModel.onEvent(DescribeMomentEvent.DescriptionChanged("   "))
                     assertFalse((awaitItem() as Content).canSave)
-                    viewModel.onEvent(DescribeMomentEvent.Save)
+                    viewModel.onEvent(DescribeMomentEvent.Save(SESSION_LABEL))
                     expectNoEvents()
                 }
                 expectNoEvents()
@@ -204,5 +302,9 @@ class DescribeMomentViewModelTest {
         var state = awaitItem()
         while (state == DescribeMomentUiState.Loading) state = awaitItem()
         return state
+    }
+
+    private companion object {
+        const val SESSION_LABEL = "Moment z zegarka"
     }
 }

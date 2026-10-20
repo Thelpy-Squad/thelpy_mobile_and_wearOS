@@ -50,12 +50,12 @@ ThelpyNavHost (:app, pl.thelpy.app.navigation)
 | P13 | `RatingSavedRoute` | rating (T-033) | "Wróć do Dziś" → `onFinished` (pops to `TodayRoute`) |
 | P14 | `RatingHistoryRoute` | rating (T-044) | outside `RatingGraph` |
 | P16 | `MomentDescribeRoute(momentId)` | moments (T-035b) | deep link `thelpy://moment/{momentId}`; may become a `dialog<…>`/sheet destination |
-| P17 | `MomentsRoute` | moments (T-035b) | temporary standalone route; T-050 moves it into the Notes tab |
+| P17 | — (sub-tab "Momenty" of `NotesRoute`) | moments (T-035b, T-050) | public `MomentsTabContent` passed into `notesGraph(momentsContent = …)` by `:app`; Dziś "Zobacz momenty" → `navigateToNotesTab(NotesTab.MOMENTS)` (`showNotesTab` sets the sub-tab in the entry's `SavedStateHandle`) |
 | P18 | `MomentDetailRoute(momentId)` | moments (T-064) | |
 | P19 | `MomentSettingsRoute` | moments (T-064) | |
 | P21 | `TherapyRoute` | tasks (T-041) | tab; "Co zobaczy terapeuta" → `onOpenSessionPreview` |
 | P22 | `TaskRoute(taskId)` | tasks (T-041) | deep link `thelpy://task/{taskId}` |
-| P24 (+P25) | `NotesRoute` | notes (T-050, T-052) | tab; P25 is a sheet shown by the screen, not a route |
+| P24 (+P25) | `NotesRoute` | notes (T-050, T-052) | tab with sub-tabs Notatka / Momenty / Archiwum (`NotesTab`, from widgets); P25 is a sheet shown by the screen, not a route; archive rows → `ArchivedCycleRoute` |
 | P26 | `ArchiveRoute`, `ArchivedCycleRoute(cycleId)` | notes (T-053) | |
 | P27 | `SessionPreviewRoute` | notes (T-053) | also from P21 |
 | P28 | `HelpRoute` | help (T-034) | root level; deep link `thelpy://help`; back only |
@@ -100,8 +100,5 @@ with `Intent(ACTION_VIEW, Uri.parse("thelpy://task/$id"))` targeted at `MainActi
 
 ## Planned (not built yet)
 
-- T-050: the Notes tab hosts P17 in its "Momenty" sub-tab. Notes cannot import `:feature:moments`; expose a public
-  `MomentsTab(...)` composable (or its content) from moments and pass it into `notesGraph(momentsContent = …)` from
-  `:app`.
 - T-043: onboarding-completed flag; with a session but without the flag, start inside `OnboardingGraph` at P06.
 - T-071: app lock overlays the host; it does not use a route.

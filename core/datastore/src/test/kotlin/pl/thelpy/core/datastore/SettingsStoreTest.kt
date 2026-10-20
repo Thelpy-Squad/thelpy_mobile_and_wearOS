@@ -40,6 +40,7 @@ class SettingsStoreTest {
             appLockEnabled = false,
             onboardingCompleted = true,
             learningStartDate = LocalDate.of(2026, 3, 2),
+            sessionDaySheetShownFor = "9c4a1b2d-3e5f-4a6b-8c7d-e9f0a1b2c3d4",
         )
 
     private fun TestScope.openStore(scope: CoroutineScope = backgroundScope): SettingsStore =

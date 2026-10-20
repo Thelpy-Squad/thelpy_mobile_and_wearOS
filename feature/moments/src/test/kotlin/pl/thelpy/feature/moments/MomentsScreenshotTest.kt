@@ -47,10 +47,7 @@ class MomentsScreenshotTest {
             MomentListScreen(
                 state = state,
                 onEvent = {},
-                onBack = {},
                 onOpenSettings = {},
-                onOpenHelp = {},
-                onOpenProfile = {},
             )
         }
     }

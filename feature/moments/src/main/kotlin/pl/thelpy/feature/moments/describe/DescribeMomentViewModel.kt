@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -22,6 +23,7 @@ import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.today
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.SensorRepository
+import pl.thelpy.core.data.repository.TakeToSession
 import pl.thelpy.core.model.Moment
 import pl.thelpy.feature.moments.common.TensionSeries
 import pl.thelpy.feature.moments.describe.DescribeMomentUiState.Content
@@ -39,6 +41,7 @@ internal class DescribeMomentViewModel
         savedStateHandle: SavedStateHandle,
         private val momentRepository: MomentRepository,
         sensorRepository: SensorRepository,
+        private val takeToSession: TakeToSession,
         private val clock: Clock,
     ) : ViewModel() {
         /** Route argument of `MomentDescribeRoute(momentId)` (type-safe navigation stores it by property name). */
@@ -110,11 +113,16 @@ internal class DescribeMomentViewModel
                 }
 
                 is DescribeMomentEvent.TakeToSessionChanged -> {
-                    editDraft { it.copy(takeToSession = event.added) }
+                    toggleTakeToSession(event.added)
                 }
 
-                DescribeMomentEvent.Save -> {
-                    save()
+                DescribeMomentEvent.UndoTakeToSession -> {
+                    val content = uiState.value as? Content ?: return
+                    editDraft { it.copy(takeToSession = !content.takeToSession) }
+                }
+
+                is DescribeMomentEvent.Save -> {
+                    save(event.sessionItemLabel)
                 }
 
                 DescribeMomentEvent.Later -> {
@@ -129,19 +137,36 @@ internal class DescribeMomentViewModel
             draft.value = transform(Draft(content.description, content.feelings, content.takeToSession))
         }
 
-        private fun save() {
+        private fun toggleTakeToSession(added: Boolean) {
+            val content = uiState.value as? Content ?: return
+            if (content.saving || content.takeToSession == added) return
+            editDraft { it.copy(takeToSession = added) }
+            viewModelScope.launch { effects.send(DescribeMomentEffect.TakeToSessionToggled(added)) }
+        }
+
+        /**
+         * Stores the description and, when "Weź na sesję" changed, adds the moment to (or removes it from) the active
+         * note cycle. An unchanged toggle leaves the note alone, so re-saving an old moment does not bring it back.
+         */
+        private fun save(sessionItemLabel: String) {
             val content = uiState.value as? Content ?: return
             if (!content.canSave || content.saving) return
             saving.value = true
             viewModelScope.launch {
                 val result =
                     runCatching {
+                        val wasTaken = momentRepository.observeMoment(momentId).first()?.takeToSession == true
                         momentRepository.describe(
                             id = momentId,
                             description = content.description.trim().takeIf { it.isNotEmpty() },
                             feelings = content.feelings,
                             takeToSession = content.takeToSession,
                         )
+                        when {
+                            content.takeToSession && !wasTaken -> takeToSession.addMoment(momentId, sessionItemLabel)
+                            !content.takeToSession && wasTaken -> takeToSession.removeMoment(momentId)
+                            else -> Unit
+                        }
                     }
                 if (result.isSuccess) {
                     effects.send(DescribeMomentEffect.Close)

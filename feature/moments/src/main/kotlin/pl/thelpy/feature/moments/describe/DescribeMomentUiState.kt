@@ -44,7 +44,16 @@ internal sealed interface DescribeMomentEvent {
         val added: Boolean,
     ) : DescribeMomentEvent
 
-    data object Save : DescribeMomentEvent
+    /** "Cofnij" in the snackbar after [TakeToSessionChanged]: the toggle goes back. */
+    data object UndoTakeToSession : DescribeMomentEvent
+
+    /**
+     * "Zapisz". [sessionItemLabel] is the text of the note item if the moment is taken to the session (T-051): the
+     * source only ("Moment z zegarka"), never the time or the description.
+     */
+    data class Save(
+        val sessionItemLabel: String,
+    ) : DescribeMomentEvent
 
     /** "Opiszę później": leave without changes; the moment stays "Do opisu". */
     data object Later : DescribeMomentEvent
@@ -55,4 +64,9 @@ internal sealed interface DescribeMomentEffect {
     data object Close : DescribeMomentEffect
 
     data object SaveFailed : DescribeMomentEffect
+
+    /** "Weź na sesję" changed: snackbar with "Cofnij". */
+    data class TakeToSessionToggled(
+        val added: Boolean,
+    ) : DescribeMomentEffect
 }
