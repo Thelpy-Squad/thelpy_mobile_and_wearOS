@@ -97,7 +97,11 @@ internal fun ThelpyNavHost(
                     )
                 },
             )
-            settingsGraph(navController = navController, onOpenHelp = openHelp)
+            settingsGraph(
+                navController = navController,
+                onOpenHelp = openHelp,
+                onOpenMomentSettings = { navController.navigate(MomentSettingsRoute) { launchSingleTop = true } },
+            )
         }
         helpGraph(onBack = { navController.popBackStack() })
     }

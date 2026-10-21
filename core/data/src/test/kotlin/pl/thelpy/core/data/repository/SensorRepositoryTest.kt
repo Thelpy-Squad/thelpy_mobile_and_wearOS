@@ -12,7 +12,9 @@ import org.junit.Test
 import pl.thelpy.core.data.DataTest
 import pl.thelpy.core.data.sensing.DetectionRequester
 import pl.thelpy.core.data.sync.SyncRequester
+import pl.thelpy.core.model.AppSettings
 import pl.thelpy.core.model.Baseline
+import pl.thelpy.core.model.Consents
 import pl.thelpy.core.model.EdaSample
 import pl.thelpy.core.model.IbiSample
 import pl.thelpy.core.model.MomentMarkEvent
@@ -22,6 +24,7 @@ import pl.thelpy.core.model.SensorBatch
 import pl.thelpy.core.model.WatchConnection
 import pl.thelpy.core.sensing.SignalPipeline
 import pl.thelpy.core.sensors.SensorDataSource
+import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
 import java.time.Duration
 import java.time.Instant
 import java.util.Optional
@@ -140,6 +143,42 @@ class SensorRepositoryTest : DataTest() {
         connection.value = WatchConnection.Disconnected
         assertEquals(WatchConnection.Disconnected, repository.connection.value)
     }
+
+    @Test
+    fun withoutTheSensorDataConsentBatchesAreAcknowledgedButNotStored() =
+        runTest {
+            val settings = FakeSettingsRepository(AppSettings(consents = Consents(sensorData = false)))
+            val sink = ConsentGatedSensorBatchSink(repository, settings)
+            val dropped = batch(t0, seconds = 120)
+
+            assertTrue(sink.ingest(dropped))
+
+            assertFalse(db.sensorBatchDao().isStored(dropped.batchId.toString()))
+            assertEquals(emptyList<Any>(), db.sensorSampleDao().ibiBetween(t0, t0.plusSeconds(120)))
+            assertEquals(emptyList<Any>(), repository.windowsBetween(t0, t0.plusSeconds(300)))
+
+            // Turned on in P29: the next batch is stored.
+            settings.update { it.copy(consents = it.consents.copy(sensorData = true)) }
+            val stored = batch(t0.plusSeconds(120), seconds = 120)
+            assertTrue(sink.ingest(stored))
+            assertTrue(db.sensorBatchDao().isStored(stored.batchId.toString()))
+        }
+
+    @Test
+    fun watchMarksAreRecordedWithoutTheSensorDataConsent() =
+        runTest {
+            val sink = ConsentGatedSensorBatchSink(repository, FakeSettingsRepository())
+
+            sink.mark(MomentMarkEvent(UUID.randomUUID(), t0))
+
+            assertEquals(
+                MomentSource.MANUAL,
+                moments.moments
+                    .first()
+                    .single()
+                    .source,
+            )
+        }
 
     private companion object {
         const val IBI_MS = 800L

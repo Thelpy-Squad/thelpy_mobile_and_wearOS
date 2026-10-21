@@ -19,6 +19,7 @@ import pl.thelpy.core.database.dao.RatingDao
 import pl.thelpy.core.database.dao.SensorBatchDao
 import pl.thelpy.core.database.dao.SensorSampleDao
 import pl.thelpy.core.database.dao.SensorWindowDao
+import pl.thelpy.core.database.dao.SentHistoryDao
 import pl.thelpy.core.database.dao.TaskCompletionDao
 import pl.thelpy.core.database.dao.TaskDao
 import pl.thelpy.core.database.model.BaselineEntity
@@ -91,6 +92,9 @@ public abstract class ThelpyDatabase : RoomDatabase() {
     public abstract fun sensorSampleDao(): SensorSampleDao
 
     public abstract fun sensorWindowDao(): SensorWindowDao
+
+    /** Counts of what already left the phone (P30). */
+    public abstract fun sentHistoryDao(): SentHistoryDao
 
     public companion object {
         public const val VERSION: Int = 1

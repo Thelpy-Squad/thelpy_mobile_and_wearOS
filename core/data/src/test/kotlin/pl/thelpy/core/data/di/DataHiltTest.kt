@@ -35,6 +35,7 @@ import pl.thelpy.core.data.Fixtures
 import pl.thelpy.core.data.json
 import pl.thelpy.core.data.problem
 import pl.thelpy.core.data.repository.ConfigRepository
+import pl.thelpy.core.data.repository.ConsentGatedSensorBatchSink
 import pl.thelpy.core.data.repository.HelplineRepository
 import pl.thelpy.core.data.repository.LinkedPatient
 import pl.thelpy.core.data.repository.MomentRepository
@@ -139,8 +140,8 @@ class DataHiltTest {
         assertNotNull(notesRepository)
         assertNotNull(momentRepository)
         assertNotNull(sensorRepository)
-        // One implementation behind both interfaces.
-        assertEquals(sensorRepository::class, sensorBatchSink::class)
+        // Watch data enters through the consent gate in front of the sensor repository (T-073).
+        assertEquals(ConsentGatedSensorBatchSink::class, sensorBatchSink::class)
         assertEquals(WatchConnection.Disconnected, watchRepository.connection.value)
         assertEquals(LocalDate.of(2026, 3, 2), sessionCalendar.today())
     }

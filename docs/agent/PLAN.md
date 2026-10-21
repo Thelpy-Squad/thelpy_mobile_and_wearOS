@@ -554,7 +554,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: profile, locked widget list, consents, watch data toggle (stops ingestion), app lock, notifications, P30 copy, P31
   delete-all (local wipe + cancel work + notifications + `DELETE /patient` best effort — allowed by CLAUDE.md — then onboarding).
 - Acceptance:
-  - [ ] Test: after delete-all every table is empty and DataStore cleared; screenshots.
+  - [x] Test: after delete-all every table is empty and DataStore cleared; screenshots.
 
 ### T-074 Therapy ended P32
 - Depends: T-073

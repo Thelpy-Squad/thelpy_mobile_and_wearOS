@@ -9,6 +9,7 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.Multibinds
 import pl.thelpy.core.common.SessionCalendar
 import pl.thelpy.core.data.repository.ConfigRepository
+import pl.thelpy.core.data.repository.ConsentGatedSensorBatchSink
 import pl.thelpy.core.data.repository.DefaultHelplineRepository
 import pl.thelpy.core.data.repository.DefaultSessionRepository
 import pl.thelpy.core.data.repository.DefaultSettingsRepository
@@ -23,8 +24,10 @@ import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.NotesRepository
 import pl.thelpy.core.data.repository.OfflineFirstConfigRepository
 import pl.thelpy.core.data.repository.OfflineFirstTaskRepository
+import pl.thelpy.core.data.repository.OutboxSentDataRepository
 import pl.thelpy.core.data.repository.RatingRepository
 import pl.thelpy.core.data.repository.SensorRepository
+import pl.thelpy.core.data.repository.SentDataRepository
 import pl.thelpy.core.data.repository.SessionAuthTokenStore
 import pl.thelpy.core.data.repository.SessionRepository
 import pl.thelpy.core.data.repository.SettingsRepository
@@ -90,8 +93,12 @@ internal interface DataBindingsModule {
     @Binds
     fun sensorRepository(impl: LocalSensorRepository): SensorRepository
 
+    /** Watch data is stored only with the sensor-data consent (T-073). */
     @Binds
-    fun sensorBatchSink(impl: LocalSensorRepository): SensorBatchSink
+    fun sensorBatchSink(impl: ConsentGatedSensorBatchSink): SensorBatchSink
+
+    @Binds
+    fun sentDataRepository(impl: OutboxSentDataRepository): SentDataRepository
 
     @Binds
     fun watchRepository(impl: DefaultWatchRepository): WatchRepository

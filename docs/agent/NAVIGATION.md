@@ -63,9 +63,9 @@ ThelpyNavHost (:app, pl.thelpy.app.navigation)
 | P26 | `ArchiveRoute`, `ArchivedCycleRoute(cycleId)` | notes (T-053) | |
 | P27 | `SessionPreviewRoute` | notes (T-053) | also from P21 |
 | P28 | `HelpRoute` | help (T-034) | root level; deep link `thelpy://help`; back only |
-| P29 | `ProfileRoute` | settings (T-073) | profile icon of every top bar |
-| P30 | `DataSentRoute` | settings (T-073) | also from P07 |
-| P31 | `DeleteDataRoute` | settings (T-073) | may become a `dialog<…>` destination |
+| P29 | `ProfileRoute` | settings (T-073) | profile icon of every top bar; "Ustawienia momentów" → `onOpenMomentSettings` (P19) |
+| P30 | `DataSentRoute` | settings (T-073) | also from P07; P29–P31 show Help but no Profile icon |
+| P31 | `DeleteDataRoute` | settings (T-073) | full-screen step (not a window dialog); success → session `SignedOut` → onboarding |
 | P15, P23 | — | notifications (T-042, T-063) | system notifications; they open deep links |
 
 `:app` routes: `MainGraph`. Tabs: `TopLevelTab` (`TODAY` → `TodayRoute`, `NOTES` → `NotesRoute`, `THERAPY` →
