@@ -12,5 +12,9 @@ internal fun Project.configureThelpyLint(lint: Lint) {
         abortOnError = true
         baseline = null
         lintConfig = rootProject.file("config/lint/lint.xml")
+        // Lint's unit-test source analysis (lintAnalyze*UnitTest) crashes intermittently with an internal
+        // Kotlin FIR error under parallel builds (D-050). Production sources stay fully linted; tests are
+        // covered by detekt and Spotless.
+        ignoreTestSources = true
     }
 }
