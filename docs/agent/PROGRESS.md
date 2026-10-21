@@ -67,7 +67,7 @@ Update this file in the last commit of every task.
 | T-074 | Therapy ended P32 | todo | | |
 | T-075 | Privacy audit | todo | | |
 | M7-GATE | Feature freeze | todo | | |
-| T-080 | QR scanning P04 | todo | | |
+| T-080 | QR scanning P04 | done | 2026-10-21 | CameraX preview + analysis (no capture) + ZXing 3.5.4 (no Play Services/ML Kit); pure `decodeLinkCode`/`parseLinkCode` (`thelpy://link?code=` or a raw 6-char code, longer text never truncated); `QrCamera` interface + fake; permission asked once, re-checked on resume, calm denied state, manual path always shown; frames memory-only; `CAMERA` added to the manifest allowlist test (64d0c46). Started before M7-GATE (independent, onboarding only). needs-human: real camera. D-046. Commit d3e2571; merged c7dda96, gate green. |
 | T-081 | Accessibility pass | todo | | |
 | T-082 | Dark mode pass | todo | | |
 | T-083 | Release build quality | todo | | |
