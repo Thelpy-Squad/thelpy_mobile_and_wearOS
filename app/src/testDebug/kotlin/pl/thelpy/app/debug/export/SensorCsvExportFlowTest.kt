@@ -25,6 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import pl.thelpy.core.data.repository.SessionRepository
 import pl.thelpy.core.database.ThelpyDatabase
 import pl.thelpy.core.database.model.SensorWindowEntity
 import java.io.File
@@ -33,7 +34,8 @@ import javax.inject.Inject
 
 /**
  * T-065 flow (debug builds): nothing is written or shared before the consent dialog is confirmed; after it the share
- * sheet gets a CSV content URI with a read grant, and the file holds the stored windows.
+ * sheet gets a CSV content URI with a read grant, and the file holds the stored windows. Delete-all removes the file
+ * again (T-075).
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -47,6 +49,9 @@ internal class SensorCsvExportFlowTest {
 
     @Inject
     lateinit var database: ThelpyDatabase
+
+    @Inject
+    lateinit var sessionRepository: SessionRepository
 
     private val context: Application get() = ApplicationProvider.getApplicationContext()
 
@@ -100,6 +105,17 @@ internal class SensorCsvExportFlowTest {
             ),
             csv.lines().filter(String::isNotEmpty),
         )
+    }
+
+    @Test
+    fun deletingAllDataRemovesTheExportedCsv() {
+        composeRule.onNodeWithText("Eksportuj CSV").performClick()
+        composeRule.onNode(hasText("Rozumiem, eksportuj") and hasClickAction()).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { !exportDirectory.listFiles().isNullOrEmpty() }
+
+        runBlocking { sessionRepository.deleteLocalData() }
+
+        assertTrue(exportDirectory.listFiles().isNullOrEmpty())
     }
 
     private companion object {

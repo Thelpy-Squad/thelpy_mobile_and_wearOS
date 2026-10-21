@@ -20,10 +20,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.today
+import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.SensorRepository
 import pl.thelpy.core.data.repository.TakeToSession
 import pl.thelpy.core.model.Moment
+import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.feature.moments.common.observeTension
 import pl.thelpy.feature.moments.describe.DescribeMomentUiState.Content
 import java.time.Clock
@@ -31,7 +33,8 @@ import javax.inject.Inject
 
 /**
  * P16: describe a moment. The draft starts from the stored moment (empty for a new one) and is saved with
- * [MomentRepository.describe]; the description and feelings stay on the phone (SPEC §7.1).
+ * [MomentRepository.describe]; the description and feelings stay on the phone (SPEC §7.1). After the therapy ended
+ * (P32) nothing can be changed; only "Wróć" works.
  */
 @HiltViewModel
 internal class DescribeMomentViewModel
@@ -40,6 +43,7 @@ internal class DescribeMomentViewModel
         savedStateHandle: SavedStateHandle,
         private val momentRepository: MomentRepository,
         sensorRepository: SensorRepository,
+        configRepository: ConfigRepository,
         private val takeToSession: TakeToSession,
         private val clock: Clock,
     ) : ViewModel() {
@@ -56,8 +60,12 @@ internal class DescribeMomentViewModel
 
         private val tension: Flow<List<Float>?> = sensorRepository.observeTension(moment.map { it?.startedAt })
 
+        /** P32: after the therapy ended the moment can only be read (T-074). */
+        private val readOnly: Flow<Boolean> =
+            configRepository.config.map { it?.therapyStatus == TherapyStatus.ENDED }.distinctUntilChanged()
+
         val uiState: StateFlow<DescribeMomentUiState> =
-            combine(moment, tension, draft, saving) { moment, tension, draft, saving ->
+            combine(moment, tension, draft, saving, readOnly) { moment, tension, draft, saving, readOnly ->
                 if (moment == null) {
                     DescribeMomentUiState.NotFound
                 } else {
@@ -73,11 +81,14 @@ internal class DescribeMomentViewModel
                         feelings = current.feelings,
                         takeToSession = current.takeToSession,
                         saving = saving,
+                        readOnly = readOnly,
                     )
                 }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DescribeMomentUiState.Loading)
 
         fun onEvent(event: DescribeMomentEvent) {
+            val readOnlyNow = (uiState.value as? Content)?.readOnly == true
+            if (readOnlyNow && event != DescribeMomentEvent.Later) return
             when (event) {
                 is DescribeMomentEvent.DescriptionChanged -> {
                     editDraft { it.copy(description = event.text.take(DESCRIPTION_LIMIT)) }

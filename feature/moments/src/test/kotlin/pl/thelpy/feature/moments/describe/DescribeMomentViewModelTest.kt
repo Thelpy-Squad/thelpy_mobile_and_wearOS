@@ -21,6 +21,7 @@ import pl.thelpy.core.model.Moment
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.MomentStatus
 import pl.thelpy.core.model.SensorWindow
+import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.core.testing.MainDispatcherRule
 import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeMomentRepository
@@ -53,6 +54,7 @@ class DescribeMomentViewModelTest {
             savedStateHandle = SavedStateHandle(if (id == null) emptyMap() else mapOf("momentId" to id)),
             momentRepository = moments,
             sensorRepository = sensors,
+            configRepository = config,
             takeToSession = TakeToSession(notes, NoteCycleSync(config, notes, SessionCalendar(clock))),
             clock = clock,
         )
@@ -77,6 +79,32 @@ class DescribeMomentViewModelTest {
                 assertTrue(content.feelings.isEmpty())
                 assertFalse(content.canSave)
             }
+        }
+
+    @Test
+    fun afterTheTherapyEnded_theMomentIsReadOnlyAndOnlyBackWorks() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            config.configFlow.value = TestData.config.copy(therapyStatus = TherapyStatus.ENDED)
+            val viewModel = viewModel()
+            viewModel.effect.test {
+                viewModel.uiState.test {
+                    assertTrue((awaitState() as Content).readOnly)
+                    viewModel.onEvent(DescribeMomentEvent.DescriptionChanged("Nowy opis"))
+                    viewModel.onEvent(DescribeMomentEvent.FeelingToggled(Feelings.UNEASE))
+                    viewModel.onEvent(DescribeMomentEvent.Save(sessionItemLabel = "Moment z zegarka"))
+                    expectNoEvents()
+                    cancelAndIgnoreRemainingEvents()
+                }
+                viewModel.onEvent(DescribeMomentEvent.Later)
+                assertEquals(DescribeMomentEffect.Close, awaitItem())
+            }
+            assertEquals(
+                MomentStatus.TO_DESCRIBE,
+                moments.moments
+                    .first()
+                    .single()
+                    .status,
+            )
         }
 
     @Test

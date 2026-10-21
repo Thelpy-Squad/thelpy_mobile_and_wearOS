@@ -31,10 +31,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pl.thelpy.core.designsystem.component.BannerTone
 import pl.thelpy.core.designsystem.component.EmptyState
 import pl.thelpy.core.designsystem.component.SecureScreen
 import pl.thelpy.core.designsystem.component.TakeToSessionButton
 import pl.thelpy.core.designsystem.component.TensionChart
+import pl.thelpy.core.designsystem.component.ThelpyBanner
 import pl.thelpy.core.designsystem.component.ThelpyButton
 import pl.thelpy.core.designsystem.component.ThelpyButtonVariant
 import pl.thelpy.core.designsystem.component.ThelpySnackbarHost
@@ -157,6 +159,9 @@ private fun MomentDetailContent(
                 .padding(horizontal = spacing.screenHorizontal, vertical = spacing.m),
         verticalArrangement = Arrangement.spacedBy(spacing.section),
     ) {
+        if (state.readOnly) {
+            ThelpyBanner(text = stringResource(R.string.moments_therapy_ended), tone = BannerTone.Neutral)
+        }
         DetailHeader(state = state)
         if (state.tension != null) {
             TensionChart(
@@ -188,6 +193,18 @@ private fun MomentDetailContent(
                 )
             }
         }
+        if (!state.readOnly) DetailActions(state = state, onEvent = onEvent)
+    }
+}
+
+/** "Weź na sesję", "Edytuj"/"Opisz" and "Usuń"; none of them after the therapy ended. */
+@Composable
+private fun DetailActions(
+    state: Content,
+    onEvent: (MomentDetailEvent) -> Unit,
+) {
+    val spacing = ThelpyTheme.spacing
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.section)) {
         // What the note item says (and, if the patient shares the note, the therapist reads): no time, no description.
         val sessionItemLabel =
             stringResource(
@@ -346,6 +363,9 @@ internal object MomentDetailPreviewData {
             takeToSession = false,
             described = false,
         )
+
+    /** P32: the therapy ended, the moment is read-only. */
+    val readOnly: Content = described.copy(readOnly = true)
 }
 
 @Preview(name = "light")
@@ -372,6 +392,22 @@ private fun MomentDetailNotDescribedPreview() {
     ThelpyTheme {
         MomentDetailScreen(
             state = MomentDetailPreviewData.notDescribed,
+            onEvent = {},
+            onBack = {},
+            onOpenHelp = {},
+            onOpenProfile = {},
+        )
+    }
+}
+
+@Preview(name = "light")
+@Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "font 2x", fontScale = 2f)
+@Composable
+private fun MomentDetailReadOnlyPreview() {
+    ThelpyTheme {
+        MomentDetailScreen(
+            state = MomentDetailPreviewData.readOnly,
             onEvent = {},
             onBack = {},
             onOpenHelp = {},

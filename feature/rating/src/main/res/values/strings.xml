@@ -65,4 +65,7 @@
     <string name="feeling_anger">Złość</string>
     <string name="feeling_frustration">Frustracja</string>
     <string name="feeling_overwhelm">Przytłoczenie</string>
+
+    <!-- P32: therapy ended (T-074) -->
+    <string name="rating_therapy_ended">Terapia została zakończona. Twoje dane są tylko do odczytu.</string>
 </resources>

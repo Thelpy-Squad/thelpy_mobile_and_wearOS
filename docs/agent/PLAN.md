@@ -561,13 +561,13 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: profile, locked widget list, consents, watch data toggle (stops ingestion), app lock, notifications, P30 copy, P31
   delete-all (local wipe + cancel work + notifications + `DELETE /patient` best effort — allowed by CLAUDE.md — then onboarding).
 - Acceptance:
-  - [ ] Test: after delete-all every table is empty and DataStore cleared; screenshots.
+  - [x] Test: after delete-all every table is empty and DataStore cleared; screenshots.
 
 ### T-074 Therapy ended P32
 - Depends: T-073
 - Scope: config `therapyStatus = ENDED` → read-only UI, reminders cancelled, banner, delete still available.
 - Acceptance:
-  - [ ] Scenario `therapy-ended` screenshot and behaviour test.
+  - [x] Scenario `therapy-ended` screenshot and behaviour test.
 
 ### T-075 Privacy audit
 - Depends: T-072, T-073
@@ -576,7 +576,9 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   the resolved dependency tree (`play-services-wearable` and its transitive `play-services-base/-basement/-tasks` are
   allowed; anything else from `com.google.android.gms`, `com.google.firebase` or analytics vendors is a finding).
 - Acceptance:
-  - [ ] Report written; any finding fixed or listed in BLOCKERS.
+  - [x] Report written; any finding fixed or listed in BLOCKERS (`docs/agent/reports/PRIVACY_AUDIT.md`: one
+        violation fixed — the debug CSV export survived delete-all; `ForbiddenDependenciesTest` added; open items
+        N-1…N-6 to be filed in BLOCKERS by the lead).
 
 ### M7-GATE Feature freeze
 - Depends: T-041, T-042, T-043, T-044, T-045, T-053, T-054, T-064, T-065, T-066, T-070, T-074, T-075

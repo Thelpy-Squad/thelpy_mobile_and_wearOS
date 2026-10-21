@@ -1,5 +1,8 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.BuildConfigField
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import pl.thelpy.convention.release.RELEASE_CHECK_BUILD_TYPE
 import java.util.zip.ZipFile
 
@@ -77,8 +80,18 @@ androidComponents {
         // T-072: MergedManifestTest checks the merged manifest of the variant under test (exported components,
         // permissions, backup). The test task depends on the manifest through this input.
         val mergedManifest = MergedManifestArgument(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+
+        // T-075: ForbiddenDependenciesTest checks the variant's resolved runtime dependencies (no analytics, crash
+        // reporting, ML or Play Services beyond the Wearable Data Layer, CLAUDE.md hard rules).
+        val runtimeModules =
+            tasks.register<WriteRuntimeModulesTask>("write${variantName}RuntimeModules") {
+                rootComponent.set(variant.runtimeConfiguration.incoming.resolutionResult.rootComponent)
+                output.set(layout.buildDirectory.file("intermediates/thelpy/runtime-modules/${variant.name}.txt"))
+            }
+        val runtimeModulesArgument = RuntimeModulesArgument(runtimeModules.flatMap { it.output })
         tasks.withType<Test>().named { it == "test${variantName}UnitTest" }.configureEach {
             jvmArgumentProviders.add(mergedManifest)
+            jvmArgumentProviders.add(runtimeModulesArgument)
         }
     }
 }
@@ -91,6 +104,43 @@ class MergedManifestArgument(
 ) : CommandLineArgumentProvider {
     override fun asArguments(): Iterable<String> =
         listOf("-Dthelpy.mergedManifest=${manifest.get().asFile.absolutePath}")
+}
+
+/** Writes every external module of a resolved dependency graph as `group:module:version`, one per line, sorted. */
+abstract class WriteRuntimeModulesTask : DefaultTask() {
+    @get:Input
+    abstract val rootComponent: Property<ResolvedComponentResult>
+
+    @get:OutputFile
+    abstract val output: RegularFileProperty
+
+    @TaskAction
+    fun write() {
+        val seen = mutableSetOf<ResolvedComponentResult>()
+        val queue = ArrayDeque(listOf(rootComponent.get()))
+        while (queue.isNotEmpty()) {
+            val component = queue.removeFirst()
+            if (seen.add(component)) {
+                component.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { queue.add(it.selected) }
+            }
+        }
+        val modules =
+            seen
+                .mapNotNull { it.id as? ModuleComponentIdentifier }
+                .map { "${it.group}:${it.module}:${it.version}" }
+                .sorted()
+        output.get().asFile.writeText(modules.joinToString(separator = "\n", postfix = "\n"))
+    }
+}
+
+/** Passes the file written by [WriteRuntimeModulesTask] to unit tests as the system property `thelpy.runtimeModules`. */
+class RuntimeModulesArgument(
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    val modules: Provider<RegularFile>,
+) : CommandLineArgumentProvider {
+    override fun asArguments(): Iterable<String> =
+        listOf("-Dthelpy.runtimeModules=${modules.get().asFile.absolutePath}")
 }
 
 /** Reads every APK of a variant and requires `lib/<abi>/<libraryFileName>` for at least one ABI. */
