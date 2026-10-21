@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
@@ -21,7 +22,8 @@ import pl.thelpy.core.designsystem.theme.ThelpyTheme
 /**
  * C18 helpline row (SPEC §4): [name], the [number] in 28 sp semibold tabular figures, optional [availability], a call
  * button (min 56 dp high = primary button height, calls [onCall]) and an optional chat button ([chatLabel] →
- * [onChat]). [emphasized] (112) uses `primaryContainer` — calm, never red.
+ * [onChat]). [emphasized] (112) uses `primaryContainer` — calm, never red. TalkBack reads name, number and
+ * availability as one heading stop; each button is its own labelled action.
  */
 @Composable
 public fun HelplineRow(
@@ -46,10 +48,17 @@ public fun HelplineRow(
             modifier = Modifier.padding(ThelpyTheme.spacing.cardPadding),
             verticalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.s),
         ) {
-            Text(text = name, style = ThelpyTheme.typography.titleSmall, color = contentColor)
-            Text(text = number, style = helplineNumberStyle(), color = contentColor)
-            if (availability != null) {
-                Text(text = availability, style = ThelpyTheme.typography.bodySmall, color = secondaryColor)
+            // Name, number and availability are one TalkBack stop and a heading, so users can jump between helplines;
+            // the call/chat buttons below stay separate, labelled actions.
+            Column(
+                modifier = Modifier.semantics(mergeDescendants = true) { heading() },
+                verticalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.s),
+            ) {
+                Text(text = name, style = ThelpyTheme.typography.titleSmall, color = contentColor)
+                Text(text = number, style = helplineNumberStyle(), color = contentColor)
+                if (availability != null) {
+                    Text(text = availability, style = ThelpyTheme.typography.bodySmall, color = secondaryColor)
+                }
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.s),
