@@ -1,5 +1,6 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.BuildConfigField
+import pl.thelpy.convention.release.RELEASE_CHECK_BUILD_TYPE
 import java.util.zip.ZipFile
 
 plugins {
@@ -10,19 +11,44 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// T-083 versioning: versionName (semantic version) is the single source, bumped in a PR; versionCode is derived from
+// it (major * 10_000 + minor * 100 + patch), so it grows with every release. CI can override it with
+// -Pthelpy.versionCode (e.g. a build number above the derived value).
+val appVersionName = "0.1.0"
+
+fun versionCodeOf(versionName: String): Int {
+    val parts =
+        versionName.split('.').map { requireNotNull(it.toIntOrNull()) { "versionName must be x.y.z: $versionName" } }
+    require(
+        parts.size == 3 && parts[1] < 100 && parts[2] < 100,
+    ) { "versionName must be x.y.z (y, z < 100): $versionName" }
+    return parts[0] * 10_000 + parts[1] * 100 + parts[2]
+}
+
+val appVersionCode: Int =
+    providers.gradleProperty("thelpy.versionCode").orNull?.let { value ->
+        requireNotNull(
+            value.toIntOrNull()?.takeIf { it > 0 },
+        ) { "thelpy.versionCode must be a positive integer: $value" }
+    } ?: versionCodeOf(appVersionName)
+
 android {
     namespace = "pl.thelpy.app"
 
     defaultConfig {
         applicationId = "pl.thelpy.app"
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
 }
 
 // BASE_URL per variant (SPEC §2.2). Read lazily: a missing property must never fail configuration.
 val mockBaseUrl = "https://mock.thelpy.local/"
 val remoteDebugDefaultBaseUrl = "http://10.0.2.2:4010/"
+
+// T-083: the check-only, never-signed releaseCheck variant (build-logic ReleaseBuild.kt) uses a reserved host that never
+// resolves (RFC 2606), so the gate can build and check the release setup without thelpy.baseUrl.
+val releaseCheckBaseUrl = "https://example.invalid/"
 val baseUrlProperty: Provider<String> = providers.gradleProperty("thelpy.baseUrl")
 
 androidComponents {
@@ -30,6 +56,7 @@ androidComponents {
         val baseUrl: Provider<String> =
             when {
                 variant.flavorName == "mock" -> provider { mockBaseUrl }
+                variant.buildType == RELEASE_CHECK_BUILD_TYPE -> provider { releaseCheckBaseUrl }
                 variant.buildType == "debug" -> baseUrlProperty.orElse(remoteDebugDefaultBaseUrl)
                 else -> baseUrlProperty.orElse("")
             }
@@ -115,6 +142,33 @@ val validateRemoteReleaseBaseUrl =
     }
 tasks.named { it == "preRemoteReleaseBuild" }.configureEach {
     dependsOn(validateRemoteReleaseBaseUrl)
+}
+
+// T-083: release-specific unit tests on the check variant; every other test already runs on mockDebug/remoteDebug.
+val releaseCheckTests =
+    listOf(
+        "pl.thelpy.app.MergedManifestTest",
+        "pl.thelpy.app.ReleaseHasNoDebugExportTest",
+        "pl.thelpy.app.BuildConfigTest",
+    )
+tasks.withType<Test>().named { it == "testRemoteReleaseCheckUnitTest" }.configureEach {
+    filter { releaseCheckTests.forEach(::includeTestsMatching) }
+}
+
+// T-083: the gate's release check, no Gradle properties needed. Builds the R8-minified, resource-shrunk
+// remoteReleaseCheck APK and checks its native libraries, R8 output, size, lint-vital findings and merged manifest.
+// The shippable remoteRelease keeps requiring -Pthelpy.baseUrl (D-006).
+tasks.register("checkReleaseBuild") {
+    group = "verification"
+    description = "Release build checks on the check-only remoteReleaseCheck variant (T-083)."
+    dependsOn(
+        "assembleRemoteReleaseCheck",
+        "lintVitalRemoteReleaseCheck",
+        "checkRemoteReleaseCheckSqlCipherLibs",
+        "checkRemoteReleaseCheckR8Output",
+        "reportRemoteReleaseCheckApkSize",
+        "testRemoteReleaseCheckUnitTest",
+    )
 }
 
 dependencies {

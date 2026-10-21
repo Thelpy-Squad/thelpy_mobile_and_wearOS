@@ -45,6 +45,19 @@ jobs:
           path: app/build/outputs/apk/mock/debug/*.apk
           if-no-files-found: ignore
 
+      - name: Upload R8 mapping and release size report
+        # T-083: from the check-only remoteReleaseCheck variant (:app:checkReleaseBuild). A shipped remoteRelease
+        # build must archive its own app/build/outputs/mapping/remoteRelease/ to deobfuscate crash stack traces.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-check-r8-mapping-and-size
+          path: |
+            app/build/outputs/mapping/remoteReleaseCheck/**
+            app/build/reports/release/**
+          if-no-files-found: ignore
+          retention-days: 30
+
       - name: Upload Roborazzi diffs and test reports
         if: failure()
         uses: actions/upload-artifact@v4

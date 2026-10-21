@@ -9,6 +9,7 @@ import pl.thelpy.convention.configureKotlinAndroid
 import pl.thelpy.convention.configureThelpyLint
 import pl.thelpy.convention.libs
 import pl.thelpy.convention.pluginId
+import pl.thelpy.convention.release.configureReleaseBuild
 
 /** `:app` only. Product flavors live here and nowhere else (CLAUDE.md, SPEC §2.2). */
 class AndroidApplicationConventionPlugin : Plugin<Project> {
@@ -37,16 +38,8 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                     }
                 }
 
-                buildTypes {
-                    getByName("release") {
-                        isMinifyEnabled = true
-                        isShrinkResources = true
-                        proguardFiles(
-                            getDefaultProguardFile("proguard-android-optimize.txt"),
-                            "proguard-rules.pro",
-                        )
-                    }
-                }
+                // release (R8 full mode, resource shrinking, optional signing) + check-only releaseCheck (T-083).
+                configureReleaseBuild(this)
 
                 // lintMockDebug in :app also covers library modules (SPEC §2.2).
                 lint {

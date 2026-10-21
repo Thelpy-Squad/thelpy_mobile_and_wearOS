@@ -614,7 +614,16 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Depends: T-072
 - Scope: `assembleRemoteRelease` size report, R8 mapping kept as CI artifact, baseline profile optional (skip if heavy).
 - Acceptance:
-  - [ ] Report appended to PROGRESS notes.
+  - [x] Report appended to PROGRESS notes.
+        (Check-only build type `releaseCheck` (= `release`: R8 full mode, resource shrinking, same keep rules and
+        `src/release`; fixed `https://example.invalid/`, never signed; only `remoteReleaseCheck` is enabled) so the gate
+        checks the release build without Gradle properties; `remoteRelease` still requires `-Pthelpy.baseUrl` (D-006).
+        `:app:checkReleaseBuild` = assemble + lint-vital + SQLCipher libs + `checkRemoteReleaseCheckR8Output` (runtime
+        names kept, serializer lookups kept, no debug/other-flavor/debug-library class shipped) +
+        `reportRemoteReleaseCheckApkSize` (breakdown, 20 MiB budget) + release unit tests (`MergedManifestTest`,
+        `ReleaseHasNoDebugExportTest`, `BuildConfigTest`). Keep rules audited, none app-specific needed. Version
+        code derived from `versionName` (`-Pthelpy.versionCode` override); optional release signing from out-of-repo
+        `thelpy.signing.*` properties. CI uploads the mapping and size report. Baseline profile skipped.)
 
 ### T-084 Developer docs
 - Depends: M7-GATE

@@ -25,7 +25,25 @@ class BuildConfigTest {
         }
     }
 
+    @Test
+    fun releaseBaseUrlIsHttps() {
+        // T-083: remoteRelease is validated by validateRemoteReleaseBaseUrl; the check-only variant uses a reserved host.
+        if (BuildConfig.BUILD_TYPE == RELEASE_CHECK) assertEquals(RELEASE_CHECK_BASE_URL, BuildConfig.BASE_URL)
+        if (!BuildConfig.DEBUG && BuildConfig.FLAVOR == "remote") {
+            assertTrue(BuildConfig.BASE_URL, BuildConfig.BASE_URL.startsWith("https://"))
+        }
+    }
+
+    @Test
+    fun versionFollowsTheReleaseScheme() {
+        // T-083: versionName x.y.z; versionCode derived from it or set by CI, always positive.
+        assertTrue(BuildConfig.VERSION_NAME, Regex("""\d+\.\d+\.\d+""").matches(BuildConfig.VERSION_NAME))
+        assertTrue(BuildConfig.VERSION_CODE > 0)
+    }
+
     private companion object {
         const val MOCK_BASE_URL = "https://mock.thelpy.local/"
+        const val RELEASE_CHECK = "releaseCheck"
+        const val RELEASE_CHECK_BASE_URL = "https://example.invalid/"
     }
 }

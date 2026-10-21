@@ -9,7 +9,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * T-072 / SPEC §12: the merged manifest of the variant under test (`app/build.gradle.kts` passes its path as
- * `thelpy.mergedManifest`). Plain JUnit, no Robolectric, so it also runs for release:
+ * `thelpy.mergedManifest`). Plain JUnit, no Robolectric, so it also runs for release: in the gate through
+ * `:app:checkReleaseBuild` (check-only `remoteReleaseCheck` variant, T-083), or for the shippable variant with
  * `./gradlew :app:testRemoteReleaseUnitTest --tests '*MergedManifestTest*' -Pthelpy.baseUrl=https://example.invalid/`.
  *
  * - exported components: only `MainActivity` (launcher + deep links), the Wear listener service in `remote`, library
