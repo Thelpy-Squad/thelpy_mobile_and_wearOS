@@ -30,6 +30,8 @@ import pl.thelpy.core.designsystem.theme.ThelpyTheme
 /**
  * C12 homework task row (SPEC §4): round check toggle (checkbox semantics, 48 dp target), [title], recurrence and
  * reminder line, a neutral "Czeka" tag for [TaskItemState.Waiting]. The row opens the task when [onOpen] is set.
+ * [toggleEnabled] = false keeps the check visible but not actionable (read-only after the therapy ended), so TalkBack
+ * does not offer a toggle that does nothing.
  */
 @Composable
 public fun TaskItem(
@@ -40,6 +42,7 @@ public fun TaskItem(
     modifier: Modifier = Modifier,
     reminderLabel: String? = null,
     onOpen: (() -> Unit)? = null,
+    toggleEnabled: Boolean = true,
 ) {
     val colors = ThelpyTheme.colors
     ContentCard(modifier = modifier.fillMaxWidth(), onClick = onOpen) {
@@ -54,7 +57,12 @@ public fun TaskItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.xs),
         ) {
-            TaskToggle(checked = state == TaskItemState.Done, title = title, onToggle = onToggle)
+            TaskToggle(
+                checked = state == TaskItemState.Done,
+                title = title,
+                enabled = toggleEnabled,
+                onToggle = onToggle,
+            )
             Column(
                 modifier =
                     Modifier
@@ -80,6 +88,7 @@ public fun TaskItem(
 private fun TaskToggle(
     checked: Boolean,
     title: String,
+    enabled: Boolean,
     onToggle: () -> Unit,
 ) {
     val colors = ThelpyTheme.colors
@@ -88,7 +97,7 @@ private fun TaskToggle(
         modifier =
             Modifier
                 .size(ThelpyTheme.sizes.minTouchTarget)
-                .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
+                .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = { onToggle() })
                 .semantics {
                     contentDescription = title
                     stateDescription = stateText

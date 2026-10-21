@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -77,7 +78,12 @@ public fun ThelpyTopBar(
                 )
             }
             if (showHelp) HelpButton(onClick = onHelp)
-            if (showProfile) ProfileButton(onClick = onProfile)
+            if (showProfile) {
+                ProfileButton(onClick = onProfile)
+            } else if (showHelp) {
+                // Without the profile icon the pill would touch the screen edge; keep the icon's visual inset.
+                Spacer(Modifier.width(spacing.m))
+            }
         }
         if (stacked) {
             TopBarTitle(

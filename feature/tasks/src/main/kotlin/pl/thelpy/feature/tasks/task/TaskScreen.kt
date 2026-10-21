@@ -25,9 +25,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -200,6 +202,8 @@ private fun DoneSummary(
         modifier =
             modifier
                 .fillMaxWidth()
+                // Replaces the "Zrobione" button after marking the task done: read as one item and announced.
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
                 .background(colors.primaryContainer, ThelpyTheme.shapes.medium)
                 .padding(ThelpyTheme.spacing.cardPadding),
         verticalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.s),

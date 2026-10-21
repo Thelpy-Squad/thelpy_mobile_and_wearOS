@@ -21,7 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -183,7 +185,13 @@ private fun TaskList(
             else -> null
         }
     summary?.let {
-        Text(text = it, style = ThelpyTheme.typography.bodySmall, color = ThelpyTheme.colors.textSecondary)
+        // Changes when a task is checked off in the list below: TalkBack announces the new count.
+        Text(
+            text = it,
+            style = ThelpyTheme.typography.bodySmall,
+            color = ThelpyTheme.colors.textSecondary,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
     content.tasks.forEach { task ->
         TaskItem(
@@ -198,6 +206,7 @@ private fun TaskList(
                 },
             onToggle = { if (!content.readOnly) onEvent(TherapyEvent.ToggleTask(task.id)) },
             onOpen = { onEvent(TherapyEvent.OpenTask(task.id)) },
+            toggleEnabled = !content.readOnly,
         )
     }
 }

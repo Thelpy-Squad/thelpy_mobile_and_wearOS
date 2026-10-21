@@ -207,12 +207,25 @@ private fun PromptLimitPicker(
 ) {
     val label = stringResource(R.string.moments_settings_limit_title)
     val options = AppSettings.PROMPT_LIMIT_RANGE.toList()
+    // Six narrow segments leave no room for the check icon, so the chosen number is filled with `primary` (SPEC §3.1
+    // "selection"): a clear light/dark difference to the other segments, not a hue-only cue on primaryContainer.
+    val colors = ThelpyTheme.colors
+    val segmentColors =
+        SegmentedButtonDefaults.colors(
+            activeContainerColor = colors.primary,
+            activeContentColor = colors.onPrimary,
+            activeBorderColor = colors.primary,
+            inactiveContainerColor = colors.surface,
+            inactiveContentColor = colors.textPrimary,
+            inactiveBorderColor = colors.outlineStrong,
+        )
     SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth().semantics { contentDescription = label }) {
         options.forEachIndexed { index, option ->
             SegmentedButton(
                 selected = option == selected,
                 onClick = { onSelect(option) },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                colors = segmentColors,
                 icon = {},
                 label = { Text(text = option.toString(), style = ThelpyTheme.typography.label) },
             )
