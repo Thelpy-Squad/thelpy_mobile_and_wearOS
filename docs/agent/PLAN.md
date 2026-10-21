@@ -604,13 +604,13 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: fontScale 2 screenshots of every screen, TalkBack semantics (headings, live regions for counters), touch targets,
   contrast in custom drawings.
 - Acceptance:
-  - [ ] Screenshot set complete; fixes committed; findings in `docs/agent/reports/A11Y.md`.
+  - [x] Screenshot set complete; fixes committed; findings in `docs/agent/reports/A11Y.md`.
 
 ### T-082 Dark mode pass
 - Depends: M7-GATE
 - Scope: dark screenshots of every screen; fix issues.
 - Acceptance:
-  - [ ] Screenshot set complete.
+  - [x] Screenshot set complete.
 
 ### T-083 Release build quality
 - Depends: T-072
@@ -644,9 +644,9 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: `docs/agent/reports/MVP_REPORT.md`: MVP definition of done below, open blockers, list of `needs-human` checks
   (device tests, battery test, real backend integration); status `ALL_DONE` if nothing else remains.
 - MVP definition of done:
-  - [ ] All pilot screens P01–P32 on `remote` flavor (against Prism or backend).
-  - [ ] Watch data path implemented (receiver + pipeline + detector), verified with simulator; device test listed.
-  - [ ] Outbound data limited to SPEC §7.1 (privacy audit).
-  - [ ] SQLCipher, backup disabled, app lock working.
-  - [ ] Delete-all wipes phone and calls server.
-  - [ ] Reports: POC, FREEZE, PRIVACY_AUDIT, A11Y, MVP.
+  - [x] All pilot screens P01–P32 on `remote` flavor (against Prism or backend).
+  - [x] Watch data path implemented (receiver + pipeline + detector), verified with simulator; device test listed.
+  - [x] Outbound data limited to SPEC §7.1 (privacy audit).
+  - [x] SQLCipher, backup disabled, app lock working.
+  - [x] Delete-all wipes phone and calls server.
+  - [x] Reports: POC, FREEZE, PRIVACY_AUDIT, A11Y, MVP.
