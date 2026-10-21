@@ -1,6 +1,13 @@
-# R8 keep rules for the release build (SPEC §2.2, §12).
-# Libraries ship their own consumer rules (Hilt, Room, WorkManager, kotlinx.serialization incl. type-safe navigation
-# routes, Retrofit incl. suspend functions, OkHttp, SQLCipher); T-072 found no app-specific keep rule to add.
+# R8 keep rules for the release build (SPEC §2.2, §12), R8 full mode.
+# Libraries ship their own consumer rules, and T-083 checked each against the merged configuration and mapping:
+# - Hilt/Dagger: entry points; @LazyClassKey ViewModel keys are adapted by -identifiernamestring (dagger r8.pro) and
+#   the generated per-module META-INF/proguard rules reach the app.
+# - Room (_Impl loaded by name), WorkManager (worker names persisted): names kept by room-runtime / work-runtime rules.
+# - kotlinx.serialization (DTOs, watch messages, type-safe navigation routes): Companion + serializer() kept.
+# - Retrofit 3 (full-mode interface, return type and Continuation rules), OkHttp, SQLCipher (net.zetetic.** kept for
+#   JNI), play-services-wearable, DataStore.
+# So no app-specific keep rule is needed. `:app:checkRemoteReleaseCheckR8Output` (in `:app:checkReleaseBuild`) fails
+# the gate if a runtime-looked-up name is renamed, a serializer lookup is lost or debug code ships.
 # Add app-specific rules here with a comment naming the task that needed them.
 
 # T-072 release logging off (SPEC §12): our code never calls android.util.Log (detekt) and plants no Timber tree in

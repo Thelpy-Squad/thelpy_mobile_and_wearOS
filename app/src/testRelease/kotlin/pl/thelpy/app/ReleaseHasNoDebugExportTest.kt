@@ -15,7 +15,8 @@ import org.robolectric.annotation.Config
 /**
  * T-065 / CLAUDE.md privacy rule: the debug CSV export is the single allowed way for private data to leave the phone
  * and must not exist in release. Runs against the release variant (`:app:testMockReleaseUnitTest`,
- * `:app:testRemoteReleaseUnitTest`): no export classes, no export activity or content provider, one launcher entry.
+ * `:app:testRemoteReleaseUnitTest`, and in the gate `:app:testRemoteReleaseCheckUnitTest` through `checkReleaseBuild`,
+ * T-083): no export classes, no export activity or content provider, one launcher entry.
  * `DebugExportReleaseGuardTest` (all variants, in the gate) checks the same through the source sets.
  */
 @RunWith(AndroidJUnit4::class)
