@@ -70,7 +70,7 @@ Update this file in the last commit of every task.
 | T-080 | QR scanning P04 | done | 2026-10-21 | CameraX preview + analysis (no capture) + ZXing 3.5.4 (no Play Services/ML Kit); pure `decodeLinkCode`/`parseLinkCode` (`thelpy://link?code=` or a raw 6-char code, longer text never truncated); `QrCamera` interface + fake; permission asked once, re-checked on resume, calm denied state, manual path always shown; frames memory-only; `CAMERA` added to the manifest allowlist test (64d0c46). Started before M7-GATE (independent, onboarding only). needs-human: real camera. D-046. Commit d3e2571; merged c7dda96, gate green. |
 | T-081 | Accessibility pass | todo | | |
 | T-082 | Dark mode pass | todo | | |
-| T-083 | Release build quality | todo | | |
+| T-083 | Release build quality | done | 2026-10-21 | Check-only build type `releaseCheck` (copy of release: R8 full mode, resource shrinking, same rules, fixed `https://example.invalid/`, never signed; only `remoteReleaseCheck` enabled) so the gate can verify release without `-Pthelpy.baseUrl`; `:app:checkReleaseBuild` (assemble, lintVital, SQLCipher libs, R8 output check, size report, release unit tests) added to the gate; keep rules audited (none app-specific needed); versionCode derived from versionName; optional signing via `thelpy.signing.*` (no secrets); CI uploads mapping + size report. Release APK 12.68 MiB (SQLCipher ~7.3 MiB for 4 ABIs). needs-human: minified release on a device. D-047. Commit 404dda5; merged, gate green. |
 | T-084 | Developer docs | todo | | |
 | M8-GATE | MVP report | todo | | |
 

@@ -39,3 +39,4 @@ assembleMockDebug
 assembleRemoteDebug
 :core:network:openApiValidate
 :app:checkMockDebugSqlCipherLibs
+:app:checkReleaseBuild
