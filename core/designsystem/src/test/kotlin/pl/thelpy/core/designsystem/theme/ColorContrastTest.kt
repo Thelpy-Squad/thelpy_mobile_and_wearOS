@@ -51,6 +51,41 @@ class ColorContrastTest {
         }
     }
 
+    /** T-081/T-082: pairs the components actually draw beyond the base text/background matrix. */
+    @Test
+    fun componentTextPairs_meetAa() {
+        themes.forEach { (theme, c) ->
+            // Text buttons, links, quiet-hour times, selected sub-tab.
+            val backgrounds =
+                listOf(
+                    "background" to c.background,
+                    "surface" to c.surface,
+                    "surfaceMuted" to c.surfaceMuted,
+                )
+            backgrounds.forEach { (bg, bgColor) ->
+                assertContrast("$theme primary text on $bg", c.primary, bgColor, TEXT_MIN)
+            }
+            // Destructive button and form validation text.
+            listOf("background" to c.background, "surface" to c.surface).forEach { (bg, bgColor) ->
+                assertContrast("$theme error text on $bg", c.error, bgColor, TEXT_MIN)
+            }
+            assertContrast("$theme snackbar text", c.onInverseSurface, c.inverseSurface, TEXT_MIN)
+            // Selected chips, segments and tags: label colors on the selection container.
+            assertContrast("$theme textPrimary on primaryContainer", c.textPrimary, c.primaryContainer, TEXT_MIN)
+        }
+    }
+
+    /**
+     * The selected P19 segment is filled with `primary` (no room for a check icon), so it must stand out from the
+     * unselected `surface` segments by more than hue (WCAG 1.4.1 / 1.4.11).
+     */
+    @Test
+    fun primarySelection_onSurface_meetsNonText3() {
+        themes.forEach { (theme, c) ->
+            assertContrast("$theme primary on surface", c.primary, c.surface, NON_TEXT_MIN)
+        }
+    }
+
     @Test
     fun contrastRatio_matchesWcagReferenceValues() {
         assertEquals(21.0, contrastRatio(Color.Black, Color.White), 0.01)

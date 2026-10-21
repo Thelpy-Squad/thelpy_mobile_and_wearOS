@@ -150,6 +150,7 @@ public class ThelpyNotifier
             return NotificationCompat
                 .Builder(context, CHANNEL_MOMENTS)
                 .setSmallIcon(R.drawable.ic_notification)
+                .setColor(accentColor())
                 .setContentTitle(context.getString(R.string.notifications_moment_title))
                 .setContentText(context.getString(R.string.notifications_moment_text))
                 .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -167,17 +168,22 @@ public class ThelpyNotifier
             NotificationCompat
                 .Builder(context, CHANNEL_REMINDERS)
                 .setSmallIcon(R.drawable.ic_notification)
+                .setColor(accentColor())
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setPublicVersion(publicVersion(CHANNEL_REMINDERS))
                 .setAutoCancel(true)
 
+        /** `primary` token of the current theme (resource `notification_accent`): calm, never red. */
+        private fun accentColor(): Int = ContextCompat.getColor(context, R.color.notification_accent)
+
         /** What the lock screen shows instead of the content (SPEC §11). */
         private fun publicVersion(channel: String): Notification =
             NotificationCompat
                 .Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_notification)
+                .setColor(accentColor())
                 .setContentTitle(context.getString(R.string.notifications_public_title))
                 .setContentText(context.getString(R.string.notifications_public_text))
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
