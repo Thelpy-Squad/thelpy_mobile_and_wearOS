@@ -26,18 +26,20 @@ internal sealed interface RatingUiState {
         val notesEnabled: Boolean = false,
         /** Feeling keys that are already items of the active note. */
         val feelingsInNote: Set<String> = emptySet(),
+        /** P32: the therapy ended, the day can no longer be rated (T-074). */
+        val readOnly: Boolean = false,
     ) : RatingUiState {
         /** Selected feelings that are shown as chips (in display order). */
         val visibleSelection: List<String> get() = feelingRows.flatten().filter { it in selectedFeelings }
 
         /** "Dalej" on P11: at least one visible feeling. */
-        val canContinue: Boolean get() = visibleSelection.isNotEmpty()
+        val canContinue: Boolean get() = visibleSelection.isNotEmpty() && !readOnly
 
         /** "Zapisz" on P12. */
         val canSave: Boolean get() = canContinue && face != null && !saving
 
         /** P13 "Weź na sesję" is shown. */
-        val canTakeFeelingsToSession: Boolean get() = notesEnabled && visibleSelection.isNotEmpty()
+        val canTakeFeelingsToSession: Boolean get() = notesEnabled && visibleSelection.isNotEmpty() && !readOnly
 
         /** All of the day's feelings are in the note ("Weź na sesję" is on). */
         val feelingsTakenToSession: Boolean

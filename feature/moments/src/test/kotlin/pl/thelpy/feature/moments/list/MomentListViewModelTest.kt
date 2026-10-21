@@ -13,6 +13,7 @@ import pl.thelpy.core.model.Feelings
 import pl.thelpy.core.model.Moment
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.MomentStatus
+import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.core.testing.MainDispatcherRule
 import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeMomentRepository
@@ -107,6 +108,22 @@ class MomentListViewModelTest {
                 val content = awaitItem() as MomentListUiState.Content
                 assertEquals(MomentFilter.TO_DESCRIBE, content.filter)
                 assertEquals(emptyList<MomentDay>(), content.days)
+            }
+        }
+
+    @Test
+    fun afterTheTherapyEnded_everyMomentOpensTheReadOnlyDetail() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            config.configFlow.value = TestData.config.copy(therapyStatus = TherapyStatus.ENDED)
+            moments.momentsFlow.value = listOf(mondayLater)
+            val viewModel = viewModel()
+            viewModel.effect.test {
+                viewModel.uiState.test {
+                    awaitState()
+                    viewModel.onEvent(MomentListEvent.MomentClicked("m-3"))
+                    cancelAndIgnoreRemainingEvents()
+                }
+                assertEquals(MomentListEffect.OpenDetail("m-3"), awaitItem())
             }
         }
 

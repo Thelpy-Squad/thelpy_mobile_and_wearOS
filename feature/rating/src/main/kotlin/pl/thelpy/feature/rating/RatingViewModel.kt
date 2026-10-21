@@ -22,6 +22,7 @@ import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.RatingRepository
 import pl.thelpy.core.data.repository.TakeToSession
 import pl.thelpy.core.model.Rating
+import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.core.model.WidgetType
 import java.time.Clock
 import java.time.LocalDate
@@ -31,7 +32,8 @@ import javax.inject.Inject
  * Rating flow P11–P13, scoped to the `RatingGraph` back stack entry so the three steps share one draft.
  *
  * One rating per day: the flow rates the day it was opened on and starts from that day's stored rating, if any, so
- * the patient can change it until midnight. Ratings are local only (RatingRepository has no network path).
+ * the patient can change it until midnight. Ratings are local only (RatingRepository has no network path). After the
+ * therapy ended (P32) the flow is read-only: every event is ignored.
  */
 @HiltViewModel
 internal class RatingViewModel
@@ -56,13 +58,20 @@ internal class RatingViewModel
         private val notesEnabled: Flow<Boolean> =
             configRepository.widgets.map { WidgetType.NOTES in it }.distinctUntilChanged()
 
+        /** P32: after the therapy ended nothing is rated or changed (T-074); read eagerly for the event guard. */
+        private val readOnly: StateFlow<Boolean> =
+            configRepository.config
+                .map { it?.therapyStatus == TherapyStatus.ENDED }
+                .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
         val uiState: StateFlow<RatingUiState> =
             combine(
                 draft,
                 ratingRepository.observeRatings(date.minusDays(WEEK_DAYS - 1L), date),
                 notesEnabled,
                 takeToSession.feelingsInActiveNote,
-            ) { current, ratings, notesEnabled, feelingsInNote ->
+                readOnly,
+            ) { current, ratings, notesEnabled, feelingsInNote, readOnly ->
                 if (current == null) {
                     RatingUiState.Loading
                 } else {
@@ -80,6 +89,7 @@ internal class RatingViewModel
                         saving = current.saving,
                         notesEnabled = notesEnabled,
                         feelingsInNote = feelingsInNote,
+                        readOnly = readOnly,
                     )
                 }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), RatingUiState.Loading)
@@ -92,6 +102,7 @@ internal class RatingViewModel
         }
 
         fun onEvent(event: RatingEvent) {
+            if (readOnly.value) return
             when (event) {
                 is RatingEvent.ToggleFeeling -> {
                     draft.update { current ->

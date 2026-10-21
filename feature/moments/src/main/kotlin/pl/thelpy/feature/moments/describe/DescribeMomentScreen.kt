@@ -34,12 +34,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import pl.thelpy.core.designsystem.component.BannerTone
 import pl.thelpy.core.designsystem.component.EmotionGroup
 import pl.thelpy.core.designsystem.component.EmotionGroupLayout
 import pl.thelpy.core.designsystem.component.EmptyState
 import pl.thelpy.core.designsystem.component.NoteSection
 import pl.thelpy.core.designsystem.component.TakeToSessionButton
 import pl.thelpy.core.designsystem.component.TensionChart
+import pl.thelpy.core.designsystem.component.ThelpyBanner
 import pl.thelpy.core.designsystem.component.ThelpyButton
 import pl.thelpy.core.designsystem.component.ThelpyButtonVariant
 import pl.thelpy.core.designsystem.component.ThelpySnackbarHost
@@ -52,6 +54,7 @@ import pl.thelpy.feature.moments.R
 import pl.thelpy.feature.moments.common.TensionSeries
 import pl.thelpy.feature.moments.common.dayTimeLabel
 import pl.thelpy.feature.moments.common.feelingLabel
+import pl.thelpy.feature.moments.common.feelingLabels
 import pl.thelpy.feature.moments.common.formatTime
 import pl.thelpy.feature.moments.describe.DescribeMomentUiState.Content
 import java.time.LocalDate
@@ -150,11 +153,15 @@ internal fun DescribeMomentScreen(
                 }
 
                 is Content -> {
-                    DescribeMomentContent(
-                        state = state,
-                        onEvent = onEvent,
-                        modifier = Modifier.weight(1f),
-                    )
+                    if (state.readOnly) {
+                        ReadOnlyMomentContent(state = state, onEvent = onEvent, modifier = Modifier.weight(1f))
+                    } else {
+                        DescribeMomentContent(
+                            state = state,
+                            onEvent = onEvent,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }
@@ -240,6 +247,72 @@ private fun DescribeMomentContent(
                 fullWidth = true,
             )
         }
+    }
+}
+
+/** P32: after the therapy ended the moment is shown as it was saved, without editing. */
+@Composable
+private fun ReadOnlyMomentContent(
+    state: Content,
+    onEvent: (DescribeMomentEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = ThelpyTheme.spacing
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = spacing.screenHorizontal, vertical = spacing.m),
+        verticalArrangement = Arrangement.spacedBy(spacing.section),
+    ) {
+        ThelpyBanner(text = stringResource(R.string.moments_therapy_ended), tone = BannerTone.Neutral)
+        MomentHeader(state = state)
+        if (state.tension != null) {
+            TensionChart(
+                series = state.tension,
+                markerIndex = TensionSeries.MARKER_INDEX,
+                showAxis = true,
+                timeLabel = formatTime(state.time),
+            )
+        }
+        ReadOnlySection(
+            title = stringResource(R.string.moments_describe_what_happened),
+            text = state.description.ifBlank { stringResource(R.string.moments_detail_no_description) },
+        )
+        val labels = feelingLabels(state.feelings)
+        ReadOnlySection(
+            title = stringResource(R.string.moments_describe_feelings),
+            text =
+                if (labels.isEmpty()) {
+                    stringResource(R.string.moments_detail_no_feelings)
+                } else {
+                    labels.joinToString(separator = " · ")
+                },
+        )
+        ThelpyButton(
+            text = stringResource(R.string.moments_back),
+            onClick = { onEvent(DescribeMomentEvent.Later) },
+            variant = ThelpyButtonVariant.Tonal,
+            fullWidth = true,
+        )
+    }
+}
+
+@Composable
+private fun ReadOnlySection(
+    title: String,
+    text: String,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.s)) {
+        Text(
+            text = title,
+            style = ThelpyTheme.typography.titleSmall,
+            color = ThelpyTheme.colors.textPrimary,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(text = text, style = ThelpyTheme.typography.body, color = ThelpyTheme.colors.textPrimary)
     }
 }
 
@@ -331,6 +404,9 @@ internal object DescribeMomentPreviewData {
             feelings = setOf(Feelings.UNEASE, Feelings.FRUSTRATION, Feelings.TIREDNESS),
             takeToSession = true,
         )
+
+    /** P32: the therapy ended, the moment is read-only. */
+    val readOnly: Content = filled.copy(readOnly = true)
 }
 
 @Preview(name = "light")
@@ -357,6 +433,22 @@ private fun DescribeMomentFilledPreview() {
     ThelpyTheme {
         DescribeMomentScreen(
             state = DescribeMomentPreviewData.filled,
+            onEvent = {},
+            onBack = {},
+            onOpenHelp = {},
+            onOpenProfile = {},
+        )
+    }
+}
+
+@Preview(name = "light")
+@Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "font 2x", fontScale = 2f)
+@Composable
+private fun DescribeMomentReadOnlyPreview() {
+    ThelpyTheme {
+        DescribeMomentScreen(
+            state = DescribeMomentPreviewData.readOnly,
             onEvent = {},
             onBack = {},
             onOpenHelp = {},

@@ -560,7 +560,7 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Depends: T-073
 - Scope: config `therapyStatus = ENDED` → read-only UI, reminders cancelled, banner, delete still available.
 - Acceptance:
-  - [ ] Scenario `therapy-ended` screenshot and behaviour test.
+  - [x] Scenario `therapy-ended` screenshot and behaviour test.
 
 ### T-075 Privacy audit
 - Depends: T-072, T-073

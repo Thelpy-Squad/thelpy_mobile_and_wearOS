@@ -92,4 +92,7 @@
     <string name="moments_feeling_anger">złość</string>
     <string name="moments_feeling_frustration">frustracja</string>
     <string name="moments_feeling_overwhelm">przytłoczenie</string>
+
+    <!-- P32: therapy ended (T-074) -->
+    <string name="moments_therapy_ended">Terapia została zakończona. Twoje dane są tylko do odczytu.</string>
 </resources>

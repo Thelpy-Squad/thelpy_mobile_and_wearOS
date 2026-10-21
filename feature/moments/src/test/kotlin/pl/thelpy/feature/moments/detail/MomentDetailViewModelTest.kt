@@ -16,9 +16,12 @@ import pl.thelpy.core.model.Moment
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.MomentStatus
 import pl.thelpy.core.model.PartOfDay
+import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.core.testing.MainDispatcherRule
+import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeMomentRepository
 import pl.thelpy.core.testing.fakes.repository.FakeSensorRepository
+import pl.thelpy.core.testing.fakes.repository.TestData
 import pl.thelpy.core.testing.jvm.TestClock
 import pl.thelpy.feature.moments.detail.MomentDetailUiState.Content
 import java.time.Instant
@@ -55,14 +58,46 @@ class MomentDetailViewModelTest {
         )
     private val moments = FakeMomentRepository(clock, listOf(described, toDescribe))
     private val sensors = FakeSensorRepository()
+    private val config = FakeConfigRepository(TestData.config)
 
     private fun viewModel(id: String?) =
         MomentDetailViewModel(
             savedStateHandle = SavedStateHandle(if (id == null) emptyMap() else mapOf("momentId" to id)),
             momentRepository = moments,
             sensorRepository = sensors,
+            configRepository = config,
             clock = clock,
         )
+
+    @Test
+    fun afterTheTherapyEnded_theMomentIsReadOnlyAndActionsAreIgnored() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            config.configFlow.value = TestData.config.copy(therapyStatus = TherapyStatus.ENDED)
+            val viewModel = viewModel(described.id)
+            viewModel.uiState.test {
+                assertTrue(awaitContent().readOnly)
+                viewModel.effect.test {
+                    viewModel.onEvent(MomentDetailEvent.Edit)
+                    viewModel.onEvent(MomentDetailEvent.DeleteRequested)
+                    viewModel.onEvent(MomentDetailEvent.TakeToSessionChanged(added = true))
+                    expectNoEvents()
+                }
+                expectNoEvents()
+            }
+            assertEquals(
+                listOf(described.id, toDescribe.id),
+                moments.moments
+                    .first()
+                    .map { it.id }
+                    .sorted(),
+            )
+            assertFalse(
+                moments.moments
+                    .first()
+                    .first { it.id == described.id }
+                    .takeToSession,
+            )
+        }
 
     @Test
     fun describedMoment_showsItsContent() =
@@ -120,6 +155,7 @@ class MomentDetailViewModelTest {
                 awaitContent()
                 viewModel.onEvent(MomentDetailEvent.TakeToSessionChanged(added = true))
                 assertTrue(awaitContentWhere { it.takeToSession }.takeToSession)
+                cancelAndIgnoreRemainingEvents()
             }
             val stored = moments.observeMoment(described.id).first()
             assertEquals("Telefon od szefa", stored?.description)

@@ -10,9 +10,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pl.thelpy.core.designsystem.component.BannerTone
 import pl.thelpy.core.designsystem.component.EmotionGroup
 import pl.thelpy.core.designsystem.component.EmotionGroupLayout
 import pl.thelpy.core.designsystem.component.StepDots
+import pl.thelpy.core.designsystem.component.ThelpyBanner
 import pl.thelpy.core.designsystem.component.ThelpyButton
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 
@@ -67,6 +69,9 @@ internal fun FeelingsScreen(
         },
     ) {
         StepDots(count = RATING_STEPS, current = 0)
+        if (content?.readOnly == true) {
+            ThelpyBanner(text = stringResource(R.string.rating_therapy_ended), tone = BannerTone.Neutral)
+        }
         Text(
             text = stringResource(R.string.rating_question_feelings),
             style = ThelpyTheme.typography.headline,

@@ -17,6 +17,7 @@ internal sealed interface MomentDetailUiState {
      * @param feelings feeling keys (D-015); keys the app no longer knows are kept but not shown.
      * @param described the moment was described (P16 "Zapisz"); otherwise it is still "Do opisu".
      * @param confirmingDelete the "Usunąć ten moment?" dialog is open.
+     * @param readOnly the therapy ended (P32, T-074): no "Weź na sesję", "Edytuj" or "Usuń", a neutral banner instead.
      */
     data class Content(
         val date: LocalDate,
@@ -30,6 +31,7 @@ internal sealed interface MomentDetailUiState {
         val described: Boolean,
         val confirmingDelete: Boolean = false,
         val busy: Boolean = false,
+        val readOnly: Boolean = false,
     ) : MomentDetailUiState
 }
 

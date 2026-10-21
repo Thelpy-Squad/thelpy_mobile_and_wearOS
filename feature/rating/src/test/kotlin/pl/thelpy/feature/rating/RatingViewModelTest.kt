@@ -16,6 +16,7 @@ import pl.thelpy.core.data.repository.RatingRepository
 import pl.thelpy.core.data.repository.TakeToSession
 import pl.thelpy.core.model.Feelings
 import pl.thelpy.core.model.Rating
+import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.core.model.WidgetType
 import pl.thelpy.core.testing.MainDispatcherRule
 import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
@@ -60,6 +61,21 @@ class RatingViewModelTest {
                 assertEquals((6 downTo 0).map { today.minusDays(it.toLong()) }, content.week.map { it.date })
                 assertEquals(listOf(null, null, null, null, 2, null, null), content.week.map { it.face })
             }
+        }
+
+    @Test
+    fun afterTheTherapyEndedNothingCanBeRated() =
+        runTest {
+            config.configFlow.value = TestData.config.copy(therapyStatus = TherapyStatus.ENDED)
+            val viewModel = viewModel()
+            viewModel.uiState.test {
+                assertTrue(awaitContentMatching { it.readOnly }.readOnly)
+                viewModel.onEvent(RatingEvent.ToggleFeeling(Feelings.CALM))
+                viewModel.onEvent(RatingEvent.SelectFace(4))
+                viewModel.onEvent(RatingEvent.Save)
+                expectNoEvents()
+            }
+            assertNull(repository.observeRating(today).first())
         }
 
     @Test
