@@ -26,17 +26,29 @@ import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.feature.onboarding.R
 import pl.thelpy.feature.onboarding.ui.OnboardingScaffold
 
-/** P03 route: [onLink] fires once after a successful link; [onBack] `null` hides the back arrow. */
+/**
+ * P03 route: [onLink] fires once after a successful link; [onBack] `null` hides the back arrow. [scannedCode] is a code
+ * P04 read from a QR (T-080): it is linked like a typed one, then [onScannedCodeClear] clears it.
+ */
 @Composable
 internal fun LinkScreenRoute(
     onBack: (() -> Unit)?,
     onScanQr: () -> Unit,
     onLink: () -> Unit,
     modifier: Modifier = Modifier,
+    scannedCode: String? = null,
+    onScannedCodeClear: () -> Unit = {},
     viewModel: LinkViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnLink by rememberUpdatedState(onLink)
+    val currentOnScannedCodeClear by rememberUpdatedState(onScannedCodeClear)
+    LaunchedEffect(viewModel, scannedCode) {
+        if (scannedCode != null) {
+            viewModel.onEvent(LinkEvent.CodeScanned(scannedCode))
+            currentOnScannedCodeClear()
+        }
+    }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {

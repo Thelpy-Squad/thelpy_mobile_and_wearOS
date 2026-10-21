@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- P04 QR scanning (T-080): frames are decoded in memory and dropped; no image is stored or sent. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- The manual code path works without a camera, so the app also installs on devices without one. -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+</manifest>

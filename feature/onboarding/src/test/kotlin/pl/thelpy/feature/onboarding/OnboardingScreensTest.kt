@@ -126,4 +126,35 @@ internal class OnboardingScreensTest {
         }
         assertEquals(listOf("K7M4QX"), session.linkCalls.calls)
     }
+
+    /** T-080: P04 hands a scanned code to P03, which links it right away and clears the hand-over. */
+    @Test
+    fun scannedCodeLinksWithoutTyping() {
+        val session = FakeSessionRepository()
+        val linkViewModel = LinkViewModel(session, SavedStateHandle())
+        var consumed = 0
+        var linked = 0
+        composeRule.setContent {
+            ThelpyTheme {
+                var scannedCode by remember { mutableStateOf<String?>("K7M4QX") }
+                LinkScreenRoute(
+                    onBack = {},
+                    onScanQr = {},
+                    onLink = { linked++ },
+                    scannedCode = scannedCode,
+                    onScannedCodeClear = {
+                        consumed++
+                        scannedCode = null
+                    },
+                    viewModel = linkViewModel,
+                )
+            }
+        }
+
+        composeRule.runOnIdle {
+            assertEquals(listOf("K7M4QX"), session.linkCalls.calls)
+            assertEquals(1, linked)
+            assertEquals(1, consumed)
+        }
+    }
 }

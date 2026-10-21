@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pl.thelpy.core.common.AppError
 import pl.thelpy.core.data.repository.SessionRepository
+import pl.thelpy.core.designsystem.component.sanitizeCode
 import javax.inject.Inject
 
 /** Length of a link code (SPEC §9.2, `K7M4QX`). */
@@ -64,6 +65,11 @@ internal sealed interface LinkEvent {
     ) : LinkEvent
 
     data object Submit : LinkEvent
+
+    /** P04 read [code] from a QR (T-080): fill the field and link right away, like typing it and tapping "Połącz". */
+    data class CodeScanned(
+        val code: String,
+    ) : LinkEvent
 }
 
 internal sealed interface LinkEffect {
@@ -106,17 +112,26 @@ internal class LinkViewModel
             when (event) {
                 is LinkEvent.CodeChanged -> onCodeChanged(event.code)
                 LinkEvent.Submit -> submit()
+                is LinkEvent.CodeScanned -> onCodeScan(event.code)
             }
         }
 
         private fun onCodeChanged(input: String) {
             val current = state.value
             if (current is LinkUiState.Linking) return
-            val sanitized = sanitizeLinkCode(input)
+            val sanitized = sanitizeCode(input)
             if (sanitized == current.code) return
             savedStateHandle[KEY_CODE] = sanitized
             // A changed code is a new attempt: the message about the previous one no longer applies.
             state.value = LinkUiState.Editing(sanitized, sessionExpired = sessionExpired)
+        }
+
+        private fun onCodeScan(input: String) {
+            if (state.value is LinkUiState.Linking) return
+            val code = sanitizeCode(input)
+            savedStateHandle[KEY_CODE] = code
+            state.value = LinkUiState.Editing(code, sessionExpired = sessionExpired)
+            submit()
         }
 
         private fun submit() {
@@ -142,13 +157,6 @@ internal class LinkViewModel
             const val STOP_TIMEOUT_MS = 5_000L
         }
     }
-
-/** Uppercase ASCII letters and digits only, at most [LINK_CODE_LENGTH] (the code is shown as `K7M-4QX`). */
-internal fun sanitizeLinkCode(input: String): String =
-    input
-        .uppercase()
-        .filter { it in 'A'..'Z' || it in '0'..'9' }
-        .take(LINK_CODE_LENGTH)
 
 internal fun Throwable.toLinkError(): LinkError =
     when (this) {

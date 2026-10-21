@@ -177,6 +177,48 @@ internal class LinkViewModelTest {
             assertEquals(1, session.linkCalls.count)
         }
 
+    /** T-080: a code read from a QR on P04 fills the field and links at once, through the same repository call. */
+    @Test
+    fun scannedCodeLinksLikeATypedOne() =
+        runTest {
+            val handle = SavedStateHandle()
+            val viewModel = viewModel(savedStateHandle = handle)
+
+            viewModel.effects.test {
+                viewModel.onEvent(LinkEvent.CodeScanned("k7m4qx"))
+                assertEquals(LinkEffect.Linked, awaitItem())
+            }
+            assertEquals(listOf("K7M4QX"), session.linkCalls.calls)
+            assertEquals("K7M4QX", handle.get<String>("code"))
+        }
+
+    @Test
+    fun scannedInvalidCodeIsExplainedOnTheField() =
+        runTest {
+            val viewModel = viewModel()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+            viewModel.onEvent(LinkEvent.CodeScanned("ABC123"))
+
+            assertEquals(LinkUiState.Editing("ABC123", LinkError.InvalidCode), viewModel.uiState.value)
+        }
+
+    @Test
+    fun scannedCodeIsIgnoredWhileLinking() =
+        runTest {
+            val gated = GatedSessionRepository(session)
+            val viewModel = viewModel(repository = gated)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            viewModel.onEvent(LinkEvent.CodeChanged("K7M4QX"))
+            viewModel.onEvent(LinkEvent.Submit)
+
+            viewModel.onEvent(LinkEvent.CodeScanned("ABC123"))
+
+            assertEquals(LinkUiState.Linking("K7M4QX"), viewModel.uiState.value)
+            gated.gate.complete(Unit)
+            assertEquals(listOf("K7M4QX"), session.linkCalls.calls)
+        }
+
     @Test
     fun codeSurvivesProcessDeath() =
         runTest {
