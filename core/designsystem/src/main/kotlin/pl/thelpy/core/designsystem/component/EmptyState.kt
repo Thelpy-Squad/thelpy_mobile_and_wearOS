@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -46,6 +48,7 @@ public fun EmptyState(
             style = ThelpyTheme.typography.title,
             color = colors.textPrimary,
             textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
         )
         if (body != null) {
             Text(

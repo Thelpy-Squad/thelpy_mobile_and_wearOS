@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import pl.thelpy.core.designsystem.icon.ThelpyIcons
@@ -36,6 +37,8 @@ public fun ThelpyBanner(
         modifier =
             modifier
                 .fillMaxWidth()
+                // Icon is decorative; title and text are read as one item.
+                .semantics(mergeDescendants = true) {}
                 .background(style.container, shape)
                 .then(
                     if (tone == BannerTone.Neutral) {

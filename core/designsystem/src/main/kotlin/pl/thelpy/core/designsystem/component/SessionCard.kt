@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import pl.thelpy.core.designsystem.R
@@ -35,7 +36,8 @@ public fun SessionCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = ThelpyTheme.colors
-    ContentCard(modifier = modifier.fillMaxWidth()) {
+    // Read as one item: "Najbliższa sesja, czwartek…, Marta…, za 3 dni, Widok sesji odblokuje się…".
+    ContentCard(modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
         Column(
             modifier = Modifier.padding(ThelpyTheme.spacing.cardPadding),
             verticalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.m),

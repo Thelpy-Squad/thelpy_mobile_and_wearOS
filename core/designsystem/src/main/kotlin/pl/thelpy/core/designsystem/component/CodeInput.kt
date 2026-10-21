@@ -23,8 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -112,7 +114,13 @@ public fun CodeInput(
             },
         )
         if (message != null) {
-            Text(text = message, style = ThelpyTheme.typography.bodySmall, color = ThelpyTheme.colors.error)
+            // Announced when it appears (TalkBack users do not see the red outline of the cells).
+            Text(
+                text = message,
+                style = ThelpyTheme.typography.bodySmall,
+                color = ThelpyTheme.colors.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
         if (onScanQr != null) {
             ThelpyButton(

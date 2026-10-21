@@ -632,7 +632,12 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: `README.md` (setup, flavors, running against Prism/backend, debug menu, tests), `docs/ARCHITECTURE.md` (modules,
   data ownership, sync, sensing), `docs/CONTRIBUTING.md` (team workflow for `:core:sensing` and `:wear`).
 - Acceptance:
-  - [ ] Docs reviewed for accuracy against code.
+  - [x] Docs reviewed for accuracy against code.
+        (`README.md`: setup, variants and Gradle properties, mock build + debug menu, Prism/backend, gate task by task,
+        screenshots, troubleshooting; `docs/ARCHITECTURE.md`: module graph + boundary rule, data ownership + outbound
+        allowlist and privacy guards, offline-first sync/outbox, sensing and watch path; `docs/CONTRIBUTING.md`:
+        workflow, adding a screen/feature, privacy checklist, contract changes, `:core:sensing` and `:wear` team
+        workflow. Task names checked against `./gradlew tasks --all`; facts checked against code and build-logic.)
 
 ### M8-GATE MVP report
 - Depends: T-080, T-081, T-082, T-083, T-084
