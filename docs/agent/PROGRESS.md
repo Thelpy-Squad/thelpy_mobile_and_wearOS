@@ -71,7 +71,7 @@ Update this file in the last commit of every task.
 | T-081 | Accessibility pass | todo | | |
 | T-082 | Dark mode pass | todo | | |
 | T-083 | Release build quality | done | 2026-10-21 | Check-only build type `releaseCheck` (copy of release: R8 full mode, resource shrinking, same rules, fixed `https://example.invalid/`, never signed; only `remoteReleaseCheck` enabled) so the gate can verify release without `-Pthelpy.baseUrl`; `:app:checkReleaseBuild` (assemble, lintVital, SQLCipher libs, R8 output check, size report, release unit tests) added to the gate; keep rules audited (none app-specific needed); versionCode derived from versionName; optional signing via `thelpy.signing.*` (no secrets); CI uploads mapping + size report. Release APK 12.68 MiB (SQLCipher ~7.3 MiB for 4 ABIs). needs-human: minified release on a device. D-047. Commit 404dda5; merged, gate green. |
-| T-084 | Developer docs | todo | | |
+| T-084 | Developer docs | done | 2026-10-21 | `README.md`, `docs/ARCHITECTURE.md`, `docs/CONTRIBUTING.md` (setup, variants incl. `releaseCheck`, mock/remote/Prism, gate + known flakes, screenshots/B-005, module graph, privacy allowlist, watch integration, adding a screen, troubleshooting); task names checked with `./gradlew tasks --all`. Doc inaccuracies found → D-049. Commit 8759017; merged 1666bcb, gate green. |
 | M8-GATE | MVP report | todo | | |
 
 ## Notes
