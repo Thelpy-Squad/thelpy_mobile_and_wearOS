@@ -24,7 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -152,10 +154,12 @@ private fun TodayError(
                 .navigationBarsPadding()
                 .padding(horizontal = ThelpyTheme.spacing.screenHorizontal, vertical = ThelpyTheme.spacing.xl),
     ) {
+        // One announced unit: TalkBack reads the message when it appears (the retry button stays separate).
         EmptyState(
             title = stringResource(R.string.today_error),
             actionLabel = stringResource(R.string.today_retry),
             onAction = onRetry,
+            modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         )
     }
 }

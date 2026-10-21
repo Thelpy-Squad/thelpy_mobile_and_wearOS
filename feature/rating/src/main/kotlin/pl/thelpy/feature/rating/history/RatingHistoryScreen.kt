@@ -24,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +41,7 @@ import pl.thelpy.feature.rating.R
 import pl.thelpy.feature.rating.RatingDay
 import pl.thelpy.feature.rating.dayShortLabelRes
 import pl.thelpy.feature.rating.feelingLabel
+import pl.thelpy.feature.rating.polishPluralStringResource
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -221,7 +221,7 @@ private fun FeelingTag(
     ) {
         Text(text = feelingLabel(feeling.key), style = ThelpyTheme.typography.label, color = colors.textPrimary)
         Text(
-            text = pluralStringResource(R.plurals.rating_history_feeling_days, feeling.days, feeling.days),
+            text = polishPluralStringResource(R.plurals.rating_history_feeling_days, feeling.days, feeling.days),
             style = ThelpyTheme.typography.caption,
             color = colors.textSecondary,
         )

@@ -36,6 +36,7 @@ import pl.thelpy.core.designsystem.icon.ThelpyIcons
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.feature.onboarding.R
 import pl.thelpy.feature.onboarding.ui.OnboardingScaffold
+import pl.thelpy.feature.onboarding.ui.announced
 
 /**
  * P04 route (T-080): asks for the camera permission once per visit, then shows the [camera] preview in the frame.
@@ -136,6 +137,7 @@ internal fun QrScanScreen(
                     body = stringResource(R.string.onboarding_qr_denied_body),
                     actionLabel = stringResource(R.string.onboarding_qr_open_settings),
                     onAction = onOpenSettings,
+                    modifier = Modifier.announced(),
                 )
             }
         }

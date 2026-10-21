@@ -14,9 +14,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.core.testing.captureAllVariants
-import pl.thelpy.core.testing.captureLight
 
-/** SPEC §5.2 P10 states (+ P20 snackbar): `src/test/screenshots/today_<state>_<variant>.png`. */
+/**
+ * SPEC §5.2 P10 states (+ P20 snackbar), each light, dark and font scale 2 (T-081/T-082):
+ * `src/test/screenshots/today_<state>_<variant>.png`.
+ */
 @RunWith(AndroidJUnit4::class)
 class TodayScreenshotTest {
     @Before
@@ -33,23 +35,23 @@ class TodayScreenshotTest {
     fun noRating() = captureAllVariants("today_no_rating") { Today(TodayPreviewData.noRating) }
 
     @Test
-    fun rated() = captureLight("today_rated") { Today(TodayPreviewData.rated) }
+    fun rated() = captureAllVariants("today_rated") { Today(TodayPreviewData.rated) }
 
     @Test
-    fun learning() = captureLight("today_learning") { Today(TodayPreviewData.learning) }
+    fun learning() = captureAllVariants("today_learning") { Today(TodayPreviewData.learning) }
 
     @Test
-    fun singleWidget() = captureLight("today_single_widget") { Today(TodayPreviewData.singleWidget) }
+    fun singleWidget() = captureAllVariants("today_single_widget") { Today(TodayPreviewData.singleWidget) }
 
     @Test
-    fun sessionDay() = captureLight("today_session_day") { Today(TodayPreviewData.sessionDay) }
+    fun sessionDay() = captureAllVariants("today_session_day") { Today(TodayPreviewData.sessionDay) }
 
     /** P32: neutral banner, cards without actions. */
     @Test
     fun therapyEnded() = captureAllVariants("today_therapy_ended") { Today(TodayPreviewData.therapyEnded) }
 
     @Test
-    fun error() = captureLight("today_error") { Today(TodayUiState.Error) }
+    fun error() = captureAllVariants("today_error") { Today(TodayUiState.Error) }
 
     /** P20: P10 with the snackbar "Zapisano moment z 14:32" + "Opisz". */
     @Test

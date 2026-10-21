@@ -24,6 +24,7 @@ import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.core.model.Consents
 import pl.thelpy.feature.onboarding.R
 import pl.thelpy.feature.onboarding.ui.OnboardingScaffold
+import pl.thelpy.feature.onboarding.ui.announced
 
 /**
  * P07 route: owns the `POST_NOTIFICATIONS` request and the system-settings intent; the ViewModel stores the consents.
@@ -106,6 +107,7 @@ internal fun ConsentsScreen(
             if (content?.notificationsBlocked == true) {
                 ThelpyBanner(
                     text = stringResource(R.string.onboarding_consent_notifications_blocked),
+                    modifier = Modifier.announced(),
                     tone = BannerTone.Neutral,
                 )
                 ThelpyButton(

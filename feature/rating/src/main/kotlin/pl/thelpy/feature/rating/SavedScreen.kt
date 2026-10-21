@@ -162,6 +162,7 @@ internal fun SavedScreen(
                     text = stringResource(R.string.rating_week_title),
                     style = ThelpyTheme.typography.titleSmall,
                     color = colors.textPrimary,
+                    modifier = Modifier.semantics { heading() },
                 )
                 MoodHistory(days = weekDays(state.week), mode = MoodHistoryMode.Week)
             }

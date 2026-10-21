@@ -10,10 +10,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.core.testing.captureAllVariants
-import pl.thelpy.core.testing.captureLight
 import pl.thelpy.core.testing.fakes.repository.TestData
 
-/** SPEC §5.2 P28 states: `src/test/screenshots/help_<state>_<variant>.png`. */
+/** SPEC §5.2 P28 states, each light, dark and font scale 2: `src/test/screenshots/help_<state>_<variant>.png`. */
 @RunWith(AndroidJUnit4::class)
 class HelpScreenshotTest {
     @Before
@@ -35,7 +34,7 @@ class HelpScreenshotTest {
 
     /** The list could not be read: 112 only. */
     @Test
-    fun error() = captureLight("help_error") { Help(HelpUiState.Error) }
+    fun error() = captureAllVariants("help_error") { Help(HelpUiState.Error) }
 
     @Composable
     private fun Help(state: HelpUiState) {
