@@ -9,10 +9,17 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -188,6 +195,60 @@ class ContentComponentsTest {
         composeRule.onNodeWithText("Czat: 116sos.pl").assertTouchTargetAtLeast48dp().performClick()
         assertEquals(1, calls)
         assertEquals(1, chats)
+    }
+
+    @Test
+    fun helplineRow_isOneHeadingStop_buttonsStaySeparateLabelledActions() {
+        composeRule.setContent {
+            ThelpyTheme {
+                HelplineRow(
+                    name = "Kryzysowy Telefon Zaufania dla dorosłych",
+                    number = "116 123",
+                    availability = "Bezpłatny i anonimowy",
+                    chatLabel = "116sos.pl",
+                    onCall = {},
+                )
+            }
+        }
+        // One merged stop, read in order: name, number, availability; it is the row's only heading.
+        val info = composeRule.onNode(hasText("116 123") and isHeading())
+        assertEquals(
+            listOf("Kryzysowy Telefon Zaufania dla dorosłych", "116 123", "Bezpłatny i anonimowy"),
+            info.fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text },
+        )
+        info.assert(hasClickAction().not())
+        composeRule.onAllNodes(isHeading()).assertCountEquals(1)
+        composeRule.onAllNodesWithText("116 123").assertCountEquals(1)
+        composeRule.onAllNodesWithText("Bezpłatny i anonimowy").assertCountEquals(1)
+
+        val button = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        composeRule
+            .onNodeWithContentDescription("Zadzwoń pod numer 116 123")
+            .assert(button)
+            .assertHasClickAction()
+            .assert(isHeading().not())
+            .assertTouchTargetAtLeast48dp()
+        composeRule
+            .onNode(hasText("Czat: 116sos.pl") and button)
+            .assertHasClickAction()
+            .assert(isHeading().not())
+            .assertTouchTargetAtLeast48dp()
+    }
+
+    @Test
+    fun helplineRow_withoutAvailability_readsNameAndNumber() {
+        composeRule.setContent {
+            ThelpyTheme { HelplineRow(name = "Numer alarmowy", number = "112", emphasized = true, onCall = {}) }
+        }
+        assertEquals(
+            listOf("Numer alarmowy", "112"),
+            composeRule
+                .onNode(hasText("Numer alarmowy") and isHeading())
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .map { it.text },
+        )
+        composeRule.onNodeWithContentDescription("Zadzwoń pod numer 112").assertHasClickAction()
     }
 
     @Test
