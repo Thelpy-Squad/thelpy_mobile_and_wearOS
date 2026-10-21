@@ -13,6 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -175,9 +178,11 @@ private fun ConsentsSection(
             onCheckedChange = actions.onNotificationsChange,
         )
         if (state.notificationsBlocked) {
+            // Appears after the system refused the permission: announced, not only shown.
             ThelpyBanner(
                 text = stringResource(R.string.settings_consent_notifications_blocked),
                 tone = BannerTone.Neutral,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
             ThelpyButton(
                 text = stringResource(R.string.settings_open_system_settings),
@@ -251,7 +256,11 @@ private fun SecuritySection(
             onCheckedChange = { onEvent(ProfileEvent.AppLockChanged(it)) },
         )
         if (state.appLockEnabled && !state.deviceLockSet) {
-            ThelpyBanner(text = stringResource(R.string.settings_app_lock_no_device_lock), tone = BannerTone.Neutral)
+            ThelpyBanner(
+                text = stringResource(R.string.settings_app_lock_no_device_lock),
+                tone = BannerTone.Neutral,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
             ThelpyButton(
                 text = stringResource(R.string.settings_set_device_lock),
                 onClick = actions.onOpenSecuritySettings,

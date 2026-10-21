@@ -2,6 +2,9 @@ package pl.thelpy.feature.notes
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -10,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -78,5 +83,38 @@ class NotesScreenTest {
         composeRule.onNodeWithText("Lista momentów").assertExists()
         composeRule.onNodeWithText("Archiwum").performClick()
         assertEquals(NotesEvent.TabSelected(NotesTab.ARCHIVE), events.last())
+    }
+
+    /** T-081: at font scale 2 the sub-tabs scroll instead of breaking "Momenty" / "Archiwum" mid-word. */
+    @Test
+    fun subTabs_atDoubleFontScale_keepEveryLabelOnOneLine() {
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                ThelpyTheme {
+                    NotesScreen(
+                        state = NotesPreviewData.empty,
+                        onEvent = { events += it },
+                        onOpenHelp = {},
+                        onOpenProfile = {},
+                        onOpenArchivedCycle = {},
+                        onOpenSessionPreview = {},
+                        momentsContent = {},
+                    )
+                }
+            }
+        }
+
+        listOf("Notatka", "Momenty", "Archiwum").forEach { label ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule
+                .onNodeWithText(label, useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult]
+                .action
+                ?.invoke(layouts)
+            assertEquals("$label wraps", 1, layouts.single().lineCount)
+        }
+        composeRule.onNodeWithText("Notatka").assertIsSelected()
     }
 }

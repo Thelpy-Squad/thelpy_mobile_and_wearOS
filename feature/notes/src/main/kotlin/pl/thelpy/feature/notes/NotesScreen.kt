@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabIndicatorScope
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -224,30 +227,53 @@ private fun NotesTabs(
     val colors = ThelpyTheme.colors
     val selectedIndex = tabs.indexOf(selected).coerceAtLeast(0)
     val label = stringResource(R.string.notes_tabs_label)
-    SecondaryTabRow(
-        selectedTabIndex = selectedIndex,
-        modifier = modifier.semantics { contentDescription = label },
-        containerColor = colors.background,
-        contentColor = colors.textPrimary,
-        indicator = {
-            TabRowDefaults.SecondaryIndicator(
-                modifier = Modifier.tabIndicatorOffset(selectedIndex, matchContentSize = false),
-                color = colors.primary,
-            )
-        },
-        divider = {},
-    ) {
+    val rowModifier = modifier.semantics { contentDescription = label }
+    val indicator: @Composable TabIndicatorScope.() -> Unit = {
+        TabRowDefaults.SecondaryIndicator(
+            modifier = Modifier.tabIndicatorOffset(selectedIndex, matchContentSize = false),
+            color = colors.primary,
+        )
+    }
+    val tabItems: @Composable () -> Unit = {
         tabs.forEach { tab ->
             Tab(
                 selected = tab == selected,
                 onClick = { onSelect(tab) },
                 selectedContentColor = colors.primary,
                 unselectedContentColor = colors.textSecondary,
-                text = { Text(text = stringResource(tab.labelRes()), style = ThelpyTheme.typography.label) },
+                text = {
+                    Text(text = stringResource(tab.labelRes()), style = ThelpyTheme.typography.label, maxLines = 1)
+                },
             )
         }
     }
+    // Equal-width tabs would break "Momenty" / "Archiwum" mid-word with large text: scroll instead (T-081).
+    if (LocalDensity.current.fontScale >= SCROLLABLE_TABS_FONT_SCALE) {
+        SecondaryScrollableTabRow(
+            selectedTabIndex = selectedIndex,
+            modifier = rowModifier,
+            containerColor = colors.background,
+            contentColor = colors.textPrimary,
+            edgePadding = ThelpyTheme.spacing.screenHorizontal,
+            indicator = indicator,
+            divider = {},
+            tabs = tabItems,
+        )
+    } else {
+        SecondaryTabRow(
+            selectedTabIndex = selectedIndex,
+            modifier = rowModifier,
+            containerColor = colors.background,
+            contentColor = colors.textPrimary,
+            indicator = indicator,
+            divider = {},
+            tabs = tabItems,
+        )
+    }
 }
+
+/** Font scale from which the sub-tabs scroll instead of sharing the width equally. */
+private const val SCROLLABLE_TABS_FONT_SCALE = 1.5f
 
 private fun NotesTab.labelRes(): Int =
     when (this) {

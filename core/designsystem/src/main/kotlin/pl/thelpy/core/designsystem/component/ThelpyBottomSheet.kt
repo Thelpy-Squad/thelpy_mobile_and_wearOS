@@ -16,6 +16,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
@@ -78,7 +80,12 @@ public fun ThelpyBottomSheetContent(
         verticalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.l),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.xs)) {
-            Text(text = title, style = ThelpyTheme.typography.title, color = colors.textPrimary)
+            Text(
+                text = title,
+                style = ThelpyTheme.typography.title,
+                color = colors.textPrimary,
+                modifier = Modifier.semantics { heading() },
+            )
             if (subtitle != null) {
                 Text(text = subtitle, style = ThelpyTheme.typography.body, color = colors.textSecondary)
             }

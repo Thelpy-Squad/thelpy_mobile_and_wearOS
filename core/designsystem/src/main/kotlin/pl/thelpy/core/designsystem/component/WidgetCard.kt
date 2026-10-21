@@ -13,6 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import pl.thelpy.core.designsystem.R
 import pl.thelpy.core.designsystem.icon.ThelpyIcons
@@ -40,7 +42,9 @@ public fun WidgetCard(
             modifier = Modifier.padding(ThelpyTheme.spacing.cardPadding),
             verticalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.m),
         ) {
+            // Title and meta are one stop and a heading, so TalkBack users can jump between the cards.
             Row(
+                modifier = Modifier.semantics(mergeDescendants = true) { heading() },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.m),
             ) {

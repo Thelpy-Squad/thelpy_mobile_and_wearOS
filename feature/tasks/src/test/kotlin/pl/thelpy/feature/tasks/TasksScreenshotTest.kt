@@ -9,7 +9,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.core.testing.captureAllVariants
-import pl.thelpy.core.testing.captureLight
 import pl.thelpy.feature.tasks.task.TaskPreviewData
 import pl.thelpy.feature.tasks.task.TaskScreen
 import pl.thelpy.feature.tasks.task.TaskUiState
@@ -36,7 +35,7 @@ class TasksScreenshotTest {
 
     @Test
     fun therapyAllDone() =
-        captureLight(
+        captureAllVariants(
             "therapy_all_done",
         ) { ThelpyTheme { TherapyScreen(state = TherapyPreviewData.allDone, onEvent = {}) } }
 
@@ -48,7 +47,7 @@ class TasksScreenshotTest {
 
     @Test
     fun therapyWaiting() =
-        captureLight(
+        captureAllVariants(
             "therapy_waiting",
         ) { ThelpyTheme { TherapyScreen(state = TherapyPreviewData.waiting, onEvent = {}) } }
 
@@ -66,7 +65,7 @@ class TasksScreenshotTest {
 
     @Test
     fun taskNotFound() =
-        captureLight("task_not_found") {
+        captureAllVariants("task_not_found") {
             ThelpyTheme { TaskScreen(state = TaskUiState.NotFound, onEvent = {}) }
         }
 }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notification accent = SPEC §3.1 `primary` token (light): calm green, never red. Keep in sync with ThelpyColors;
+         ThelpyNotifierTest checks it. -->
+    <color name="notification_accent">#2F5D4A</color>
+</resources>

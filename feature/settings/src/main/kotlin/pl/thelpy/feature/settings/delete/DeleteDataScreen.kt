@@ -10,7 +10,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -84,7 +87,11 @@ internal fun DeleteDataScreen(
             color = ThelpyTheme.colors.textPrimary,
         )
         if (content.serverFailed) {
-            ThelpyBanner(text = stringResource(R.string.settings_delete_server_failed), tone = BannerTone.Neutral)
+            ThelpyBanner(
+                text = stringResource(R.string.settings_delete_server_failed),
+                tone = BannerTone.Neutral,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
         Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
             ThelpyButton(
@@ -118,6 +125,7 @@ internal fun DeleteDataScreen(
                 text = stringResource(R.string.settings_delete_deleting),
                 style = ThelpyTheme.typography.bodySmall,
                 color = ThelpyTheme.colors.textSecondary,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
     }
@@ -126,7 +134,13 @@ internal fun DeleteDataScreen(
 @Composable
 private fun Consequence(text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.s)) {
-        Text(text = BULLET, style = ThelpyTheme.typography.body, color = ThelpyTheme.colors.textSecondary)
+        // The bullet is visual only; TalkBack would otherwise read "•" as its own item.
+        Text(
+            text = BULLET,
+            style = ThelpyTheme.typography.body,
+            color = ThelpyTheme.colors.textSecondary,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
         Text(text = text, style = ThelpyTheme.typography.body, color = ThelpyTheme.colors.textPrimary)
     }
 }
