@@ -1,5 +1,7 @@
 package pl.thelpy.feature.onboarding.navigation
 
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -12,8 +14,7 @@ import pl.thelpy.feature.onboarding.consents.ConsentsScreenRoute
 import pl.thelpy.feature.onboarding.learning.LearningScreenRoute
 import pl.thelpy.feature.onboarding.link.LinkScreenRoute
 import pl.thelpy.feature.onboarding.linked.LinkedScreenRoute
-import pl.thelpy.feature.onboarding.qr.QrScanScreen
-import pl.thelpy.feature.onboarding.qr.QrScanState
+import pl.thelpy.feature.onboarding.qr.QrScanScreenRoute
 import pl.thelpy.feature.onboarding.watch.WatchScreenRoute
 import pl.thelpy.feature.onboarding.welcome.WelcomeScreen
 
@@ -85,6 +86,9 @@ public fun NavGraphBuilder.onboardingGraph(
     }
 }
 
+/** Key in P03's back stack entry under which P04 hands over a scanned link code (T-080). */
+private const val SCANNED_CODE_KEY = "scannedLinkCode"
+
 /** P01–P05 (T-031): welcome, disclaimer, linking. */
 private fun NavGraphBuilder.linkScreens(
     navController: NavController,
@@ -103,6 +107,9 @@ private fun NavGraphBuilder.linkScreens(
     composable<LinkRoute> { entry ->
         // After an expired session P03 is the only screen: no back arrow, system back leaves the app.
         val sessionExpired = entry.toRoute<LinkRoute>().sessionExpired
+        val scannedCode by entry.savedStateHandle
+            .getStateFlow<String?>(SCANNED_CODE_KEY, null)
+            .collectAsStateWithLifecycle()
         LinkScreenRoute(
             onBack = if (sessionExpired) null else ({ navController.popBackStack() }),
             onScanQr = { navController.navigate(QrScanRoute) { launchSingleTop = true } },
@@ -112,15 +119,19 @@ private fun NavGraphBuilder.linkScreens(
                     popUpTo<OnboardingGraph> { inclusive = false }
                 }
             },
+            scannedCode = scannedCode,
+            onScannedCodeClear = { entry.savedStateHandle[SCANNED_CODE_KEY] = null },
         )
     }
     composable<QrScanRoute> {
-        // Camera, decoding and the permission flow come with T-080; until then only the manual path works.
-        QrScanScreen(
-            state = QrScanState.Scanning,
+        // A scanned code goes back to P03, which links it like a typed one (same errors, same loading state).
+        QrScanScreenRoute(
             onBack = { navController.popBackStack() },
             onEnterCode = { navController.popBackStack() },
-            onOpenSettings = {},
+            onCodeScan = { code ->
+                navController.previousBackStackEntry?.savedStateHandle?.set(SCANNED_CODE_KEY, code)
+                navController.popBackStack()
+            },
         )
     }
     composable<LinkedRoute> {

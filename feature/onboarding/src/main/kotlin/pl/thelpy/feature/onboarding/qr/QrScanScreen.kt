@@ -1,6 +1,8 @@
 package pl.thelpy.feature.onboarding.qr
 
 import android.content.res.Configuration
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -11,12 +13,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import pl.thelpy.core.designsystem.component.EmptyState
 import pl.thelpy.core.designsystem.component.ThelpyButton
 import pl.thelpy.core.designsystem.component.ThelpyButtonVariant
@@ -26,9 +38,64 @@ import pl.thelpy.feature.onboarding.R
 import pl.thelpy.feature.onboarding.ui.OnboardingScaffold
 
 /**
- * P04 Skanowanie QR (SPEC §5.2). Until T-080 adds CameraX + decoding, the route always shows [QrScanState.Scanning]
- * with an empty frame ([cameraPreview] is the slot for the preview) and "Wpisz kod ręcznie" ([onEnterCode]) is the way
- * back to P03.
+ * P04 route (T-080): asks for the camera permission once per visit, then shows the [camera] preview in the frame.
+ * [onCodeScan] fires once with the first link code read ([parseLinkCode]); linking itself happens on P03, exactly
+ * like a typed code. A refusal shows the calm denied state; the permission is checked again on every resume (the
+ * patient may come back from the system settings). "Wpisz kod ręcznie" ([onEnterCode]) is always available.
+ */
+@Composable
+internal fun QrScanScreenRoute(
+    onBack: () -> Unit,
+    onEnterCode: () -> Unit,
+    onCodeScan: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    camera: QrCamera = CameraXQrCamera,
+) {
+    val context = LocalContext.current
+    var permission by rememberSaveable { mutableStateOf(CameraPermission.initial(context.hasCameraPermission())) }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            permission = permission.afterRequest(granted)
+        }
+    LaunchedEffect(Unit) {
+        if (permission == CameraPermission.NotAsked) {
+            permission = CameraPermission.Asking
+            launcher.launch(CAMERA_PERMISSION)
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        permission = permission.afterResume(context.hasCameraPermission())
+    }
+    val currentOnCodeScan by rememberUpdatedState(onCodeScan)
+    // Several frames can hold the code before the screen is gone: report it once.
+    val reportOnce =
+        remember {
+            var reported = false
+            { code: String ->
+                if (!reported) {
+                    reported = true
+                    currentOnCodeScan(code)
+                }
+            }
+        }
+    QrScanScreen(
+        state = permission.screenState,
+        onBack = onBack,
+        onEnterCode = onEnterCode,
+        onOpenSettings = context::openAppSettings,
+        modifier = modifier,
+        cameraPreview = {
+            if (permission == CameraPermission.Granted) {
+                camera.Preview(onCodeScan = reportOnce, modifier = Modifier.matchParentSize())
+            }
+        },
+    )
+}
+
+/**
+ * P04 Skanowanie QR (SPEC §5.2): [cameraPreview] fills the rounded frame (empty until the camera may be used), a hint
+ * below; [QrScanState.PermissionDenied] explains calmly how to allow the camera. "Wpisz kod ręcznie" ([onEnterCode])
+ * goes back to P03 in every state.
  */
 @Composable
 internal fun QrScanScreen(

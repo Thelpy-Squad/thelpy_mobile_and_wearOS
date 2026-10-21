@@ -584,7 +584,11 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
 - Scope: CameraX preview + ZXing decode (analyzer), camera permission flow, denied state; parser for `thelpy://link?code=XXXXXX`
   and raw 6-char codes.
 - Acceptance:
-  - [ ] Parser tests; screenshots of states; on-device check `needs-human`.
+  - [x] Parser tests (`QrLinkCodeTest`: link URI + raw codes, decoding of ZXing-generated frames incl. row padding,
+        rotation, foreign QR, noise); permission flow + code hand-over with a fake camera (`QrScanScreenRouteTest`);
+        screenshots of states (scanning, permission denied).
+  - [ ] On-device check `needs-human`: real CameraX preview and decoding on a phone (back camera, permission dialog,
+        "Otwórz ustawienia" round trip, scanned code links like a typed one). Not possible on the JVM.
 
 ### T-081 Accessibility pass
 - Depends: M7-GATE
