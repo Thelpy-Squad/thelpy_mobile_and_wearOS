@@ -14,6 +14,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -114,22 +116,31 @@ internal fun FaceScreen(
     ) {
         StepDots(count = RATING_STEPS, current = 1)
         if (content != null && content.visibleSelection.isNotEmpty()) {
+            val labels = content.visibleSelection.map { feelingLabel(it) }
+            val summary = stringResource(R.string.rating_selected_feelings_summary, labels.joinToString(", "))
             Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
-                Text(
-                    text = stringResource(R.string.rating_selected_feelings),
-                    style = ThelpyTheme.typography.label,
-                    color = ThelpyTheme.colors.textSecondary,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(spacing.s),
-                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                // TalkBack reads the choice as one line; the chips are not checkboxes here (a tap goes back to P11),
+                // "Zmień uczucia" below is the accessible way back.
+                Column(
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = summary },
+                    verticalArrangement = Arrangement.spacedBy(spacing.s),
                 ) {
-                    content.visibleSelection.forEach { key ->
-                        EmotionChip(
-                            label = feelingLabel(key),
-                            selected = true,
-                            onClick = onBack,
-                        )
+                    Text(
+                        text = stringResource(R.string.rating_selected_feelings),
+                        style = ThelpyTheme.typography.label,
+                        color = ThelpyTheme.colors.textSecondary,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.s),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                    ) {
+                        labels.forEach { label ->
+                            EmotionChip(
+                                label = label,
+                                selected = true,
+                                onClick = onBack,
+                            )
+                        }
                     }
                 }
                 ThelpyButton(

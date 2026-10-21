@@ -32,6 +32,7 @@ import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.core.model.WidgetType
 import pl.thelpy.feature.onboarding.R
 import pl.thelpy.feature.onboarding.ui.OnboardingScaffold
+import pl.thelpy.feature.onboarding.ui.announced
 
 /** Test tag of one widget row of P05 (UI test: four widgets for persona P-27). */
 internal const val LINKED_WIDGET_ROW_TAG: String = "onboarding_linked_widget"
@@ -91,6 +92,7 @@ internal fun LinkedScreen(
                     body = stringResource(R.string.onboarding_error_network),
                     actionLabel = stringResource(R.string.onboarding_linked_retry),
                     onAction = { onEvent(LinkedEvent.Retry) },
+                    modifier = Modifier.announced(),
                 )
             }
 
@@ -128,6 +130,7 @@ private fun WidgetRow(
             modifier
                 .fillMaxWidth()
                 .testTag(LINKED_WIDGET_ROW_TAG)
+                .semantics(mergeDescendants = true) {}
                 .background(colors.surface, shape)
                 .border(ThelpyTheme.sizes.border, colors.outline, shape)
                 .padding(ThelpyTheme.spacing.cardPadding),

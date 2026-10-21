@@ -8,6 +8,8 @@
     <string name="rating_question_feelings">Co było dziś obecne?</string>
     <string name="rating_question_face">Jak oceniasz cały dzień?</string>
     <string name="rating_selected_feelings">Wybrane uczucia</string>
+    <!-- TalkBack summary of the chosen feelings on P12, e.g. "Wybrane uczucia: Spokój, Ulga". -->
+    <string name="rating_selected_feelings_summary">Wybrane uczucia: %1$s</string>
     <string name="rating_edit_feelings">Zmień uczucia</string>
     <string name="rating_saved">Zapisano ocenę na dziś</string>
     <string name="rating_week_title">Ostatnie 7 dni</string>

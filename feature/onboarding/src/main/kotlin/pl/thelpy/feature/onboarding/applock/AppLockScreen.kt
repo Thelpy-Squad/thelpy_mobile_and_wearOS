@@ -26,6 +26,7 @@ import pl.thelpy.core.designsystem.icon.ThelpyIcons
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.feature.onboarding.R
 import pl.thelpy.feature.onboarding.ui.OnboardingScaffold
+import pl.thelpy.feature.onboarding.ui.announced
 
 /** P08 route: checks whether the phone has a screen lock on every resume and opens the security settings. */
 @Composable
@@ -89,7 +90,11 @@ internal fun AppLockScreen(
             onCheckedChange = { onEvent(AppLockEvent.EnabledChanged(it)) },
         )
         if (content?.deviceLockSet == false) {
-            ThelpyBanner(text = stringResource(R.string.onboarding_app_lock_no_device_lock), tone = BannerTone.Neutral)
+            ThelpyBanner(
+                text = stringResource(R.string.onboarding_app_lock_no_device_lock),
+                modifier = Modifier.announced(),
+                tone = BannerTone.Neutral,
+            )
             ThelpyButton(
                 text = stringResource(R.string.onboarding_app_lock_set_device_lock),
                 onClick = onOpenSecuritySettings,

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,8 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -32,6 +32,7 @@ import pl.thelpy.core.designsystem.icon.ThelpyIcons
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.feature.onboarding.R
 import pl.thelpy.feature.onboarding.ui.OnboardingScaffold
+import pl.thelpy.feature.onboarding.ui.announced
 
 /** P06 route: [onNext] continues to P07 (also when the patient skips the watch for now). */
 @Composable
@@ -94,6 +95,7 @@ internal fun WatchScreen(
         )
         Text(
             text = stringResource(R.string.onboarding_watch_steps_title),
+            modifier = Modifier.semantics { heading() },
             style = ThelpyTheme.typography.titleSmall,
             color = colors.textPrimary,
         )
@@ -153,15 +155,16 @@ private fun PairingStep(
     modifier: Modifier = Modifier,
 ) {
     val colors = ThelpyTheme.colors
+    // One stop per step for TalkBack ("1 Sparuj zegarek…"); the badge grows with the font scale.
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.m),
         verticalAlignment = Alignment.Top,
     ) {
         Box(
             modifier =
                 Modifier
-                    .size(ThelpyTheme.sizes.chipHeight)
+                    .sizeIn(minWidth = ThelpyTheme.sizes.chipHeight, minHeight = ThelpyTheme.sizes.chipHeight)
                     .background(colors.surfaceMuted, ThelpyTheme.shapes.full),
             contentAlignment = Alignment.Center,
         ) {
@@ -187,7 +190,7 @@ private fun WatchStatus(
     state: WatchUiState,
     modifier: Modifier = Modifier,
 ) {
-    val statusModifier = modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    val statusModifier = modifier.announced()
     when (state) {
         WatchUiState.NotFound -> {
             ThelpyBanner(

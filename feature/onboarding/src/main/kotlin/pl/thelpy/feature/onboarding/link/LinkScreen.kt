@@ -10,9 +10,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -25,6 +23,7 @@ import pl.thelpy.core.designsystem.component.ThelpyButton
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.feature.onboarding.R
 import pl.thelpy.feature.onboarding.ui.OnboardingScaffold
+import pl.thelpy.feature.onboarding.ui.announced
 
 /**
  * P03 route: [onLink] fires once after a successful link; [onBack] `null` hides the back arrow. [scannedCode] is a code
@@ -116,7 +115,7 @@ internal fun LinkScreen(
         connectionMessage(error)?.let { message ->
             ThelpyBanner(
                 text = stringResource(message),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier.announced(),
                 tone = BannerTone.Neutral,
             )
         }
