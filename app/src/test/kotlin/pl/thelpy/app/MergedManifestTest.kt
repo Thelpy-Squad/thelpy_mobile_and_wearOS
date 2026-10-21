@@ -197,6 +197,8 @@ class MergedManifestTest {
                 // App lock (T-071, androidx.biometric).
                 "android.permission.USE_BIOMETRIC",
                 "android.permission.USE_FINGERPRINT",
+                // QR code on P04 (T-080): CameraX preview + analysis only, frames never stored or sent.
+                "android.permission.CAMERA",
             )
     }
 }
