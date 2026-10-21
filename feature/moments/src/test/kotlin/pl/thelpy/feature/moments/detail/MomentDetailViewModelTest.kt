@@ -19,6 +19,7 @@ import pl.thelpy.core.model.Moment
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.MomentStatus
 import pl.thelpy.core.model.PartOfDay
+import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.core.testing.MainDispatcherRule
 import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeMomentRepository
@@ -70,6 +71,7 @@ class MomentDetailViewModelTest {
             momentRepository = moments,
             sensorRepository = sensors,
             takeToSession = TakeToSession(notes, NoteCycleSync(config, notes, SessionCalendar(clock))),
+            configRepository = config,
             clock = clock,
         )
 
@@ -78,6 +80,38 @@ class MomentDetailViewModelTest {
             .first()
             ?.items
             .orEmpty()
+
+    @Test
+    fun afterTheTherapyEnded_theMomentIsReadOnlyAndActionsAreIgnored() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            config.configFlow.value = TestData.config.copy(therapyStatus = TherapyStatus.ENDED)
+            val viewModel = viewModel(described.id)
+            viewModel.uiState.test {
+                assertTrue(awaitContent().readOnly)
+                viewModel.effect.test {
+                    viewModel.onEvent(MomentDetailEvent.Edit)
+                    viewModel.onEvent(MomentDetailEvent.DeleteRequested)
+                    viewModel.onEvent(
+                        MomentDetailEvent.TakeToSessionChanged(added = true, sessionItemLabel = SESSION_LABEL),
+                    )
+                    expectNoEvents()
+                }
+                expectNoEvents()
+            }
+            assertEquals(
+                listOf(described.id, toDescribe.id),
+                moments.moments
+                    .first()
+                    .map { it.id }
+                    .sorted(),
+            )
+            assertFalse(
+                moments.moments
+                    .first()
+                    .first { it.id == described.id }
+                    .takeToSession,
+            )
+        }
 
     @Test
     fun describedMoment_showsItsContent() =

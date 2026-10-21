@@ -139,7 +139,7 @@ class DataHiltTest {
         assertNotNull(notesRepository)
         assertNotNull(momentRepository)
         assertNotNull(sensorRepository)
-        // One implementation behind both interfaces.
+        // One implementation behind both interfaces; it is also the sensor-data consent gate (D-045).
         assertEquals(sensorRepository::class, sensorBatchSink::class)
         assertEquals(WatchConnection.Disconnected, watchRepository.connection.value)
         assertEquals(LocalDate.of(2026, 3, 2), sessionCalendar.today())

@@ -1,13 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Placeholder screens (T-030); replaced by P29–P31 (T-073). -->
-    <string name="settings_placeholder_title">Ten ekran jeszcze powstaje</string>
-    <string name="settings_placeholder_body">Ekran %1$s</string>
-
     <string name="settings_title_profile">Profil i prywatność</string>
     <string name="settings_title_data_sent">Co jest wysyłane</string>
     <string name="settings_title_delete">Usuń wszystkie dane</string>
 
+    <!-- P29 Profil i prywatność -->
+    <string name="settings_profile_therapy_title">Terapia</string>
+    <string name="settings_profile_therapist">Połączono z: %1$s</string>
+    <string name="settings_profile_alias">Pseudonim nadany przez terapeutę: %1$s</string>
+    <string name="settings_profile_no_config">Ustawienia od terapeuty pojawią się po pierwszym połączeniu z serwerem.</string>
+    <string name="settings_therapy_ended">Terapia została zakończona. Twoje dane są tylko do odczytu.</string>
+    <string name="settings_profile_widgets_title">Widżety</string>
+    <string name="settings_profile_widgets_body">Widżety wybiera terapeuta. Wyłączenie widżetu ukrywa go, ale nie usuwa Twoich danych.</string>
+    <string name="settings_widget_moments">Momenty</string>
+    <string name="settings_widget_rating">Ocena dnia</string>
+    <string name="settings_widget_homework">Zadania domowe</string>
+    <string name="settings_widget_notes">Notes</string>
+    <string name="settings_profile_consents_title">Zgody</string>
+    <string name="settings_consent_notifications">Powiadomienia</string>
+    <string name="settings_consent_notifications_body">Przypomnienia o ocenie dnia i zadaniach. Na ekranie blokady nie widać ich treści.</string>
+    <string name="settings_consent_notifications_blocked">Powiadomienia są wyłączone w ustawieniach telefonu. Możesz je włączyć tam w każdej chwili.</string>
+    <string name="settings_open_system_settings">Otwórz ustawienia</string>
+    <string name="settings_consent_moment_counters">Liczniki momentów na serwerze</string>
+    <string name="settings_consent_moment_counters_body">Tylko liczba i pora dnia, bez treści; terapeuta widzi je w dniu sesji.</string>
+    <string name="settings_profile_watch_title">Zegarek</string>
+    <string name="settings_watch_connected">Połączono: %1$s</string>
+    <string name="settings_watch_disconnected">Zegarek nie jest teraz połączony. Sparuj go w aplikacji Galaxy Wearable i załóż na rękę.</string>
+    <string name="settings_consent_sensor_data">Dane z czujników</string>
+    <string name="settings_consent_sensor_data_body">Tętno i ruch z zegarka. Przetwarzane tylko na telefonie. Po wyłączeniu telefon przestaje zapisywać dane z zegarka.</string>
+    <string name="settings_moment_settings">Ustawienia momentów</string>
+    <string name="settings_profile_security_title">Bezpieczeństwo</string>
+    <string name="settings_app_lock">Odblokowanie przy otwarciu</string>
+    <string name="settings_app_lock_body">Odciskiem palca, twarzą albo blokadą ekranu telefonu. Także po 5 minutach w tle.</string>
+    <string name="settings_app_lock_no_device_lock">Telefon nie ma ustawionej blokady ekranu. Bez niej Thelpy nie poprosi o odblokowanie.</string>
+    <string name="settings_set_device_lock">Ustaw blokadę ekranu</string>
     <string name="settings_action_data_sent">Co jest wysyłane</string>
     <string name="settings_action_delete">Usuń wszystkie moje dane</string>
+
+    <!-- P30 Co jest wysyłane (SPEC §6) -->
+    <string name="settings_sent_stays_title">Zostaje na telefonie</string>
+    <string name="settings_sent_stays_body">Notatki, oceny samopoczucia, opisy momentów, dane z zegarka.</string>
+    <string name="settings_sent_server_title">Trafia na serwer</string>
+    <string name="settings_sent_server_body">Pseudonim nadany przez terapeutę, ustawienia widżetów, wykonane zadania, liczba momentów w porach dnia (bez treści).</string>
+    <string name="settings_sent_when_title">Kiedy widzi to terapeuta</string>
+    <string name="settings_sent_when_body">Tylko w dniu sesji. Notatkę widzi wyłącznie wtedy, gdy ją udostępnisz.</string>
+    <string name="settings_sent_history_title">Wysłano do tej pory</string>
+    <string name="settings_sent_history_empty">Z tego telefonu nic jeszcze nie zostało wysłane.</string>
+    <plurals name="settings_sent_history_tasks">
+        <item quantity="one">%d wykonane zadanie</item>
+        <item quantity="few">%d wykonane zadania</item>
+        <item quantity="many">%d wykonanych zadań</item>
+        <item quantity="other">%d wykonanego zadania</item>
+    </plurals>
+    <plurals name="settings_sent_history_counters">
+        <item quantity="one">Liczniki momentów z %d dnia</item>
+        <item quantity="few">Liczniki momentów z %d dni</item>
+        <item quantity="many">Liczniki momentów z %d dni</item>
+        <item quantity="other">Liczniki momentów z %d dnia</item>
+    </plurals>
+    <plurals name="settings_sent_history_notes">
+        <item quantity="one">%d udostępniona notatka</item>
+        <item quantity="few">%d udostępnione notatki</item>
+        <item quantity="many">%d udostępnionych notatek</item>
+        <item quantity="other">%d udostępnionej notatki</item>
+    </plurals>
+
+    <!-- P31 Usuń wszystkie dane -->
+    <string name="settings_delete_intro">Co się stanie:</string>
+    <string name="settings_delete_consequence_phone">Z telefonu znikną notatki, oceny samopoczucia, momenty i dane z zegarka.</string>
+    <string name="settings_delete_consequence_server">Serwer usunie Twój profil, wykonane zadania i liczniki momentów.</string>
+    <string name="settings_delete_consequence_link">Połączenie z terapeutą zostanie zakończone. Aby wrócić, potrzebny będzie nowy kod.</string>
+    <string name="settings_delete_confirm">Tego nie da się cofnąć. Usuniemy wszystkie dane z telefonu i z serwera.</string>
+    <string name="settings_delete_action">Usuń dane</string>
+    <string name="settings_delete_cancel">Anuluj</string>
+    <string name="settings_delete_deleting">Usuwamy dane…</string>
+    <string name="settings_delete_server_failed">Nie udało się połączyć z serwerem, więc nic nie zostało usunięte. Spróbuj ponownie za chwilę albo usuń dane tylko z tego telefonu.</string>
+    <string name="settings_delete_retry">Spróbuj ponownie</string>
+    <string name="settings_delete_local_only">Usuń tylko z telefonu</string>
 </resources>

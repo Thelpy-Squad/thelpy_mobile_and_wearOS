@@ -23,8 +23,10 @@ import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.NotesRepository
 import pl.thelpy.core.data.repository.OfflineFirstConfigRepository
 import pl.thelpy.core.data.repository.OfflineFirstTaskRepository
+import pl.thelpy.core.data.repository.OutboxSentDataRepository
 import pl.thelpy.core.data.repository.RatingRepository
 import pl.thelpy.core.data.repository.SensorRepository
+import pl.thelpy.core.data.repository.SentDataRepository
 import pl.thelpy.core.data.repository.SessionAuthTokenStore
 import pl.thelpy.core.data.repository.SessionRepository
 import pl.thelpy.core.data.repository.SettingsRepository
@@ -90,8 +92,12 @@ internal interface DataBindingsModule {
     @Binds
     fun sensorRepository(impl: LocalSensorRepository): SensorRepository
 
+    /** The repository is the single sensor-data consent gate (T-072, D-045). */
     @Binds
     fun sensorBatchSink(impl: LocalSensorRepository): SensorBatchSink
+
+    @Binds
+    fun sentDataRepository(impl: OutboxSentDataRepository): SentDataRepository
 
     @Binds
     fun watchRepository(impl: DefaultWatchRepository): WatchRepository

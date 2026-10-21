@@ -14,6 +14,7 @@ internal sealed interface DescribeMomentUiState {
     /**
      * @param tension relative tension −15…+15 min for the `TensionChart`, `null` without watch data for the moment.
      * @param feelings selected feeling keys (D-015), including keys the app no longer shows.
+     * @param readOnly the therapy ended (P32, T-074): the moment is shown without editing, with a neutral banner.
      */
     data class Content(
         val date: LocalDate,
@@ -25,6 +26,7 @@ internal sealed interface DescribeMomentUiState {
         val feelings: Set<String>,
         val takeToSession: Boolean,
         val saving: Boolean = false,
+        val readOnly: Boolean = false,
     ) : DescribeMomentUiState {
         /** Something to save: a description, a feeling or "Weź na sesję". */
         val canSave: Boolean get() = description.isNotBlank() || feelings.isNotEmpty() || takeToSession

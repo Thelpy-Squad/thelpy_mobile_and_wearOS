@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -17,11 +18,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.today
+import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.SensorRepository
 import pl.thelpy.core.data.repository.TakeToSession
 import pl.thelpy.core.model.Moment
 import pl.thelpy.core.model.MomentStatus
+import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.feature.moments.common.observeTension
 import pl.thelpy.feature.moments.detail.MomentDetailUiState.Content
 import java.time.Clock
@@ -29,7 +32,8 @@ import javax.inject.Inject
 
 /**
  * P18: one moment with its tension chart, description and feelings (all local). "Weź na sesję" is saved at once;
- * "Usuń" removes the moment after a confirmation, which also takes it out of its bucket count (SPEC §7.1).
+ * "Usuń" removes the moment after a confirmation, which also takes it out of its bucket count (SPEC §7.1). After the
+ * therapy ended (P32) the moment is shown read-only and every action is ignored.
  */
 @HiltViewModel
 internal class MomentDetailViewModel
@@ -39,6 +43,7 @@ internal class MomentDetailViewModel
         private val momentRepository: MomentRepository,
         sensorRepository: SensorRepository,
         private val takeToSession: TakeToSession,
+        configRepository: ConfigRepository,
         private val clock: Clock,
     ) : ViewModel() {
         /** Route argument of `MomentDetailRoute(momentId)`. */
@@ -57,8 +62,20 @@ internal class MomentDetailViewModel
 
         private val tension: Flow<List<Float>?> = sensorRepository.observeTension(moment.map { it?.startedAt })
 
+        /** P32: after the therapy ended the patient's data is read-only (T-074). */
+        private val readOnly: Flow<Boolean> =
+            configRepository.config.map { it?.therapyStatus == TherapyStatus.ENDED }.distinctUntilChanged()
+
+        private val actionState: Flow<Pair<Boolean, Boolean>> = combine(confirmingDelete, busy, ::Pair)
+
         val uiState: StateFlow<MomentDetailUiState> =
-            combine(moment, tension, confirmingDelete, busy, deleted) { moment, tension, confirming, busy, deleted ->
+            combine(
+                moment,
+                tension,
+                actionState,
+                deleted,
+                readOnly,
+            ) { moment, tension, (confirming, busy), deleted, readOnly ->
                 if (deleted) {
                     MomentDetailUiState.Loading
                 } else if (moment == null) {
@@ -75,15 +92,16 @@ internal class MomentDetailViewModel
                         feelings = moment.feelings,
                         takeToSession = moment.takeToSession,
                         described = moment.status == MomentStatus.DESCRIBED,
-                        confirmingDelete = confirming,
+                        confirmingDelete = confirming && !readOnly,
                         busy = busy,
+                        readOnly = readOnly,
                     )
                 }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), MomentDetailUiState.Loading)
 
         fun onEvent(event: MomentDetailEvent) {
             val content = uiState.value as? Content ?: return
-            if (content.busy) return
+            if (content.busy || content.readOnly) return
             when (event) {
                 MomentDetailEvent.Edit -> {
                     viewModelScope.launch { effects.send(MomentDetailEffect.OpenEdit(momentId)) }

@@ -81,7 +81,8 @@ internal class MockSensorControls
 
 /**
  * Instead of simulating the learning period (SPEC §10.3): seeds the simulator's resting baseline and moves the start of
- * the learning period back so that it has ended today. Mock flavor only.
+ * the learning period back so that it has ended today. Playing a scenario from the debug menu also turns on the
+ * "Dane z czujników" consent, without which the phone stores no watch data (T-073). Mock flavor only.
  */
 internal suspend fun prepareSimulatedDetection(
     sensorRepository: SensorRepository,
@@ -98,6 +99,7 @@ internal suspend fun prepareSimulatedDetection(
     val ended = clock.today().minusDays(days)
     settingsRepository.update { settings ->
         val start = settings.learningStartDate
-        if (start != null && !start.isAfter(ended)) settings else settings.copy(learningStartDate = ended)
+        val learned = if (start != null && !start.isAfter(ended)) settings else settings.copy(learningStartDate = ended)
+        learned.copy(consents = learned.consents.copy(sensorData = true))
     }
 }

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -22,6 +23,7 @@ import pl.thelpy.core.data.repository.SensorRepository
 import pl.thelpy.core.data.repository.SettingsRepository
 import pl.thelpy.core.model.Moment
 import pl.thelpy.core.model.MomentStatus
+import pl.thelpy.core.model.TherapyStatus
 import java.time.Clock
 import java.time.LocalDate
 import javax.inject.Inject
@@ -36,7 +38,7 @@ internal class MomentListViewModel
     constructor(
         momentRepository: MomentRepository,
         settingsRepository: SettingsRepository,
-        configRepository: ConfigRepository,
+        private val configRepository: ConfigRepository,
         sensorRepository: SensorRepository,
         private val clock: Clock,
     ) : ViewModel() {
@@ -89,11 +91,15 @@ internal class MomentListViewModel
             }
         }
 
+        /** A moment to describe opens P16, any other P18; after the therapy ended (P32) always the read-only P18. */
         private fun openMoment(id: String) {
             val content = uiState.value as? MomentListUiState.Content ?: return
             val item = content.days.firstNotNullOfOrNull { day -> day.moments.firstOrNull { it.id == id } } ?: return
-            val effect = if (item.toDescribe) MomentListEffect.OpenDescribe(id) else MomentListEffect.OpenDetail(id)
-            viewModelScope.launch { effects.send(effect) }
+            viewModelScope.launch {
+                val ended = configRepository.config.first()?.therapyStatus == TherapyStatus.ENDED
+                val describe = item.toDescribe && !ended
+                effects.send(if (describe) MomentListEffect.OpenDescribe(id) else MomentListEffect.OpenDetail(id))
+            }
         }
 
         internal companion object {
