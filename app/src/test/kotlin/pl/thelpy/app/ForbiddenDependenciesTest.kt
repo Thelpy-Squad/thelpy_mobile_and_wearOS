@@ -9,7 +9,8 @@ import java.io.File
  * T-075 / CLAUDE.md "No analytics, crash reporting or tracking SDKs" and "No Google Play Services dependencies" (except
  * `play-services-wearable` with its transitive `-base`, `-basement`, `-tasks`) and "No AI/ML in the app": checks the
  * resolved runtime dependencies of the variant under test. `app/build.gradle.kts` writes them (`group:module:version`,
- * one per line) and passes the file as `thelpy.runtimeModules`. Plain JUnit, so it also runs for release:
+ * one per line) and passes the file as `thelpy.runtimeModules`. Plain JUnit, so it also runs for release: in the gate on
+ * `remoteReleaseCheck` through `:app:checkReleaseBuild` (T-083), by hand e.g.
  * `./gradlew :app:testRemoteReleaseUnitTest --tests '*ForbiddenDependenciesTest*' -Pthelpy.baseUrl=https://example.invalid/`.
  */
 class ForbiddenDependenciesTest {

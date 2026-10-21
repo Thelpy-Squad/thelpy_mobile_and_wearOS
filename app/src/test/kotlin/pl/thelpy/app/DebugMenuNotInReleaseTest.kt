@@ -8,7 +8,9 @@ import java.io.File
 /**
  * T-028: the debug menu exists only in the `debug` source set, so release builds contain no debug menu class, no
  * clock override and no launcher entry. Checks every source set that goes into a release variant (code and
- * manifests); comments may mention the classes.
+ * manifests); comments may mention the classes. Runs on the debug variants and, through `:app:checkReleaseBuild`
+ * (T-083), on `remoteReleaseCheck`, whose `releaseCheck` source sets are rooted at `src/release` / `src/remoteRelease`.
+ * `ReleaseHasNoDebugMenuTest` (`src/testRelease`) checks the compiled release variant itself.
  */
 class DebugMenuNotInReleaseTest {
     private val src: File = listOf(File("src"), File("app/src")).first { File(it, "main").isDirectory }

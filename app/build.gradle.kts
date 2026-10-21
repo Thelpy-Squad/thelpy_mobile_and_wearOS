@@ -195,18 +195,32 @@ tasks.named { it == "preRemoteReleaseBuild" }.configureEach {
 }
 
 // T-083: release-specific unit tests on the check variant; every other test already runs on mockDebug/remoteDebug.
+// The privacy guards (T-028, T-065, T-075, PRIVACY_AUDIT N-6) run here too, so a release-only regression (a dependency
+// added for release, debug code reaching a release source set) fails the gate; their debug-variant runs stay.
 val releaseCheckTests =
     listOf(
         "pl.thelpy.app.MergedManifestTest",
         "pl.thelpy.app.ReleaseHasNoDebugExportTest",
         "pl.thelpy.app.BuildConfigTest",
+        "pl.thelpy.app.ForbiddenDependenciesTest",
+        "pl.thelpy.app.DebugMenuNotInReleaseTest",
+        "pl.thelpy.app.ReleaseHasNoDebugMenuTest",
     )
 tasks.withType<Test>().named { it == "testRemoteReleaseCheckUnitTest" }.configureEach {
-    filter { releaseCheckTests.forEach(::includeTestsMatching) }
+    val expectedClasses = releaseCheckTests.toList()
+    val junitXml = reports.junitXml.outputLocation
+    filter { expectedClasses.forEach(::includeTestsMatching) }
+    // A renamed or moved test class must not silently drop out of the release check.
+    doLast {
+        val results = junitXml.get().asFile
+        val missing = expectedClasses.filterNot { File(results, "TEST-$it.xml").isFile }
+        check(missing.isEmpty()) { "Release check tests did not run on remoteReleaseCheck: $missing" }
+    }
 }
 
 // T-083: the gate's release check, no Gradle properties needed. Builds the R8-minified, resource-shrunk
-// remoteReleaseCheck APK and checks its native libraries, R8 output, size, lint-vital findings and merged manifest.
+// remoteReleaseCheck APK and checks its native libraries, R8 output, size, lint-vital findings, merged manifest and the
+// release privacy guards (runtime dependency tree, no debug menu or debug export in release).
 // The shippable remoteRelease keeps requiring -Pthelpy.baseUrl (D-006).
 tasks.register("checkReleaseBuild") {
     group = "verification"
