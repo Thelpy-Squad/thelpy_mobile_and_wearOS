@@ -17,6 +17,7 @@ import pl.thelpy.convention.configureWearCompose
 import pl.thelpy.convention.lib
 import pl.thelpy.convention.libs
 import pl.thelpy.convention.pluginId
+import pl.thelpy.convention.signing.configureDebugSigning
 
 /**
  * `:wear` only (W-001): the Galaxy Watch app. Compose for Wear OS, Hilt (KSP), kotlinx.serialization, JVM tests
@@ -46,6 +47,9 @@ class WearApplicationConventionPlugin : Plugin<Project> {
                     create(SIM_FLAVOR) { dimension = FLAVOR_DIMENSION }
                     create(SAMSUNG_FLAVOR) { dimension = FLAVOR_DIMENSION }
                 }
+
+                // Debug builds share one certificate with :app when thelpy.debugKeystore is set (W-002).
+                configureDebugSigning(this)
 
                 lint {
                     configureThelpyLint(this)

@@ -10,6 +10,7 @@ import pl.thelpy.convention.configureThelpyLint
 import pl.thelpy.convention.libs
 import pl.thelpy.convention.pluginId
 import pl.thelpy.convention.release.configureReleaseBuild
+import pl.thelpy.convention.signing.configureDebugSigning
 
 /** `:app` only. Product flavors live here and nowhere else (CLAUDE.md, SPEC §2.2). */
 class AndroidApplicationConventionPlugin : Plugin<Project> {
@@ -40,6 +41,8 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
 
                 // release (R8 full mode, resource shrinking, optional signing) + check-only releaseCheck (T-083).
                 configureReleaseBuild(this)
+                // Debug builds share one certificate with :wear when thelpy.debugKeystore is set (W-002).
+                configureDebugSigning(this)
 
                 // lintMockDebug in :app also covers library modules (SPEC §2.2).
                 lint {
