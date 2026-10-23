@@ -16,7 +16,7 @@ watch on Wi-Fi at the same time, always pass the serial: `export ANDROID_SERIAL=
 >    must print `MATCH`, otherwise the watch never reaches the phone.
 > 3. Install both apps: [S-2](#s-2-install-both-apps), then work down the list from W-001.
 
-Order: S-1 → S-2 → W-001 … W-012 (per-feature checks) → B-1 (24 h battery, watch #2) → E-1 (end-to-end with the
+Order: S-1 → S-2 → W-001 … W-012, W-014 (per-feature checks) → B-1 (24 h battery, watch #2) → E-1 (end-to-end with the
 phone). Record each result (date, watch, build, pass/fail, notes) in the W-014 report.
 
 ## S-1 One-time watch setup
@@ -260,6 +260,35 @@ Pass: all seven steps as described, both flavors where the `.aar` exists. Fail: 
 (`adb logcat -b crash`, a missing class or serializer means a keep rule is missing: add it to `wear/proguard-rules.pro`
 or `wear/proguard-samsung.pro` with the task id), any sensor value or Thelpy log line in the capture, "Czeka na
 wysłanie" not returning to 0 with the phone nearby, or the queue not empty after the delete.
+
+## W-014 Review fixes (marks during a backlog, refused start, phone return)
+
+Behaviour changed after the final review (D-075…D-081). Watch #1 with `simDebug` (or `samsungDebug`), phone with
+`remoteDebug`, both signed with the shared debug key (W-002); `./scripts/wear-device.sh logs` running.
+
+1. **Mark during a big backlog confirms within ~1 s.** Collection on, phone Bluetooth off for ≥ 1 h ("Czeka na
+   wysłanie" ≥ 60; for a quicker run set the debug interval to 1 min and wait 30 min). Turn Bluetooth on and, as soon
+   as "Czeka na wysłanie" starts to drop (a backlog flush is running), tap the "Oznacz moment" tile.
+   - See: vibration and "Zapisano moment" within ~1 s of the tap (it no longer waits for the backlog); the phone's
+     `adb -s <phone> logcat | grep -i -E "WearSensor|moment-mark"` shows the `/thelpy/moment-mark` message within a
+     few seconds, while batches keep arriving; the mark appears once under Momenty. "Czeka na wysłanie" keeps
+     dropping and the collection goes on (no gap of minutes in the IBI timestamps of the batches made meanwhile).
+   - Fail: a blank tile screen or a confirmation that comes only after the backlog was sent.
+2. **A refused start does not crash.** Settings → Apps → Thelpy → Permissions: revoke the sensor (heart rate /
+   body sensors) permission while **Zbieraj dane** is on, then `adb -s <watch> reboot` (the boot receiver restores the
+   collection) and, separately, `adb -s <watch> shell am start-foreground-service -n
+   pl.thelpy.app/pl.thelpy.wear.service.SensingService`.
+   - See: no crash (`adb -s <watch> logcat -b crash -d` has no `did not then call Service.startForeground` /
+     `ForegroundServiceDidNotStartInTimeException` for `pl.thelpy.app`); the notification may flash and disappears; the
+     status screen shows "Brak zgody na czujniki". Grant the permission again: collection starts.
+   - Fail: any crash entry for `pl.thelpy.app`.
+3. **A queued mark goes out when the phone returns.** **Zbieraj dane** off, phone Bluetooth off, open Thelpy, tap
+   "Oznacz moment" ("Czeka na wysłanie: 1"), leave the app (do not reopen it). Turn the phone's Bluetooth on.
+   - See: within ~30 s of the watch reconnecting (the Wear OS app shows it connected) the phone logs the
+     `/thelpy/moment-mark` message and lists the mark with its original time; reopening the watch app shows
+     "Czeka na wysłanie: 0". Nothing is polled meanwhile (battery stats show no wakeups from Thelpy while waiting).
+   - Fail: the mark arrives only after the watch app is opened again. (If the system killed the watch app's
+     process meanwhile, the mark goes with the next open or collection start: note it, not a failure.)
 
 ## B-1 24 h battery test (watch #2)
 
