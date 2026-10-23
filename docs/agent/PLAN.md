@@ -688,14 +688,14 @@ sends pending batches together every 5 minutes (`WearConfig.sendIntervalMinutes`
   `EdaSample.status: Int? = null`, `Ack(batchId)`, `WearPaths`, phone literals replaced, golden fixtures in
   `contracts/wear/`.
 - Acceptance:
-  - [ ] Phone and watch tests decode/encode the same fixtures; phone gate green.
+  - [x] Phone and watch tests decode/encode the same fixtures; phone gate green. (phone side W-003; `:wear` encode test in W-006)
 
 ### W-004 Phone: capability and connection state
 - Depends: W-003
 - Scope: remote-flavor `wear.xml` declaring `thelpy_phone`; watch CONNECTED when a `thelpy_watch` node is reachable;
   `lastBatchAt`; stale threshold ≥ 15 min.
 - Acceptance:
-  - [ ] Unit tests for state mapping and staleness threshold with a test clock.
+  - [x] Unit tests for state mapping and staleness threshold with a test clock.
 
 ### W-005 Phone: bundles and backlog
 - Depends: W-004
