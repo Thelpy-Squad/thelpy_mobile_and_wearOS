@@ -678,8 +678,9 @@ sends pending batches together every 5 minutes (`WearConfig.sendIntervalMinutes`
   `android`), falling back to the default debug keystore; `scripts/check-signing.sh` compares SHA-256 certificate
   digests and prints MATCH or DIFFERENT.
 - Acceptance:
-  - [ ] Both apps build without the property.
-  - [ ] Script exists and is documented in WEAR_DEVICE_CHECKS.
+  - [x] Both apps build without the property.
+  - [x] Script exists and is documented in WEAR_DEVICE_CHECKS.
+  - [ ] MATCH with the real shared keystore on Wojtek's machine (device: WEAR_DEVICE_CHECKS).
 
 ### W-003 Contract in :core:model
 - Depends: W-001
