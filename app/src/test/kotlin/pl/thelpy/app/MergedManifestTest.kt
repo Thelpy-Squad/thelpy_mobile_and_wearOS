@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
+import pl.thelpy.core.model.WatchPaths
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
@@ -86,7 +87,7 @@ class MergedManifestTest {
         )
         val data = filter.children("data").single()
         assertEquals("wear", data.android("scheme"))
-        assertEquals("/thelpy", data.android("pathPrefix"))
+        assertEquals(WatchPaths.PREFIX, data.android("pathPrefix"))
     }
 
     @Test

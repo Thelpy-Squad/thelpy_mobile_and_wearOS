@@ -70,6 +70,28 @@ class WatchMessageCodecTest {
     }
 
     @Test
+    fun edaStatusIsPassedThroughWhenPresent() {
+        val batch =
+            WatchMessageCodec.decodeBatch(
+                bytes(
+                    """
+                    {"batchId":"5f0c2a8e-4d1b-4b7a-9a52-2f7f3c1e9b10","deviceId":"watch-1",
+                     "sentAt":"2026-03-02T08:01:00Z","ibi":[],
+                     "eda":[{"ts":"2026-03-02T08:00:00Z","value":2.5,"status":1},{"ts":"2026-03-02T08:00:01Z","value":2.4}]}
+                    """,
+                ),
+            )
+
+        assertEquals(
+            listOf(
+                EdaSample(Instant.parse("2026-03-02T08:00:00Z"), 2.5f, status = 1),
+                EdaSample(Instant.parse("2026-03-02T08:00:01Z"), 2.4f, status = null),
+            ),
+            batch?.eda,
+        )
+    }
+
+    @Test
     fun roundTripsBatchesAndMarks() {
         val batch =
             SensorBatch(
@@ -127,6 +149,9 @@ class WatchMessageCodecTest {
                 """{$id,"deviceId":" ","sentAt":"2026-03-02T08:01:00Z","ibi":[]}""",
                 """{$id,"deviceId":"watch-1","sentAt":"2026-03-02T08:01:00Z"}""", // no ibi
                 """{$id,$valid,"eda":[{"ts":"2026-03-02T08:00:00Z","value":null}]}""",
+                """{$id,$valid,"eda":[{"ts":"2026-03-02T08:00:00Z","value":1e39}]}""",
+                """{$id,$valid,"motion":[{"ts":"2026-03-02T08:00:00Z","variance":-1e40}]}""",
+                """{$id,$valid,"eda":[{"ts":"2026-03-02T08:00:00Z","value":2.0,"status":"ok"}]}""",
                 """{$id,"deviceId":"watch-1","sentAt":"2026-03-02T08:01:00Z","ibi":[{"ts":"x","ms":800,"status":0}]}""",
                 """{$id,"deviceId":"watch-1","sentAt":"2026-03-02T08:01:00Z","ibi":[{"ts":"2026-03-02T08:00:00Z","ms":"a","status":0}]}""",
             )

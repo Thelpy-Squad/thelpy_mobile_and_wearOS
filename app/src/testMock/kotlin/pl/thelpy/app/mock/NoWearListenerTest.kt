@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The mock flavor (`pl.thelpy.app.mock`) can never pair with the watch app (SPEC §10.1), so it declares no Data Layer
- * listener (T-062): no exported component beyond `MainActivity` (SPEC §12).
+ * listener (T-062) and no Data Layer capability (W-004): no exported component beyond `MainActivity` (SPEC §12).
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = HiltTestApplication::class)
@@ -27,5 +27,16 @@ internal class NoWearListenerTest {
                 .setPackage(context.packageName)
 
         assertEquals(0, context.packageManager.queryIntentServices(intent, 0).size)
+    }
+
+    @Test
+    fun noWearCapabilityIsAdvertised() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+
+        // Looked up by name: the resource exists only in the remote flavor (W-004).
+        @Suppress("DiscouragedApi")
+        val id = context.resources.getIdentifier("android_wear_capabilities", "array", context.packageName)
+
+        assertEquals(0, id)
     }
 }

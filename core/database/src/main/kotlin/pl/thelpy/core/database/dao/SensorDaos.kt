@@ -39,6 +39,10 @@ public abstract class SensorBatchDao {
     @Query("SELECT EXISTS(SELECT 1 FROM sensor_batch_receipt WHERE batch_id = :batchId)")
     public abstract suspend fun isStored(batchId: String): Boolean
 
+    /** Receipt time of the newest stored batch (W-004 "last data from the watch"); `null` without receipts. */
+    @Query("SELECT MAX(received_at) FROM sensor_batch_receipt")
+    public abstract fun observeLastReceivedAt(): Flow<Instant?>
+
     /** Retention of receipts (same 7 days as raw samples). */
     @Query("DELETE FROM sensor_batch_receipt WHERE received_at < :cutoff")
     public abstract suspend fun deleteReceiptsBefore(cutoff: Instant): Int

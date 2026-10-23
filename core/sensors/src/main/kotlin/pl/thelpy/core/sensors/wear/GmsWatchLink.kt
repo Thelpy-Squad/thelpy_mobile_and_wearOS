@@ -9,6 +9,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import pl.thelpy.core.model.WatchPaths
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -36,16 +37,16 @@ internal class GmsWatchLink(
     override fun observeReachable(): Flow<List<WatchNode>> =
         callbackFlow {
             val listener = CapabilityClient.OnCapabilityChangedListener { info -> trySend(info.toNodes()) }
-            capabilityClient.addListener(listener, WatchCapability.NAME).await()
+            capabilityClient.addListener(listener, WatchPaths.CAP_WATCH).await()
             send(
                 capabilityClient
                     .getCapability(
-                        WatchCapability.NAME,
+                        WatchPaths.CAP_WATCH,
                         CapabilityClient.FILTER_REACHABLE,
                     ).await()
                     .toNodes(),
             )
-            awaitClose { capabilityClient.removeListener(listener, WatchCapability.NAME) }
+            awaitClose { capabilityClient.removeListener(listener, WatchPaths.CAP_WATCH) }
         }
 
     private fun CapabilityInfo.toNodes(): List<WatchNode> =

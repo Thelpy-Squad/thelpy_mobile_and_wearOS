@@ -46,6 +46,9 @@ class SettingsScreenshotTest {
     fun p29_profile_therapy_ended() = profile("p29_profile_therapy_ended", ProfilePreviewData.therapyEnded)
 
     @Test
+    fun p29_profile_watch_stale() = profile("p29_profile_watch_stale", ProfilePreviewData.watchStale)
+
+    @Test
     fun p30_data_sent_default() = dataSent("p30_data_sent_default", DataSentPreviewData.nothingSent)
 
     @Test
