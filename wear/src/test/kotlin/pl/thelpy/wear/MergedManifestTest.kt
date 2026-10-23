@@ -175,6 +175,8 @@ class MergedManifestTest {
                 RECEIVE_BOOT_COMPLETED,
                 "android.permission.VIBRATE",
                 "android.permission.ACTIVITY_RECOGNITION",
+                // the ongoing collection notification, asked on API 33+ (W-011)
+                "android.permission.POST_NOTIFICATIONS",
                 // samsung flavor only (src/samsung/AndroidManifest.xml)
                 "android.permission.health.READ_HEART_RATE",
                 "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND",

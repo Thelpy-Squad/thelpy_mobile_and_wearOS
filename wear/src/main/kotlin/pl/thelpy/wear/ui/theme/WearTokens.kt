@@ -36,4 +36,10 @@ internal object WearTokens {
 
     /** Phone dark `outline`. */
     const val OUTLINE: Int = 0xFF39403B.toInt()
+
+    /** Phone dark `secondary` (decoration). */
+    const val SECONDARY: Int = 0xFF7E9A82.toInt()
+
+    /** Phone dark `outlineStrong` (control borders). */
+    const val OUTLINE_STRONG: Int = 0xFF7D877F.toInt()
 }

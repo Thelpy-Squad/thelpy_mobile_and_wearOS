@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Thelpy</string>
-    <!-- Placeholder home screen (W-001); replaced by the status screen in W-011. -->
-    <string name="placeholder_title" translatable="false">Thelpy</string>
-    <string name="placeholder_subtitle">Aplikacja na zegarek</string>
 
     <!-- Data collection (W-009): the ongoing notification shows no values. -->
     <string name="sensing_channel_name">Zbieranie danych</string>
@@ -21,4 +18,39 @@
     <string name="mark_moment_saved">Zapisano moment</string>
     <string name="mark_moment_tile_label">Oznacz moment</string>
     <string name="mark_moment_tile_description">Jedno dotknięcie zapisuje chwilę, do której można wrócić w telefonie</string>
+
+    <!-- Status screen (W-011): calm status lines, no values, nothing about stress. -->
+    <string name="status_title" translatable="false">Thelpy</string>
+    <string name="status_collect">Zbieraj dane</string>
+    <string name="status_measuring_on">Pomiar: włączony</string>
+    <string name="status_measuring_off">Pomiar: wyłączony</string>
+    <string name="status_phone_connected">Telefon: połączony</string>
+    <string name="status_phone_none">Telefon: brak</string>
+    <string name="status_last_sent">Ostatnia wysyłka: %1$s</string>
+    <string name="status_never" translatable="false">—</string>
+    <string name="status_pending">Czeka na wysłanie: %1$d</string>
+    <string name="status_permissions_needed">Zegarek potrzebuje zgód, żeby zbierać dane</string>
+    <string name="status_grant_permissions">Nadaj uprawnienia</string>
+    <string name="status_delete">Usuń dane z zegarka</string>
+    <string name="status_delete_title">Usunąć dane z zegarka?</string>
+    <string name="status_delete_text">Dane, które czekają na wysłanie do telefonu, zostaną usunięte. To, co jest już w telefonie, zostaje.</string>
+    <string name="status_delete_confirm">Usuń</string>
+    <string name="status_delete_dismiss">Anuluj</string>
+
+    <!-- Permissions screen (W-011): one short explanation per group, then the system dialogs in this order. -->
+    <string name="permissions_title">Uprawnienia</string>
+    <string name="permissions_intro">Zanim zegarek zacznie zbierać dane, poprosimy o kilka zgód.</string>
+    <string name="permissions_sensors_title">Czujniki zdrowia</string>
+    <string name="permissions_sensors_text">Tętno i inne odczyty z czujników. Trafiają tylko do Twojego telefonu.</string>
+    <string name="permissions_background_title">Odczyt w tle</string>
+    <string name="permissions_background_text">Pomiar trwa także przy wygaszonym ekranie.</string>
+    <string name="permissions_activity_title">Aktywność fizyczna</string>
+    <string name="permissions_activity_text">Ruch pomaga telefonowi lepiej zrozumieć odczyty.</string>
+    <string name="permissions_notifications_title">Powiadomienia</string>
+    <string name="permissions_notifications_text">Stałe powiadomienie pokazuje, że zegarek zbiera dane.</string>
+    <string name="permissions_continue">Dalej</string>
+    <string name="permissions_denied_title">Brak zgody na czujniki</string>
+    <string name="permissions_denied_text">Bez dostępu do czujników zegarek nie zbiera danych. Możesz to zmienić w ustawieniach aplikacji.</string>
+    <string name="permissions_open_settings">Otwórz ustawienia</string>
+    <string name="permissions_back">Wróć</string>
 </resources>

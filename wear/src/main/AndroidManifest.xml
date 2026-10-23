@@ -19,6 +19,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The ongoing collection notification "Thelpy zbiera dane z zegarka" (W-011): asked on API 33+ by the
+         permissions screen; the service runs without it, the notification is then just hidden. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Sensor data stays on the watch until the phone acknowledges it: no backup, no device transfer. -->
     <application
