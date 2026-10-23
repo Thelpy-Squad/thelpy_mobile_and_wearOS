@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tile picker preview of "Oznacz moment" (W-008): the round tile with its one large button. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="192dp"
+    android:height="192dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+    <path
+        android:fillColor="@color/tile_preview_background"
+        android:pathData="M96,0a96,96 0,1 1,0 192a96,96 0,1 1,0 -192z" />
+    <path
+        android:fillColor="@color/tile_preview_button"
+        android:pathData="M60,44h72a28,28 0,0 1,28 28v48a28,28 0,0 1,-28 28h-72a28,28 0,0 1,-28 -28v-48a28,28 0,0 1,28 -28z" />
+    <path
+        android:fillColor="@color/tile_preview_label"
+        android:pathData="M56,82h80a4,4 0,0 1,0 8h-80a4,4 0,0 1,0 -8z" />
+    <path
+        android:fillColor="@color/tile_preview_label"
+        android:fillAlpha="0.7"
+        android:pathData="M68,102h56a3,3 0,0 1,0 6h-56a3,3 0,0 1,0 -6z" />
+</vector>

@@ -4,4 +4,10 @@
     <!-- Placeholder home screen (W-001); replaced by the status screen in W-011. -->
     <string name="placeholder_title" translatable="false">Thelpy</string>
     <string name="placeholder_subtitle">Aplikacja na zegarek</string>
+    <!-- "Oznacz moment" (W-008): tile, its picker entry and the confirmation after a tap. -->
+    <string name="mark_moment_button">Oznacz moment</string>
+    <string name="mark_moment_subtitle">Coś się teraz dzieje</string>
+    <string name="mark_moment_saved">Zapisano moment</string>
+    <string name="mark_moment_tile_label">Oznacz moment</string>
+    <string name="mark_moment_tile_description">Jedno dotknięcie zapisuje chwilę, do której można wrócić w telefonie</string>
 </resources>
