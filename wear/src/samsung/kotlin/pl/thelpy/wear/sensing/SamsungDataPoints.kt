@@ -42,10 +42,13 @@ internal object SamsungDataPoints {
         return HrReading(ts = point.ts(), ibiMs = ibis.take(count), ibiStatus = statuses.take(count))
     }
 
-    /** EdaSet: SKIN_CONDUCTANCE and STATUS passed through; `null` when the point has no conductance. */
+    /**
+     * EdaSet: SKIN_CONDUCTANCE and STATUS passed through (no STATUS → `null`, omitted on the wire); `null` when the
+     * point has no finite conductance (the phone would reject the whole batch).
+     */
     fun eda(point: DataPoint): EdaReading? {
-        val value: Float = point.valueOrNull(ValueKey.EdaSet.SKIN_CONDUCTANCE) ?: return null
-        val status: Int = point.valueOrNull(ValueKey.EdaSet.STATUS) ?: STATUS_UNKNOWN
+        val value: Float = point.valueOrNull(ValueKey.EdaSet.SKIN_CONDUCTANCE)?.takeIf { it.isFinite() } ?: return null
+        val status: Int? = point.valueOrNull(ValueKey.EdaSet.STATUS)
         return EdaReading(ts = point.ts(), value = value, status = status)
     }
 
@@ -76,7 +79,4 @@ internal object SamsungDataPoints {
         }
 
     private fun Int.toMetersPerSecond2(): Float = this * GRAVITY / ACCEL_RAW_PER_G
-
-    /** Our marker for an EDA point without STATUS (the SDK's status codes are listed by the device check). */
-    private const val STATUS_UNKNOWN: Int = -1
 }

@@ -75,6 +75,18 @@ internal class SamsungDataPointsTest {
     }
 
     @Test
+    fun anEdaPointWithoutStatusHasANullStatusAndNonFiniteConductanceIsDropped() {
+        val noStatus = Point(mapOf(ValueKey.EdaSet.SKIN_CONDUCTANCE to Value(2.25f)), ts)
+
+        assertEquals(EdaReading(Instant.ofEpochMilli(ts), 2.25f, null), SamsungDataPoints.eda(noStatus))
+        for (bad in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            val point =
+                Point(mapOf(ValueKey.EdaSet.SKIN_CONDUCTANCE to Value(bad), ValueKey.EdaSet.STATUS to Value(0)), ts)
+            assertNull(SamsungDataPoints.eda(point))
+        }
+    }
+
+    @Test
     fun accelerometerCountsBecomeMetersPerSecondSquared() {
         val oneG = SamsungDataPoints.ACCEL_RAW_PER_G.toInt()
         val point =

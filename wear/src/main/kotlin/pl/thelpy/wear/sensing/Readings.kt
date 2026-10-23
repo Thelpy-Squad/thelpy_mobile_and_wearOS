@@ -28,11 +28,14 @@ internal data class HrReading(
     }
 }
 
-/** One EDA_CONTINUOUS data point: skin conductance [value] and the tracker's [status], both passed through. */
+/**
+ * One EDA_CONTINUOUS data point: skin conductance [value] and the tracker's [status], both passed through; [status]
+ * is `null` when the data point has none (omitted on the wire).
+ */
 internal data class EdaReading(
     override val ts: Instant,
     val value: Float,
-    val status: Int,
+    val status: Int?,
 ) : SensorReading
 
 /** One ACCELEROMETER_CONTINUOUS sample (about 25 Hz); reduced to a variance per second before sending. */

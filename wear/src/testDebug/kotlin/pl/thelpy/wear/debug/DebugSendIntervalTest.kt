@@ -78,7 +78,7 @@ internal class DebugSendIntervalTest {
     fun aOneMinuteOverrideSendsEachBatchAfterOneMinute() =
         runBlocking {
             interval.setOverrideMinutes(1)
-            val watch = WatchHarness(db.clock, db.outbox, interval)
+            val watch = WatchHarness(db.clock, db.outbox, this, interval)
             val start = db.clock.instant()
 
             watch.collectUntil(start.plus(Duration.ofMinutes(1)))

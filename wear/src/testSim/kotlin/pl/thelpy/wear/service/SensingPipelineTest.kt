@@ -27,6 +27,7 @@ import pl.thelpy.wear.link.SendIntervalSource
 import pl.thelpy.wear.link.SentMessage
 import pl.thelpy.wear.outbox.BatchOutbox
 import pl.thelpy.wear.outbox.OutboxDatabase
+import pl.thelpy.wear.outbox.batchEndingAt
 import pl.thelpy.wear.sensing.SimTrackers
 import pl.thelpy.wear.ui.InMemoryPreferences
 import java.time.Duration
@@ -45,8 +46,15 @@ internal class SensingPipelineTest {
         val storedAfterStop: List<SensorBatch>,
     )
 
-    /** Collects for [duration] of virtual time (test clock in step), then stops the collection. */
-    private fun TestScope.collect(duration: Duration): Run {
+    /**
+     * Collects for [duration] of virtual time (test clock in step), then stops the collection. [backlog] batches from
+     * two hours earlier wait in the outbox at the start; every send takes [sendDelay].
+     */
+    private fun TestScope.collect(
+        duration: Duration,
+        backlog: Int = 0,
+        sendDelay: Duration = Duration.ZERO,
+    ): Run {
         val clock = TestClock()
         val database =
             Room
@@ -57,7 +65,12 @@ internal class SensingPipelineTest {
         try {
             val outbox = BatchOutbox(database.outboxDao(), clock)
             val ids = SequentialIds()
-            val sender = FakeMessageSender()
+            val sender = FakeMessageSender().also { it.sendDelay = sendDelay }
+            val earlier = clock.instant().minus(Duration.ofHours(2))
+            backgroundScope.launch {
+                repeat(backlog) { outbox.enqueue(batchEndingAt(earlier.plusSeconds(60L * (it + 1)), id = 1_000L + it)) }
+            }
+            runCurrent()
             val pipeline =
                 SensingPipeline(
                     trackers = SimTrackers(clock, seed = SimTrackers.DEFAULT_SEED),
@@ -71,6 +84,7 @@ internal class SensingPipelineTest {
                             SendIntervalSource { Duration.ofMinutes(5) },
                             ids,
                             LastSentStore(InMemoryPreferences()),
+                            backgroundScope,
                         ),
                     interval = SendIntervalSource { Duration.ofMinutes(5) },
                     counter = {},
@@ -149,6 +163,20 @@ internal class SensingPipelineTest {
             assertEquals(15, run.sent.size)
             val second = FakeMessageSender().also { it.sent += run.sent.drop(5) }.batches()
             assertEquals(run.stored, second)
+        }
+
+    @Test
+    fun collectionKeepsBuildingBatchesWhileABacklogFlushRuns() =
+        runTest {
+            val start = TestClock().instant()
+
+            // 30 old batches at 10 s per message: the flush started at minute 1 is still running at 3:30.
+            val run = collect(Duration.ofMinutes(3).plusSeconds(30), backlog = 30, sendDelay = Duration.ofSeconds(10))
+
+            assertTrue("sent ${run.sent.size}", run.sent.size in 10..25)
+            val minutes = (1..3).map { start.plus(Duration.ofMinutes(it.toLong())) }
+            assertEquals(minutes, run.stored.map { it.sentAt }.filter { !it.isBefore(start) })
+            assertEquals(33, run.stored.size)
         }
 
     @Test

@@ -23,7 +23,9 @@ import javax.inject.Inject
  * Foreground service of type `health` that collects the watch's sensor data (W-009): it runs [SensingPipeline] while
  * the "Zbieraj dane" toggle is on. It starts only with the required permissions granted ([SensingPermissions]),
  * shows the ongoing notification without values ([SensingNotification]) and stops itself when the toggle goes off.
- * Started and stopped by [CollectionController]; restarted by the system (sticky) and after boot ([BootReceiver]).
+ * A refused start (missing permission, platform refusal) still enters the foreground first and then leaves it, so
+ * the platform never sees a foreground start without startForeground. Started and stopped by [CollectionController];
+ * restarted by the system (sticky) and after boot ([BootReceiver]).
  * It logs nothing (no `Log` calls in this app; never sensor values).
  */
 @AndroidEntryPoint
@@ -48,7 +50,11 @@ internal class SensingService : Service() {
         flags: Int,
         startId: Int,
     ): Int {
-        if (!enterForeground()) {
+        // A start through startForegroundService must call startForeground before anything else, even when the
+        // service then refuses to run: stopping without it crashes the app ("did not then call startForeground()").
+        val foreground = enterForeground()
+        if (!foreground || permissions.missingRequired().isNotEmpty()) {
+            if (foreground) ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -69,10 +75,12 @@ internal class SensingService : Service() {
         super.onDestroy()
     }
 
-    /** `false` when the service may not run: a required permission is missing or the platform refused. */
-    private fun enterForeground(): Boolean {
-        if (permissions.missingRequired().isNotEmpty()) return false
-        return try {
+    /**
+     * Enters the foreground with the notification; `false` when the platform refused (no exception escapes). Without a
+     * health permission a health-type service is refused with a SecurityException (API 34+).
+     */
+    private fun enterForeground(): Boolean =
+        try {
             ServiceCompat.startForeground(
                 this,
                 SensingNotification.ID,
@@ -91,7 +99,6 @@ internal class SensingService : Service() {
             // A health-type foreground service without a granted health or activity permission.
             false
         }
-    }
 
     private suspend fun collect() {
         try {

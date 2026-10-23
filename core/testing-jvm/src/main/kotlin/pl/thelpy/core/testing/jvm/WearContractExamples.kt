@@ -14,8 +14,9 @@ import java.util.UUID
 
 /**
  * The known watch ↔ phone messages behind the golden fixtures in `contracts/wear` (W-003). Synthetic
- * values only (no persona, no real recording): one 60 s batch from a watch with a random device id, a moment mark in
- * the same minute and the ack of the batch. The `:core:model` contract test encodes them with [ThelpyWireJson] and
+ * values only (no persona, no real recording): one 60 s batch from a watch with a random device id (with IBIs sharing
+ * a data point's timestamp and an EDA sample without status), a moment mark in the same minute and the ack of the
+ * batch. The `:core:model` contract test encodes them with [ThelpyWireJson] and
  * compares byte-for-byte with the files (or records them with `-Pthelpy.recordWearContracts=true`); the phone codec
  * test decodes the files back into them; the `:wear` encode test must use the same values.
  */
@@ -38,12 +39,15 @@ public object WearContractExamples {
             batchId = BATCH_ID,
             deviceId = "a7e3f1c2-58d4-4b9e-8f26-0d1c3e5b7a90",
             sentAt = START.plusSeconds(60),
+            // One HeartRateSet data point carries one timestamp and 0–4 intervals: IBIs that share a timestamp are the
+            // key case (the phone keeps all of them, in list order).
             ibi =
                 listOf(
-                    IbiSample(START.plusMillis(812), ms = 812, status = 0),
-                    IbiSample(START.plusMillis(1_610), ms = 798, status = 0),
-                    IbiSample(START.plusMillis(2_431), ms = 821, status = 0),
-                    IbiSample(START.plusMillis(3_205), ms = 774, status = 1),
+                    IbiSample(START.plusMillis(1_000), ms = 812, status = 0),
+                    IbiSample(START.plusMillis(1_000), ms = 798, status = 0),
+                    IbiSample(START.plusMillis(2_000), ms = 821, status = 0),
+                    IbiSample(START.plusMillis(3_000), ms = 774, status = 1),
+                    IbiSample(START.plusMillis(3_000), ms = 790, status = 0),
                 ),
             eda =
                 listOf(

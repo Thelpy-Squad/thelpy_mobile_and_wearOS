@@ -4,6 +4,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -32,17 +34,23 @@ internal class DataStoreDeviceIdStore
         private val settings: DataStore<Preferences>,
         private val ids: UuidGenerator,
     ) : DeviceIdStore {
-        @Volatile private var cached: String? = null
+        /** A [forget] never interleaves with a read that would put the old id back into [cached]. */
+        private val mutex = Mutex()
+        private var cached: String? = null
 
         override suspend fun deviceId(): String =
-            cached ?: settings
-                .edit { prefs -> if (prefs[DEVICE_ID] == null) prefs[DEVICE_ID] = ids.next().toString() }
-                .let { prefs -> checkNotNull(prefs[DEVICE_ID]) }
-                .also { cached = it }
+            mutex.withLock {
+                cached ?: settings
+                    .edit { prefs -> if (prefs[DEVICE_ID] == null) prefs[DEVICE_ID] = ids.next().toString() }
+                    .let { prefs -> checkNotNull(prefs[DEVICE_ID]) }
+                    .also { cached = it }
+            }
 
         override suspend fun forget() {
-            cached = null
-            settings.edit { it.remove(DEVICE_ID) }
+            mutex.withLock {
+                settings.edit { it.remove(DEVICE_ID) }
+                cached = null
+            }
         }
 
         private companion object {

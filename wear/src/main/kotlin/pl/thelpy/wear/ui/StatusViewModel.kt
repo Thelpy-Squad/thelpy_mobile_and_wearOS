@@ -158,7 +158,7 @@ internal class StatusViewModel
         private suspend fun opened() {
             val result = controller.restore()
             local.update { it.copy(needsPermissions = result.needsPermissions()) }
-            link.maybeFlush(FlushTrigger.SCREEN_OPENED)
+            link.requestFlush(FlushTrigger.SCREEN_OPENED)
         }
 
         private suspend fun setCollecting(enabled: Boolean) {

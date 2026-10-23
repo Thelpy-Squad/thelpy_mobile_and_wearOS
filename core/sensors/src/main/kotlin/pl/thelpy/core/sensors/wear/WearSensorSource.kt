@@ -28,7 +28,10 @@ import pl.thelpy.core.sensors.SensorDataSource
  * Messages arrive through [WearSensorListenerService], which calls [onMessage]. A batch is handed to
  * [SensorBatchSink.ingest] (idempotent by `batchId`) and acknowledged to the sending watch on [WatchPaths.ACK] only
  * when the sink reports it stored — otherwise the watch keeps it and resends. A duplicate batch is stored once and
- * acknowledged again. Malformed payloads and unknown paths are dropped without an acknowledgement.
+ * acknowledged again. Malformed payloads and unknown paths are dropped without an acknowledgement. A moment mark
+ * ([WatchPaths.MOMENT_MARK]) is not acknowledged: the watch removes it once the Data Layer accepted the message, so
+ * it arrives at most once and is not resent if the sink fails to store it; [SensorBatchSink.mark] is idempotent by
+ * id, so a repeated delivery would be harmless.
  *
  * [batches] and [marks] replay nothing and emit what was already handed to the sink (informational, e.g. to trigger
  * detection); collectors must not ingest them again (it would be a harmless no-op). [connection] is
@@ -110,7 +113,7 @@ public class WearSensorSource internal constructor(
         }
     }
 
-    /** Runs [block]; any failure except cancellation becomes `null` (the watch resends what was not acknowledged). */
+    /** Runs [block]; any failure except cancellation becomes `null` (the watch resends an unacknowledged batch). */
     @Suppress("TooGenericExceptionCaught") // The sink and the Data Layer may fail in any way; none may crash the app.
     private suspend fun <T : Any> guarded(block: suspend () -> T): T? =
         try {
@@ -142,7 +145,7 @@ internal enum class MessageOutcome {
     /** The batch is stored but the ack could not be sent; the watch will resend it. */
     STORED_ACK_FAILED,
 
-    /** The sink did not store the batch or the mark; no ack, the watch resends. */
+    /** The sink did not store the batch (no ack, the watch resends it) or the mark (lost: marks are not resent). */
     NOT_STORED,
 
     /** A moment mark was handed to the sink. */

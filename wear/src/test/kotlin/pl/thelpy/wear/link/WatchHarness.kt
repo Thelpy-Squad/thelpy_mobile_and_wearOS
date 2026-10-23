@@ -1,5 +1,6 @@
 package pl.thelpy.wear.link
 
+import kotlinx.coroutines.CoroutineScope
 import pl.thelpy.core.testing.jvm.TestClock
 import pl.thelpy.wear.batch.BatchBuilder
 import pl.thelpy.wear.batch.FixedDeviceId
@@ -12,18 +13,21 @@ import java.time.Instant
 
 /**
  * The watch's send path on a [TestClock] (builder → outbox → link, with [FakeMessageSender]) driven the way the
- * sensing service will drive it: a reading every 10 s, and after every closed batch `enqueue` + `maybeFlush()`.
+ * sensing service drives it: a reading every 10 s, and after every closed batch `store` + a policy check (here the
+ * awaited `maybeFlush()`, so each check's result is known). [scope] is the link's app scope (a test's
+ * `backgroundScope`): marks and requested flushes run there.
  */
 internal class WatchHarness(
     val clock: TestClock,
     val outbox: BatchOutbox,
+    scope: CoroutineScope,
     interval: SendIntervalSource = SendIntervalSource { Duration.ofMinutes(5) },
 ) {
     val sender = FakeMessageSender()
     val ids = SequentialIds()
     val builder = BatchBuilder(clock, FixedDeviceId("a7e3f1c2-58d4-4b9e-8f26-0d1c3e5b7a90"), ids)
     val lastSent = LastSentStore(InMemoryPreferences())
-    val link = PhoneLink(outbox, sender, clock, interval, ids, lastSent)
+    val link = PhoneLink(outbox, sender, clock, interval, ids, lastSent, scope)
     val acks = AckHandler(outbox)
 
     /** Flush results of the checks made after closed batches, in order. */

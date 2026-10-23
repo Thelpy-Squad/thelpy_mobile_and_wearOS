@@ -2,14 +2,18 @@ package pl.thelpy.wear.service
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import pl.thelpy.core.model.MomentMarkEvent
+import pl.thelpy.core.model.SensorBatch
 import pl.thelpy.wear.batch.BatchBuilder
 import pl.thelpy.wear.batch.DataStoreDeviceIdStore
 import pl.thelpy.wear.batch.SequentialIds
@@ -40,8 +44,16 @@ internal class DeleteWatchDataTest {
     private val lastSent = LastSentStore(preferences)
     private val sender = FakeMessageSender()
 
-    private fun link() =
-        PhoneLink(db.outbox, sender, clock, SendIntervalSource { Duration.ofMinutes(5) }, ids, lastSent)
+    private fun TestScope.link() =
+        PhoneLink(
+            db.outbox,
+            sender,
+            clock,
+            SendIntervalSource { Duration.ofMinutes(5) },
+            ids,
+            lastSent,
+            backgroundScope,
+        )
 
     @Test
     fun deleteAllEmptiesTheOutboxAndForgetsTheWatchData() =
@@ -91,5 +103,45 @@ internal class DeleteWatchDataTest {
             assertEquals(listOf(790), batch.ibi.map { it.ms })
             assertNotEquals(oldDeviceId, batch.deviceId)
             assertEquals(deviceIds.deviceId(), batch.deviceId)
+        }
+
+    @Test
+    fun aWindowClosedJustBeforeTheDeleteIsNotStoredAfterIt() =
+        runTest {
+            val builder = BatchBuilder(clock, deviceIds, ids)
+            val delete = DefaultDeleteWatchData(builder, link(), deviceIds)
+            builder.add(HrReading(clock.instant(), ibiMs = listOf(812), ibiStatus = listOf(0)))
+            val oldDeviceId = deviceIds.deviceId()
+            clock.advanceBy(Duration.ofSeconds(60))
+            var closed: SensorBatch? = null
+
+            // The pipeline closed the window (old samples, old deviceId), then the delete ran before the insert.
+            val stored =
+                db.outbox.store {
+                    builder.closeIfDue().also {
+                        closed = it
+                        delete()
+                    }
+                }
+
+            assertFalse(stored)
+            assertEquals(oldDeviceId, checkNotNull(closed).deviceId)
+            assertEquals(emptyList<Any>(), db.outbox.pendingBatches())
+        }
+
+    @Test
+    fun theOpenWindowStoredOnStopDuringADeleteIsDroppedButLaterWindowsAreKept() =
+        runTest {
+            val builder = BatchBuilder(clock, deviceIds, ids)
+            val delete = DefaultDeleteWatchData(builder, link(), deviceIds)
+            builder.add(HrReading(clock.instant(), ibiMs = listOf(812), ibiStatus = listOf(0)))
+
+            // Stop and delete together: the stop's early close races with the delete and loses.
+            assertFalse(db.outbox.store { builder.closeNow().also { delete() } })
+
+            builder.add(HrReading(clock.instant().plusSeconds(5), ibiMs = listOf(790), ibiStatus = listOf(0)))
+            assertTrue(db.outbox.store { builder.closeNow() })
+            val kept = db.outbox.pendingBatches().single()
+            assertTrue(kept.json.contains(deviceIds.deviceId()))
         }
 }

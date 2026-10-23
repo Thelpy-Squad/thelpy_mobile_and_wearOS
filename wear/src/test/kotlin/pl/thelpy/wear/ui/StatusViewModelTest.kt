@@ -3,8 +3,11 @@ package pl.thelpy.wear.ui
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -71,7 +74,9 @@ internal class StatusViewModelTest {
     private val ids = SequentialIds()
     private val preferences = InMemoryPreferences()
     private val lastSent = LastSentStore(preferences)
-    private val link = PhoneLink(outbox, sender, clock, SendIntervalSource { Duration.ofMinutes(5) }, ids, lastSent)
+    private val appScope = CoroutineScope(SupervisorJob() + dispatcher)
+    private val link =
+        PhoneLink(outbox, sender, clock, SendIntervalSource { Duration.ofMinutes(5) }, ids, lastSent, appScope)
     private val deviceIds = DataStoreDeviceIdStore(preferences, ids)
     private val builder = BatchBuilder(clock, deviceIds, ids)
     private val settings = CollectionSettings(preferences)
@@ -89,6 +94,7 @@ internal class StatusViewModelTest {
 
     @After
     fun tearDown() {
+        appScope.cancel()
         Dispatchers.resetMain()
         database.close()
     }
@@ -224,7 +230,7 @@ internal class StatusViewModelTest {
 
             // A new process: new link and screen over the same settings file (W-012).
             val restarted =
-                PhoneLink(outbox, sender, clock, SendIntervalSource { Duration.ofMinutes(5) }, ids, lastSent)
+                PhoneLink(outbox, sender, clock, SendIntervalSource { Duration.ofMinutes(5) }, ids, lastSent, appScope)
             val viewModel = viewModel(link = restarted)
             subscribe(viewModel)
 

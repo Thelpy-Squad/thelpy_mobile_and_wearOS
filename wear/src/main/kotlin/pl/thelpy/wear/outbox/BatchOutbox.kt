@@ -2,6 +2,8 @@ package pl.thelpy.wear.outbox
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import pl.thelpy.core.model.MomentMarkEvent
 import pl.thelpy.core.model.SensorBatch
 import pl.thelpy.wear.WearConfig
@@ -17,6 +19,9 @@ import javax.inject.Singleton
  * it ([acknowledge]); a mark when the Data Layer accepted it ([removeMark]). Retention 24 h
  * ([WearConfig.outboxRetention]): [prune] (run on every store and read of the queue) deletes older entries and
  * counts them as dropped.
+ *
+ * "Usuń dane z zegarka" ([clear]) starts a new generation: a batch whose window was closed before the delete is not
+ * stored after it ([store]), so no data from before the delete (or with the old `deviceId`) survives it.
  */
 @Suppress("TooManyFunctions") // One operation per queue action (store, read, attempt, ack, retention, status).
 @Singleton
@@ -26,8 +31,30 @@ internal class BatchOutbox
         private val dao: OutboxDao,
         private val clock: Clock,
     ) {
+        /** Guards [generation] together with the inserts and the delete-all. */
+        private val writeLock = Mutex()
+
+        @Volatile private var generation: Long = 0
+
+        /**
+         * Closes a window with [close] (the batch builder) and stores the batch it returns, unless the watch data was
+         * deleted ([clear]) after [close] began: then the batch is dropped. `true` when a batch was stored.
+         */
+        suspend fun store(close: suspend () -> SensorBatch?): Boolean {
+            val closedIn = generation
+            val batch = close() ?: return false
+            return writeLock.withLock {
+                if (closedIn == generation) insertLocked(batch)
+                closedIn == generation
+            }
+        }
+
         /** Stores [batch] encoded for the wire; its data began at most [WearConfig.batchWindow] before `sentAt`. */
         suspend fun enqueue(batch: SensorBatch) {
+            writeLock.withLock { insertLocked(batch) }
+        }
+
+        private suspend fun insertLocked(batch: SensorBatch) {
             prune()
             dao.insertBatch(
                 PendingBatch(
@@ -96,9 +123,12 @@ internal class BatchOutbox
                 )
             }
 
-        /** Deletes everything ("Usuń dane z zegarka"). */
+        /** Deletes everything ("Usuń dane z zegarka"); a batch closed before this is not stored after it. */
         suspend fun clear() {
-            dao.deleteAll()
+            writeLock.withLock {
+                generation++
+                dao.deleteAll()
+            }
         }
     }
 

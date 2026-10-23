@@ -40,10 +40,17 @@ internal class BatchBuilder
         /** Closes the open window if its 60 s are over (so a tracker that went quiet still yields its last batch). */
         suspend fun closeIfDue(): SensorBatch? = mutex.withLock { closeDueLocked() }
 
-        /** Closes the open window now, shorter than 60 s (collection stopped); `sentAt` is now. */
+        /**
+         * Closes the open window now, shorter than 60 s (collection stopped); `sentAt` is now. The builder is then like
+         * a new one: the next reading opens a window on the clock as it is then (no stale window survives a stop, even
+         * if the clock was set back meanwhile). A restart within the same minute yields a second, short batch for the
+         * rest of that minute, with only the new samples (the phone orders samples by their own timestamps).
+         */
         suspend fun closeNow(): SensorBatch? =
             mutex.withLock {
-                if (buffer.isEmpty) null else batchOf(sentAt = clock.instant())
+                val batch = if (buffer.isEmpty) null else batchOf(sentAt = clock.instant())
+                windowStart = null
+                batch
             }
 
         /** "Usuń dane z zegarka" (W-012): drops the open window's samples; the next reading opens a new window. */

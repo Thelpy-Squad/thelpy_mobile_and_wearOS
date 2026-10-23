@@ -6,6 +6,9 @@ import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import pl.thelpy.core.model.WatchPaths
 import javax.inject.Inject
@@ -17,7 +20,8 @@ import kotlin.coroutines.resumeWithException
  * [MessageSender] on the Wearable Data Layer: `CapabilityClient` finds the phone app (capability
  * [WatchPaths.CAP_PHONE], reachable), [selectNearbyPhone] keeps only a node with `isNearby == true` (a node reached
  * through the cloud relay is never used), `MessageClient.sendMessage` sends one message. The clients are created on
- * first use. Checked on the JVM only by compilation; the on-device check is in WEAR_DEVICE_CHECKS.
+ * first use. [phoneReachability] listens for changes of the phone capability (`addListener`, removed when the
+ * collector stops). Checked on the JVM only by compilation; the on-device check is in WEAR_DEVICE_CHECKS.
  */
 @Singleton
 internal class DataLayerSender
@@ -49,6 +53,28 @@ internal class DataLayerSender
                 messageClient.sendMessage(nodeId, path, payload).await()
                 true
             } ?: false
+
+        override fun phoneReachability(): Flow<Boolean> =
+            callbackFlow {
+                val listener =
+                    CapabilityClient.OnCapabilityChangedListener { info ->
+                        trySend(
+                            selectNearbyPhone(info.nodes.map { PhoneNode(id = it.id, nearby = it.isNearby) }) != null,
+                        )
+                    }
+                val registered =
+                    dataLayerCall {
+                        capabilityClient.addListener(listener, WatchPaths.CAP_PHONE).await()
+                        true
+                    } ?: false
+                if (!registered) {
+                    close()
+                    return@callbackFlow
+                }
+                // A phone that became reachable before the listener was registered.
+                send(nearbyPhoneNode() != null)
+                awaitClose { capabilityClient.removeListener(listener, WatchPaths.CAP_PHONE) }
+            }
 
         /** Play Services failures (not connected, API unavailable, …) become `null`: the outbox keeps the data. */
         @Suppress("TooGenericExceptionCaught")

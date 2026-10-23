@@ -3,6 +3,7 @@ package pl.thelpy.wear.batch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.thelpy.core.model.EdaSample
 import pl.thelpy.core.model.IbiSample
@@ -124,6 +125,60 @@ class BatchBuilderTest {
             assertEquals(listOf(EdaSample(t0, 2.14f, 0), EdaSample(t0.plusSeconds(1), 2.2f, 3)), batch.eda)
             assertEquals(listOf(MotionSample(t0, 1f), MotionSample(t0.plusSeconds(1), 0f)), batch.motion)
             assertEquals(emptyList<IbiSample>(), batch.ibi)
+        }
+
+    @Test
+    fun nonFiniteValuesAreDroppedAndAnEdaPointWithoutStatusKeepsANullStatus() =
+        runTest {
+            builder.add(EdaReading(t0, value = Float.NaN, status = 0))
+            builder.add(EdaReading(t0.plusMillis(250), value = Float.POSITIVE_INFINITY, status = 0))
+            builder.add(EdaReading(t0.plusMillis(500), value = 2.15f, status = null))
+            builder.add(AccelReading(t0, 0f, Float.NaN, 9.8f))
+            builder.add(AccelReading(t0.plusMillis(100), Float.NEGATIVE_INFINITY, 0f, 9.8f))
+            builder.add(AccelReading(t0.plusMillis(200), 0f, 0f, 9.8f))
+            builder.add(hr(t0.plusSeconds(1), 800))
+            clock.advanceBy(Duration.ofSeconds(60))
+
+            val batch = checkNotNull(builder.closeIfDue())
+
+            assertEquals(listOf(EdaSample(t0.plusMillis(500), 2.15f, status = null)), batch.eda)
+            assertEquals(listOf(MotionSample(t0, 0f)), batch.motion)
+            assertEquals(listOf(800), batch.ibi.map { it.ms })
+            // Every value on the wire is finite, so the phone never rejects the batch as malformed.
+            assertTrue(batch.eda.all { it.value.isFinite() } && batch.motion.all { it.variance.isFinite() })
+        }
+
+    @Test
+    fun aStopAndStartInTheSameMinuteStartsAFreshWindowWithOnlyTheNewSamples() =
+        runTest {
+            builder.add(hr(t0.plusSeconds(5), 800))
+            clock.setTo(t0.plusSeconds(30))
+            val partial = checkNotNull(builder.closeNow())
+
+            clock.setTo(t0.plusSeconds(40))
+            assertNull(builder.add(hr(clock.instant(), 810)))
+            clock.setTo(t0.plusSeconds(60))
+            val rest = checkNotNull(builder.closeIfDue())
+
+            assertEquals(listOf(800), partial.ibi.map { it.ms })
+            assertEquals(listOf(810), rest.ibi.map { it.ms })
+            assertEquals(t0.plusSeconds(60), rest.sentAt)
+            assertNull(builder.closeNow())
+        }
+
+    @Test
+    fun aClockSetBackDuringAStopDoesNotKeepAStaleWindowOpen() =
+        runTest {
+            builder.add(hr(t0.plusSeconds(5), 800))
+            clock.setTo(t0.plusSeconds(30))
+            checkNotNull(builder.closeNow())
+
+            // The clock went back three minutes while collection was off.
+            clock.setTo(t0.minus(Duration.ofMinutes(3)))
+            builder.add(hr(clock.instant(), 810))
+            clock.advanceBy(Duration.ofSeconds(60))
+
+            assertEquals(t0.minus(Duration.ofMinutes(2)), checkNotNull(builder.closeIfDue()).sentAt)
         }
 
     @Test

@@ -15,7 +15,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import pl.thelpy.core.model.MomentMarkEvent
-import pl.thelpy.wear.link.MarkResult
 import java.time.Instant
 import java.util.UUID
 
@@ -37,7 +36,7 @@ internal class MarkMomentViewModelTest {
     @Test
     fun marksOnceShowsSavedAndFinishesAfterTheConfirmation() =
         runTest(dispatcher) {
-            val done = CompletableDeferred<MarkResult>()
+            val done = CompletableDeferred<MomentMarkEvent>()
             var calls = 0
             val viewModel =
                 MarkMomentViewModel {
@@ -50,7 +49,7 @@ internal class MarkMomentViewModelTest {
                 assertEquals(MarkMomentUiState.Saving, viewModel.state.value)
                 assertEquals(1, calls)
 
-                done.complete(MarkResult(MARK, sent = true))
+                done.complete(MARK)
                 runCurrent()
                 assertEquals(MarkMomentUiState.Saved, viewModel.state.value)
 
@@ -62,9 +61,9 @@ internal class MarkMomentViewModelTest {
         }
 
     @Test
-    fun aQueuedMarkIsConfirmedToo() =
+    fun aStoredMarkIsConfirmedAtOnce() =
         runTest(dispatcher) {
-            val viewModel = MarkMomentViewModel { MarkResult(MARK, sent = false) }
+            val viewModel = MarkMomentViewModel { MARK }
 
             viewModel.effects.test {
                 runCurrent()

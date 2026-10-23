@@ -11,11 +11,13 @@ internal fun interface DeleteWatchData {
 }
 
 /**
- * Deletes, in this order: the open 60 s window ([BatchBuilder.discard]); the outbox with its pending batches, queued
- * moment marks and dropped counters, and the last send time ([PhoneLink.reset], after a running flush ends); and the
- * random `deviceId` ([DeviceIdStore.forget]), so later batches cannot be linked to the deleted ones. The "Zbieraj
- * dane" toggle and the debug send interval are settings, not data, and stay; a running collection continues with
- * an empty window.
+ * Deletes, in this order: the open 60 s window ([BatchBuilder.discard]); the random `deviceId`
+ * ([DeviceIdStore.forget]), so later batches cannot be linked to the deleted ones; and the outbox with its pending
+ * batches, queued moment marks and dropped counters, and the last send time ([PhoneLink.reset]; a running flush stops
+ * before its next message). The outbox delete starts a new generation, so a window that was being closed while this
+ * ran (it may carry the old `deviceId`) is dropped instead of stored after the delete
+ * ([pl.thelpy.wear.outbox.BatchOutbox.store]). The "Zbieraj dane" toggle and the debug send interval are settings,
+ * not data, and stay; a running collection continues with an empty window.
  */
 internal class DefaultDeleteWatchData
     @Inject
@@ -26,7 +28,7 @@ internal class DefaultDeleteWatchData
     ) : DeleteWatchData {
         override suspend fun invoke() {
             builder.discard()
-            link.reset()
             deviceIds.forget()
+            link.reset()
         }
     }

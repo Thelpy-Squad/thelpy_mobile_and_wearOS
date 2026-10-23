@@ -1,7 +1,15 @@
 package pl.thelpy.wear.link
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,22 +21,33 @@ import org.junit.runner.RunWith
 import pl.thelpy.core.model.SensorBatchAck
 import pl.thelpy.core.model.ThelpyWireJson
 import pl.thelpy.core.model.WatchPaths
+import pl.thelpy.wear.moment.DefaultMarkMoment
+import pl.thelpy.wear.moment.FakeHaptics
 import pl.thelpy.wear.outbox.OutboxTestRule
+import pl.thelpy.wear.outbox.batchEndingAt
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
-/** W-007 acceptance (fake sender + test clock): bundled sends, acks, resends, no phone, moment marks, debug interval. */
+/**
+ * W-007 acceptance (fake sender + test clock): bundled sends, acks, resends, no phone, moment marks, debug interval;
+ * W-014 review: marks never wait behind a backlog, no resend of batches sent within the interval, the phone's return
+ * sends what waits, a delete stops a running flush. Room runs on the test scheduler, so the link's app-scope work
+ * (marks, requested flushes) is covered by `runCurrent` and virtual time.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 internal class PhoneLinkTest {
+    private val dispatcher = StandardTestDispatcher()
+
     @get:Rule
-    val db = OutboxTestRule()
+    val db = OutboxTestRule(queryContext = dispatcher)
 
     private val t0: Instant get() = db.clock.instant()
 
     @Test
     fun nothingIsSentBeforeFiveMinutesThenFiveBatchesGoTogether() =
-        runTest {
+        runTest(dispatcher) {
             val watch = harness()
             val start = t0
 
@@ -55,7 +74,7 @@ internal class PhoneLinkTest {
 
     @Test
     fun ackedBundlesKeepTheFiveMinuteRhythm() =
-        runTest {
+        runTest(dispatcher) {
             val watch = harness()
             val start = t0
 
@@ -80,7 +99,7 @@ internal class PhoneLinkTest {
 
     @Test
     fun anAckDeletesOnlyItsBatchAndUnackedBatchesAreResentOnTheNextFlush() =
-        runTest {
+        runTest(dispatcher) {
             val watch = harness()
             val start = t0
             watch.collectUntil(start.plus(Duration.ofMinutes(5)))
@@ -105,7 +124,7 @@ internal class PhoneLinkTest {
 
     @Test
     fun withoutANearbyPhoneNothingIsSentAndNothingIsLost() =
-        runTest {
+        runTest(dispatcher) {
             val watch = harness()
             val start = t0
             watch.sender.nearbyNode = null
@@ -129,7 +148,7 @@ internal class PhoneLinkTest {
 
     @Test
     fun aRefusedMessageStopsTheFlushAndKeepsEverything() =
-        runTest {
+        runTest(dispatcher) {
             val watch = harness()
             watch.sender.acceptOnly = 2
 
@@ -142,17 +161,17 @@ internal class PhoneLinkTest {
 
     @Test
     fun aMomentMarkIsSentImmediatelyAndTakesThePendingBatches() =
-        runTest {
+        runTest(dispatcher) {
             val watch = harness()
             val start = t0
             watch.collectUntil(start.plus(Duration.ofMinutes(2)).plusSeconds(30))
             assertEquals(emptyList<SentMessage>(), watch.sender.sent)
 
-            val result = watch.link.markMoment()
+            val mark = watch.link.markMoment()
+            runCurrent()
 
-            assertTrue(result.sent)
-            assertEquals(UUID(0, 3), result.mark.id)
-            assertEquals(start.plus(Duration.ofMinutes(2)).plusSeconds(30), result.mark.ts)
+            assertEquals(UUID(0, 3), mark.id)
+            assertEquals(start.plus(Duration.ofMinutes(2)).plusSeconds(30), mark.ts)
             assertEquals(
                 WatchPaths.MOMENT_MARK,
                 watch.sender.sent
@@ -160,27 +179,27 @@ internal class PhoneLinkTest {
                     .path,
             )
             assertEquals(
-                WireMessages.encodeMark(result.mark),
+                WireMessages.encodeMark(mark),
                 watch.sender.sent
                     .first()
                     .payload,
             )
-            assertEquals(listOf(result.mark), watch.sender.marks())
+            assertEquals(listOf(mark), watch.sender.marks())
             assertEquals(2, watch.sender.batches().size)
             assertTrue(watch.outbox.pendingMarks().isEmpty())
         }
 
     @Test
     fun aMarkWithoutAPhoneIsQueuedAndSentFirstOnTheNextFlush() =
-        runTest {
+        runTest(dispatcher) {
             val watch = harness()
             watch.sender.nearbyNode = null
             watch.collectUntil(t0.plus(Duration.ofMinutes(1)))
 
-            val result = watch.link.markMoment()
+            val mark = watch.link.markMoment()
+            runCurrent()
 
-            assertFalse(result.sent)
-            assertEquals(listOf("${result.mark.id}"), watch.outbox.pendingMarks().map { it.id })
+            assertEquals(listOf("${mark.id}"), watch.outbox.pendingMarks().map { it.id })
             assertEquals(emptyList<SentMessage>(), watch.sender.sent)
 
             watch.sender.nearbyNode = FakeMessageSender.PHONE
@@ -191,13 +210,152 @@ internal class PhoneLinkTest {
                     .first()
                     .path,
             )
-            assertEquals(listOf(result.mark), watch.sender.marks())
+            assertEquals(listOf(mark), watch.sender.marks())
             assertTrue(watch.outbox.pendingMarks().isEmpty())
         }
 
     @Test
+    fun aQueuedMarkGoesOutAsSoonAsThePhoneIsReachableAgain() =
+        runTest(dispatcher) {
+            val watch = harness()
+            watch.sender.nearbyNode = null
+            watch.collectUntil(t0.plus(Duration.ofMinutes(1)))
+            val mark = watch.link.markMoment()
+            runCurrent()
+            assertEquals(emptyList<SentMessage>(), watch.sender.sent)
+            assertEquals(1, watch.sender.reachabilityListeners.value)
+
+            watch.sender.phoneReturns()
+            runCurrent()
+
+            // The mark goes without waiting for a screen or the next check; the batch keeps the 5-minute rhythm.
+            assertEquals(listOf(mark), watch.sender.marks())
+            assertEquals(listOf(WatchPaths.MOMENT_MARK), watch.sender.sent.map { it.path })
+            assertTrue(watch.outbox.pendingMarks().isEmpty())
+            assertEquals(0, watch.sender.reachabilityListeners.value)
+        }
+
+    @Test
+    fun batchesWaitingForThePhoneGoWhenItIsReachableAgainWithOneListener() =
+        runTest(dispatcher) {
+            val watch = harness()
+            val start = t0
+            watch.sender.nearbyNode = null
+            watch.collectUntil(start.plus(Duration.ofMinutes(7)))
+            runCurrent()
+            assertEquals(3, watch.results.count { it == FlushResult.NoPhone })
+            assertEquals(1, watch.sender.reachabilityListeners.value)
+
+            watch.sender.phoneReturns()
+            runCurrent()
+
+            assertEquals(
+                (1..7).map { start.plus(Duration.ofMinutes(it.toLong())) },
+                watch.sender.batches().map { it.sentAt },
+            )
+            assertEquals(0, watch.sender.reachabilityListeners.value)
+        }
+
+    @Test
+    fun aScreenOpenOrAMarkSoonAfterAFlushSendsOnlyBatchesNotSentWithinTheInterval() =
+        runTest(dispatcher) {
+            val watch = harness()
+            val start = t0
+            watch.collectUntil(start.plus(Duration.ofMinutes(5)))
+            assertEquals(5, watch.sender.sent.size)
+
+            db.clock.advanceBy(Duration.ofSeconds(20))
+            assertEquals(FlushResult.Sent(marks = 0, batches = 0), watch.link.maybeFlush(FlushTrigger.SCREEN_OPENED))
+            watch.collectUntil(start.plus(Duration.ofMinutes(6)))
+            assertEquals(FlushResult.Sent(marks = 0, batches = 1), watch.link.maybeFlush(FlushTrigger.SCREEN_OPENED))
+            val mark = watch.link.markMoment()
+            runCurrent()
+
+            // The five in flight were not sent again, the sixth went once, the mark went on its own.
+            val batchIds = watch.sender.batches().map { it.batchId }
+            assertEquals(6, batchIds.size)
+            assertEquals(batchIds.distinct(), batchIds)
+            assertEquals(listOf(mark), watch.sender.marks())
+            assertEquals(List(6) { 1 }, watch.outbox.pendingBatches().map { it.attempts })
+        }
+
+    @Test
+    fun aMarkDuringABacklogFlushIsConfirmedAtOnceAndSentWithinOneSecond() =
+        runTest(dispatcher) {
+            val watch = harness()
+            backlog(watch, count = BACKLOG)
+            watch.link.requestFlush()
+            advanceTimeBy(10_000)
+            runCurrent()
+            val sentBeforeTap = watch.sender.sent.size
+            assertTrue("sent before the tap: $sentBeforeTap", sentBeforeTap in 40..60)
+
+            val haptics = FakeHaptics()
+            val tappedAt = currentTime
+            val mark = DefaultMarkMoment(watch.link, haptics)()
+
+            // Stored and confirmed without waiting for any message.
+            assertEquals(1, haptics.confirmations)
+            assertEquals(tappedAt, currentTime)
+            advanceTimeBy(1_000)
+            runCurrent()
+            val markIndex = watch.sender.sent.indexOfFirst { it.path == WatchPaths.MOMENT_MARK }
+            assertTrue("mark at $markIndex after $sentBeforeTap", markIndex in sentBeforeTap..sentBeforeTap + 2)
+
+            // The flush runs in the app scope (backgroundScope), which advanceUntilIdle does not wait for.
+            advanceTimeBy(BACKLOG * SLOW_SEND.toMillis() * 2)
+            // Once, and the backlog still went whole (the mark's own flush resent nothing just sent).
+            assertEquals(listOf(mark), watch.sender.marks())
+            assertEquals(BACKLOG, watch.sender.batches().size)
+        }
+
+    @Test
+    fun aCheckAfterALongFlushResendsOnlyBatchesSentAnIntervalAgo() =
+        runTest(dispatcher) {
+            val watch = harness()
+            backlog(watch, count = 20)
+            watch.sender.sendDelay = Duration.ofSeconds(40)
+            // The test clock follows virtual time (1 s steps), as the batch attempts need it.
+            backgroundScope.launch {
+                while (true) {
+                    delay(1_000)
+                    db.clock.advanceBy(Duration.ofSeconds(1))
+                }
+            }
+            watch.link.requestFlush()
+            runCurrent()
+            // The pipeline asks again every minute while the 800 s flush runs: one more flush after it.
+            repeat(13) {
+                advanceTimeBy(60_000)
+                watch.link.requestFlush()
+            }
+            advanceTimeBy(1_000_000)
+
+            // Attempts at 0, 40, …, 760 s; the second flush at 800 s resends those at most 500 s old: 0…480 s.
+            assertEquals(List(13) { 2 } + List(7) { 1 }, watch.outbox.pendingBatches().map { it.attempts })
+            assertEquals(33, watch.sender.batches().size)
+        }
+
+    @Test
+    fun aDeleteStopsARunningFlushBeforeItsNextMessage() =
+        runTest(dispatcher) {
+            val watch = harness()
+            backlog(watch, count = BACKLOG)
+            watch.link.requestFlush()
+            advanceTimeBy(1_000)
+            val sentBefore = watch.sender.sent.size
+
+            watch.link.reset()
+            advanceTimeBy(BACKLOG * SLOW_SEND.toMillis())
+
+            assertTrue("sent before $sentBefore", sentBefore in 3..6)
+            assertTrue(watch.sender.sent.size <= sentBefore + 1)
+            assertEquals(emptyList<Any>(), watch.outbox.pendingBatches())
+        }
+
+    @Test
     fun anOpenedScreenFlushesAtOnce() =
-        runTest {
+        runTest(dispatcher) {
             val watch = harness()
             watch.collectUntil(t0.plus(Duration.ofMinutes(2)))
 
@@ -207,7 +365,7 @@ internal class PhoneLinkTest {
 
     @Test
     fun aOneMinuteIntervalFlushesEveryMinute() =
-        runTest {
+        runTest(dispatcher) {
             val watch = harness(interval = Duration.ofMinutes(1))
             val start = t0
 
@@ -219,9 +377,25 @@ internal class PhoneLinkTest {
             )
         }
 
-    private fun harness(interval: Duration = Duration.ofMinutes(5)) =
-        WatchHarness(db.clock, db.outbox, SendIntervalSource { interval })
+    private fun TestScope.harness(interval: Duration = Duration.ofMinutes(5)) =
+        WatchHarness(db.clock, db.outbox, backgroundScope, SendIntervalSource { interval })
+
+    /** [count] batches of past minutes, 13 h later (due, within the 24 h retention), with a slow phone link. */
+    private suspend fun backlog(
+        watch: WatchHarness,
+        count: Int,
+    ) {
+        repeat(count) { watch.outbox.enqueue(batchEndingAt(t0.plusSeconds(60L * (it + 1)), id = 1_000L + it)) }
+        db.clock.advanceBy(Duration.ofHours(13))
+        watch.sender.sendDelay = SLOW_SEND
+    }
 
     private fun ack(batchId: UUID): ByteArray =
         ThelpyWireJson.encodeToString(SensorBatchAck.serializer(), SensorBatchAck(batchId)).encodeToByteArray()
+
+    private companion object {
+        /** About 12 h of batches after a long disconnect. */
+        const val BACKLOG = 720
+        val SLOW_SEND: Duration = Duration.ofMillis(200)
+    }
 }

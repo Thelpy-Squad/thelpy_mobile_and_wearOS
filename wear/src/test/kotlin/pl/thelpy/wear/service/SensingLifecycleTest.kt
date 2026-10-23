@@ -143,8 +143,12 @@ internal class SensingLifecycleTest {
                 .startCommand(0, 1)
                 .get()
 
+        // A refused start enters the foreground first and leaves it again, so it can never crash with "did not then
+        // call startForeground()"; no exception escapes onStartCommand (it would have failed this test).
         assertTrue(shadowOf(service).isStoppedBySelf)
-        assertNull(shadowOf(service).lastForegroundNotification)
+        assertEquals(SensingNotification.ID, shadowOf(service).lastForegroundNotificationId)
+        assertTrue(shadowOf(service).isForegroundStopped)
+        assertTrue(shadowOf(service).notificationShouldRemoved)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(0, fakeTrackers.collectors.value)
     }

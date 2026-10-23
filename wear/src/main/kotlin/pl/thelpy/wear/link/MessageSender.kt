@@ -1,5 +1,7 @@
 package pl.thelpy.wear.link
 
+import kotlinx.coroutines.flow.Flow
+
 /**
  * The watch's only way out (M9 brief §7): Data Layer messages to the paired phone. Implementations talk only to a
  * node that advertises [pl.thelpy.core.model.WatchPaths.CAP_PHONE] and is nearby (Bluetooth / local Wi-Fi), never
@@ -15,4 +17,11 @@ internal interface MessageSender {
         path: String,
         payload: ByteArray,
     ): Boolean
+
+    /**
+     * Whether a nearby phone node running Thelpy is reachable, emitted when that may have changed (CapabilityClient
+     * capability-changed listener, registered only while collected; no polling). Ends without a value when the Data
+     * Layer is unavailable.
+     */
+    fun phoneReachability(): Flow<Boolean>
 }

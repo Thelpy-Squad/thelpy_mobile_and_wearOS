@@ -31,6 +31,9 @@ public interface SensorBatchSink {
      */
     public suspend fun ingest(batch: SensorBatch): Boolean
 
-    /** The patient tapped "Oznacz moment" on the watch (idempotent by event id). */
+    /**
+     * The patient tapped "Oznacz moment" on the watch (idempotent by event id). Marks are not acknowledged: the watch
+     * sends each one at most once, so a failure here is not retried.
+     */
     public suspend fun mark(event: MomentMarkEvent)
 }

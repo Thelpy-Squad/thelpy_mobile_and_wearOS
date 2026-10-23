@@ -29,7 +29,8 @@ internal data class FlushState(
  * When to send (M9 brief §4), pure: always on a moment mark or when a screen opens; otherwise when the oldest pending
  * data is at least the send interval old (5 batches of 60 s at the 5-minute mark), or a queued mark waits, but not
  * sooner than one interval after the last flush, so batches without an ack are resent on the next interval rather
- * than on every check. No exact alarms: callers check on batch close and on a coarse loop.
+ * than on every check. No exact alarms: callers check on batch close and on a coarse loop. Whatever the trigger, a
+ * flush skips batches sent less than one interval ago (their ack may still be on the way; [PhoneLink]).
  */
 internal object FlushPolicy {
     fun shouldFlush(
