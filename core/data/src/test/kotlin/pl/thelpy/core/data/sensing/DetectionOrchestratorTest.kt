@@ -30,6 +30,7 @@ import pl.thelpy.core.data.DataTest
 import pl.thelpy.core.data.repository.LocalMomentRepository
 import pl.thelpy.core.data.sync.SyncRequester
 import pl.thelpy.core.data.work.DetectionWorker
+import pl.thelpy.core.data.work.PendingDetections
 import pl.thelpy.core.data.work.WorkManagerDetectionRequester
 import pl.thelpy.core.data.work.WorkNames
 import pl.thelpy.core.database.model.BaselineEntity
@@ -108,6 +109,19 @@ class DetectionOrchestratorTest : DataTest() {
         val now = start.plus(DETECTION_DELAY)
         clock.setTo(now)
         return orchestrator.run(until = now)
+    }
+
+    /** Like [episodeAt], but processed [delay] after the episode started (e.g. after a watch backlog). */
+    private suspend fun episodeDetectedAfter(
+        start: Instant,
+        delay: Duration,
+    ): List<DetectionOutcome> {
+        db.sensorWindowDao().upsertBaseline(BASELINE)
+        db.sensorWindowDao().upsertWindows(listOf(window(start)))
+        detector.starts.clear()
+        detector.starts += start
+        clock.setTo(start.plus(delay))
+        return orchestrator.run(until = clock.instant(), changedFrom = start)
     }
 
     private fun shown(): List<Notification> = notifications.allNotifications
@@ -269,6 +283,114 @@ class DetectionOrchestratorTest : DataTest() {
         }
 
     @Test
+    fun maxPromptAge_isThreeWatchSendIntervals_15Minutes() =
+        runTest {
+            assertEquals(Duration.ofMinutes(15), DetectionOrchestrator.MAX_PROMPT_AGE)
+            assertEquals(
+                DetectionOrchestrator.WATCH_SEND_INTERVAL.multipliedBy(3),
+                DetectionOrchestrator.MAX_PROMPT_AGE,
+            )
+
+            // 15 minutes old when processed (e.g. one missed watch flush): still "przed chwilą".
+            assertTrue(episodeDetectedAfter(at(10, 0), Duration.ofMinutes(15)).single() is DetectionOutcome.Prompted)
+            // One minute more is a backlog: saved silently.
+            assertEquals(SilentReason.STALE, silentReason(episodeDetectedAfter(at(11, 0), Duration.ofMinutes(16))))
+
+            assertEquals(2, moments.moments.first().size)
+            assertEquals(1, shown().size)
+        }
+
+    @Test
+    fun momentsAreTimestampedWithTheirWindowTime_notTheProcessingTime() =
+        runTest {
+            val outcome = episodeDetectedAfter(at(8, 30), Duration.ofHours(5)).single()
+
+            assertEquals(at(8, 30), (outcome as DetectionOutcome.Silent).moment.startedAt)
+            assertEquals(listOf(at(8, 30)), moments.moments.first().map { it.startedAt })
+        }
+
+    @Test
+    fun quietHours_areEvaluatedOnTheMomentsOwnTime() =
+        runTest {
+            // W-005 (changed from T-063, which checked the time of processing): config quiet hours 22:00–07:00.
+            // Started 21:55, processed 22:05 (inside the quiet hours): the moment itself was not quiet → asks.
+            assertTrue(episodeDetectedAfter(at(21, 55), Duration.ofMinutes(10)).single() is DetectionOutcome.Prompted)
+            // Started 06:55, processed 07:05 (after the quiet hours): the moment was quiet → silent.
+            assertEquals(
+                SilentReason.QUIET_HOURS,
+                silentReason(episodeDetectedAfter(at(6, 55, monday.plusDays(1)), Duration.ofMinutes(10))),
+            )
+
+            assertEquals(1, shown().size)
+        }
+
+    @Test
+    fun dailyLimit_countsTheMomentsOwnWarsawDay() =
+        runTest {
+            settings.update { it.copy(quietHoursStart = LocalTime.MIDNIGHT, quietHoursEnd = LocalTime.MIDNIGHT) }
+            listOf(at(9, 0), at(10, 0), at(11, 0)).forEach {
+                assertTrue(episodeAt(it).single() is DetectionOutcome.Prompted)
+            }
+
+            // Started on Monday 23:55, processed on Tuesday 00:05: Monday's limit (3) applies, not Tuesday's count.
+            assertEquals(
+                SilentReason.DAILY_LIMIT,
+                silentReason(episodeDetectedAfter(at(23, 55), Duration.ofMinutes(10))),
+            )
+            // A moment of Tuesday starts a new count.
+            assertTrue(episodeAt(at(0, 40, monday.plusDays(1))).single() is DetectionOutcome.Prompted)
+            assertEquals(4, shown().size)
+        }
+
+    @Test
+    fun aBacklogIsHandledInWindowOrderWithCooldownAndLimitOnTheMomentsTime() =
+        runTest {
+            settings.update { it.copy(quietHoursStart = LocalTime.MIDNIGHT, quietHoursEnd = LocalTime.MIDNIGHT) }
+            db.sensorWindowDao().upsertBaseline(BASELINE)
+            // Five episodes of one morning, synced together in the afternoon (the detector reports them unordered).
+            val starts = listOf(at(10, 0), at(8, 0), at(8, 20), at(9, 0), at(11, 0))
+            db.sensorWindowDao().upsertWindows(starts.map { window(it) })
+            detector.starts += starts
+            clock.setTo(at(15, 0))
+
+            val outcomes = orchestrator.run(until = clock.instant(), changedFrom = at(7, 0))
+
+            // 08:20 is within 30 min of 08:00 (by their own times); the 4th stored moment of the day hits the limit,
+            // but every one of them is older than 15 min anyway: nothing asks.
+            assertEquals(
+                listOf(at(8, 0), at(8, 20), at(9, 0), at(10, 0), at(11, 0)),
+                outcomes.map {
+                    when (it) {
+                        is DetectionOutcome.SkippedCooldown -> it.candidate.startedAt
+                        is DetectionOutcome.Silent -> it.moment.startedAt
+                        is DetectionOutcome.Prompted -> it.moment.startedAt
+                    }
+                },
+            )
+            assertTrue(outcomes[1] is DetectionOutcome.SkippedCooldown)
+            assertEquals(
+                listOf(SilentReason.STALE, SilentReason.STALE, SilentReason.STALE, SilentReason.DAILY_LIMIT),
+                outcomes.filterIsInstance<DetectionOutcome.Silent>().map { it.reason },
+            )
+            assertEquals(4, moments.moments.first().size)
+            assertTrue(shown().isEmpty())
+        }
+
+    @Test
+    fun aRunCoversTheWholeChangedRange_notOnlyTheLastLookback() =
+        runTest {
+            db.sensorWindowDao().upsertBaseline(BASELINE)
+            val old = at(7, 30)
+            db.sensorWindowDao().upsertWindows(listOf(window(old)))
+            detector.starts += old
+            clock.setTo(at(12, 0))
+
+            // `until` alone looks back MomentDetection.LOOKBACK (2 h) and misses the 07:30 episode.
+            assertEquals(emptyList<Any>(), orchestrator.run(until = clock.instant()))
+            assertEquals(SilentReason.STALE, silentReason(orchestrator.run(clock.instant(), changedFrom = old)))
+        }
+
+    @Test
     fun withoutNotificationConsentOrPermission_isSilent() =
         runTest {
             settings.update { it.copy(consents = it.consents.copy(notifications = false)) }
@@ -331,7 +453,7 @@ class DetectionOrchestratorTest : DataTest() {
                 Configuration.Builder().setExecutor(SynchronousExecutor()).build(),
             )
             val workManager = WorkManager.getInstance(app)
-            WorkManagerDetectionRequester(workManager).requestDetection(at(10, 0))
+            WorkManagerDetectionRequester(workManager, PendingDetections()).requestDetection(at(9, 58), at(10, 0))
 
             val work = workManager.getWorkInfosForUniqueWork(WorkNames.DETECTION).get().single()
             assertTrue(WorkNames.TAG in work.tags)
@@ -345,7 +467,7 @@ class DetectionOrchestratorTest : DataTest() {
                     appContext: Context,
                     workerClassName: String,
                     workerParameters: WorkerParameters,
-                ): ListenableWorker = DetectionWorker(appContext, workerParameters, orchestrator)
+                ): ListenableWorker = DetectionWorker(appContext, workerParameters, orchestrator, PendingDetections())
             }
         val input = inputUntil?.let { workDataOf(DetectionWorker.KEY_UNTIL_MILLIS to it.toEpochMilli()) } ?: Data.EMPTY
         return TestListenableWorkerBuilder<DetectionWorker>(app)

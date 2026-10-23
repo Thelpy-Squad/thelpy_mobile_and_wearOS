@@ -11,6 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.thelpy.core.data.DataTest
+import pl.thelpy.core.data.sensing.DetectionRange
 import pl.thelpy.core.data.sensing.DetectionRequester
 import pl.thelpy.core.data.sync.SyncRequester
 import pl.thelpy.core.model.AppSettings
@@ -38,7 +39,7 @@ class SensorRepositoryTest : DataTest() {
         LocalMomentRepository(db, db.momentDao(), db.momentBucketDao(), db.noteContentDao(), SyncRequester {}, clock)
     }
     private val settings = FakeSettingsRepository(AppSettings(consents = Consents(sensorData = true)))
-    private val detectionRequests = mutableListOf<Instant>()
+    private val detectionRequests = mutableListOf<DetectionRange>()
     private val repository by lazy { sensorRepository(settings) }
 
     private fun sensorRepository(settingsRepository: SettingsRepository) =
@@ -46,7 +47,7 @@ class SensorRepositoryTest : DataTest() {
             db,
             SignalPipeline(),
             moments,
-            DetectionRequester { detectionRequests += it },
+            DetectionRequester { from, until -> detectionRequests += DetectionRange(from, until) },
             settingsRepository,
             clock,
             io,
@@ -97,7 +98,7 @@ class SensorRepositoryTest : DataTest() {
                 emptyList<SensorWindow>(),
                 repository.windowsBetween(t0.minusSeconds(300), t0.plusSeconds(300)),
             )
-            assertEquals(emptyList<Instant>(), detectionRequests)
+            assertEquals(emptyList<DetectionRange>(), detectionRequests)
         }
 
     @Test
@@ -133,7 +134,7 @@ class SensorRepositoryTest : DataTest() {
             assertFalse(sensorRepository(broken).ingest(batch))
 
             assertFalse(db.sensorBatchDao().isStored(batch.batchId.toString()))
-            assertEquals(emptyList<Instant>(), detectionRequests)
+            assertEquals(emptyList<DetectionRange>(), detectionRequests)
         }
 
     @Test

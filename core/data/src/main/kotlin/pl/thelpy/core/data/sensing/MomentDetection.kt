@@ -20,7 +20,9 @@ import javax.inject.Inject
 
 /**
  * Turns analysis windows into [MomentSource.WATCH] moment candidates (SPEC §10.3 step 4): runs the bound
- * [StressDetector] over the windows of the last [LOOKBACK] before `until` against the latest baseline.
+ * [StressDetector] over the windows from [LOOKBACK] before the first changed window up to `until`, against the latest
+ * baseline. One call covers a whole watch flush (5 batches) or a backlog (up to 1440 batches after a long disconnect)
+ * in a single pass over its windows (W-005); candidates come back in window order.
  *
  * Without a baseline nothing is detected. This class only decides *which* episodes exist; whether one becomes a moment
  * and whether it asks the patient (cooldown, daily limit, quiet hours, only-record, learning period) is decided by
@@ -43,10 +45,16 @@ internal class MomentDetection
         private val windowDao: SensorWindowDao = database.sensorWindowDao()
         private val momentDao: MomentDao = database.momentDao()
 
-        /** Candidates over windows starting before [until] that are not stored yet, oldest first. */
-        suspend fun newCandidates(until: Instant): List<MomentCandidate> {
+        /**
+         * Candidates over windows starting before [until] that are not stored yet, oldest first. [changedFrom] is the
+         * start of the oldest window that changed (defaults to [until]: only the last [LOOKBACK] is looked at).
+         */
+        suspend fun newCandidates(
+            until: Instant,
+            changedFrom: Instant = until,
+        ): List<MomentCandidate> {
             val baseline = windowDao.latestBaseline()?.toModel() ?: return emptyList()
-            val from = pipeline.alignDown(until.minus(LOOKBACK))
+            val from = pipeline.alignDown(minOf(changedFrom, until).minus(LOOKBACK))
             val windows = windowDao.windowsBetween(from, until).map { it.toModel() }
             val earliestComplete = from.plus(pipeline.params.windowStep)
             val candidates =
@@ -73,10 +81,16 @@ internal class MomentDetection
             )
 
         /** Records every new candidate without any rate limiting (tests of the detection itself). */
-        suspend fun detect(until: Instant): List<Moment> = newCandidates(until).map { record(it) }
+        suspend fun detect(
+            until: Instant,
+            changedFrom: Instant = until,
+        ): List<Moment> = newCandidates(until, changedFrom).map { record(it) }
 
         companion object {
-            /** How far back each call looks; longer than any episode we expect, short enough to stay cheap. */
+            /**
+             * How far before the first changed window each call looks; longer than any episode we expect, short enough
+             * to stay cheap.
+             */
             val LOOKBACK: Duration = Duration.ofHours(2)
 
             /** Stable id of a detected episode (same detector version and start ⇒ same moment). */
@@ -89,9 +103,23 @@ internal class MomentDetection
 
 /**
  * Asks for stress detection after new windows were stored (SPEC §11: `DetectionWorker` after a sensor batch is
- * stored). Bound to [WorkManagerDetectionRequester]; tests pass a lambda.
+ * stored). Bound to [pl.thelpy.core.data.work.WorkManagerDetectionRequester], which coalesces the requests of a
+ * burst into one run; tests pass a lambda.
  */
 internal fun interface DetectionRequester {
-    /** Windows starting before [until] changed. */
-    suspend fun requestDetection(until: Instant)
+    /** Windows starting in `[from, until)` changed. */
+    suspend fun requestDetection(
+        from: Instant,
+        until: Instant,
+    )
+}
+
+/** Windows starting in `[from, until)` changed and need detection. */
+internal data class DetectionRange(
+    val from: Instant,
+    val until: Instant,
+) {
+    /** The smallest range covering both. */
+    fun union(other: DetectionRange): DetectionRange =
+        DetectionRange(minOf(from, other.from), maxOf(until, other.until))
 }

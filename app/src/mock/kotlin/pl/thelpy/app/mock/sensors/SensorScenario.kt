@@ -36,11 +36,15 @@ internal enum class SensorScenario(
     /** Rest only: no moment. */
     CALM_DAY("calm-day", Duration.ofHours(2), emptyList()),
 
-    /** Three stress episodes of 5 minutes, about an hour apart: exactly three moments. */
+    /**
+     * Three stress episodes of 5 minutes, about an hour or more apart: exactly three moments. The last one starts
+     * 10 minutes before the timeline ends, so an accelerated replay (a backlog ending now) still asks about it, while
+     * the two older ones are saved silently (W-005: prompts only for moments younger than 15 minutes).
+     */
     THREE_MOMENTS(
         "three-moments",
         Duration.ofHours(3),
-        listOf(stress(minute = 30), stress(minute = 85), stress(minute = 140)),
+        listOf(stress(minute = 30), stress(minute = 85), stress(minute = 170)),
     ),
 
     /** Running for a bus: high heart rate with motion, so the windows are invalid and no moment is detected. */

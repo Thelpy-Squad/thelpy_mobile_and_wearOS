@@ -40,7 +40,7 @@ class MomentDetectionTest : DataTest() {
             db,
             SignalPipeline(),
             moments,
-            DetectionRequester { detection.detect(it) },
+            DetectionRequester { from, until -> detection.detect(until, changedFrom = from) },
             FakeSettingsRepository(AppSettings(consents = Consents(sensorData = true))),
             clock,
             io,
