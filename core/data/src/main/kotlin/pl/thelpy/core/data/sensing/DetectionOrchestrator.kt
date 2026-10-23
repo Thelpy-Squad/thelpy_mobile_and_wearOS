@@ -16,6 +16,7 @@ import pl.thelpy.core.model.MomentPromptSettings
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.PatientConfig
 import pl.thelpy.core.model.TherapyStatus
+import pl.thelpy.core.model.WatchTiming
 import pl.thelpy.core.model.WidgetType
 import pl.thelpy.core.notifications.ThelpyNotifier
 import java.time.Clock
@@ -172,10 +173,9 @@ internal class DetectionOrchestrator
             val COOLDOWN: Duration = Duration.ofMinutes(30)
 
             /**
-             * The watch sends its pending 60 s batches together every 5 minutes (`WearConfig.sendIntervalMinutes`,
-             * M9 brief §1). Mirrored here: the phone cannot read the watch's configuration.
+             * The watch sends its pending 60 s batches together every 5 minutes ([WatchTiming.SEND_INTERVAL]).
              */
-            val WATCH_SEND_INTERVAL: Duration = Duration.ofMinutes(5)
+            val WATCH_SEND_INTERVAL: Duration = WatchTiming.SEND_INTERVAL
 
             /**
              * A prompt says "przed chwilą": an episode older than this when it is processed (a backlog after a

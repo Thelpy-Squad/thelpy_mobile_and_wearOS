@@ -4,6 +4,7 @@ package pl.thelpy.core.model
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
@@ -67,6 +68,16 @@ public data class MomentMarkEvent(
 public data class SensorBatchAck(
     val batchId: UUID,
 )
+
+/** Timing shared by the watch and the phone (M9). */
+public object WatchTiming {
+    /**
+     * The watch sends all pending 60 s batches together at this interval (`WearConfig.sendIntervalMinutes` in
+     * `:wear`, debug-overridable there); a moment mark is sent at once. The phone derives its staleness and
+     * prompt-age thresholds from it.
+     */
+    public val SEND_INTERVAL: Duration = Duration.ofMinutes(5)
+}
 
 /** Data Layer message paths and capability names shared by the phone and the watch. */
 public object WatchPaths {

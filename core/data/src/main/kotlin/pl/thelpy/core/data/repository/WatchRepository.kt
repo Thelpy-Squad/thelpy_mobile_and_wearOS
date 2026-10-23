@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.flow
 import pl.thelpy.core.database.ThelpyDatabase
 import pl.thelpy.core.model.WatchConnection
 import pl.thelpy.core.model.WatchStatus
+import pl.thelpy.core.model.WatchTiming
 import pl.thelpy.core.sensors.SensorDataSource
 import java.time.Clock
 import java.time.Duration
@@ -39,8 +40,8 @@ public interface WatchRepository {
 
 /** When the phone treats the watch data as stale (W-004). */
 public object WatchStaleness {
-    /** The watch's send interval (`WearConfig.sendIntervalMinutes` in `:wear`): batches arrive in 5-minute bundles. */
-    public val SEND_INTERVAL: Duration = Duration.ofMinutes(5)
+    /** The watch's send interval: batches arrive in 5-minute bundles. */
+    public val SEND_INTERVAL: Duration = WatchTiming.SEND_INTERVAL
 
     /** Three missed bundles: shorter thresholds would flag every normal gap between two bundles. */
     public val STALE_AFTER: Duration = SEND_INTERVAL.multipliedBy(3)
