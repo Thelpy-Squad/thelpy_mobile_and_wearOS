@@ -39,3 +39,15 @@ dependencies {
         "samsungImplementation"(files(samsungSensorSdk))
     }
 }
+
+// Golden Data Layer fixtures shared with the phone (W-003): WireContractTest encodes the known messages and compares
+// them byte-for-byte with `contracts/wear` (recorded by the :core:model contract test).
+val wearContracts: Directory = rootProject.layout.projectDirectory.dir("contracts/wear")
+
+tasks.withType<Test>().configureEach {
+    inputs
+        .files(fileTree(wearContracts))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("wearContracts")
+    systemProperty("thelpy.wearContracts", wearContracts.asFile.absolutePath)
+}
