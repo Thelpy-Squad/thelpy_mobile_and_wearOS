@@ -1,6 +1,7 @@
 package pl.thelpy.wear.link
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,7 +50,7 @@ internal class PhoneLinkTest {
                 },
             )
             assertEquals(List(5) { 1 }, watch.outbox.pendingBatches().map { it.attempts })
-            assertEquals(start.plus(Duration.ofMinutes(5)), watch.link.lastSentAt.value)
+            assertEquals(start.plus(Duration.ofMinutes(5)), watch.link.lastSentAt.first())
         }
 
     @Test
@@ -115,7 +116,7 @@ internal class PhoneLinkTest {
             assertTrue(watch.results.drop(4).all { it == FlushResult.NoPhone })
             assertEquals(7, watch.outbox.pendingBatches().size)
             assertTrue(watch.outbox.pendingBatches().all { it.attempts == 0 })
-            assertNull(watch.link.lastSentAt.value)
+            assertNull(watch.link.lastSentAt.first())
 
             watch.sender.nearbyNode = FakeMessageSender.PHONE
             watch.collectUntil(start.plus(Duration.ofMinutes(8)))

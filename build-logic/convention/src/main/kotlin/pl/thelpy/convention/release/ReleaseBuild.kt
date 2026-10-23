@@ -26,7 +26,7 @@ private const val MAX_RELEASE_APK_BYTES = 20L * 1024 * 1024
 private val KEPT_NAME_PATTERNS = listOf("""pl\.thelpy\..+Database_Impl""", """pl\.thelpy\..+Worker""")
 
 /** Debug-only libraries and logging (SPEC §12) that must never be in a release dex. */
-private val FORBIDDEN_LIBRARY_CLASSES =
+internal val FORBIDDEN_LIBRARY_CLASSES: Set<String> =
     setOf(
         "okhttp3.logging.",
         "timber.log.Timber\$DebugTree",
@@ -111,7 +111,7 @@ internal fun Project.configureReleaseBuild(android: ApplicationExtension) {
 }
 
 /** All four `thelpy.signing.*` properties, or `null` when none is set; a partial set is a configuration error. */
-private fun Project.releaseSigningProperties(): Map<String, String>? {
+internal fun Project.releaseSigningProperties(): Map<String, String>? {
     val values = SIGNING_KEYS.associateWith { providers.gradleProperty("thelpy.signing.$it").orNull }
     val present = values.filterValues { !it.isNullOrBlank() }
     return when (present.size) {

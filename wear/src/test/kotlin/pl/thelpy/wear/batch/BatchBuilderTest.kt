@@ -168,4 +168,6 @@ internal class FixedDeviceId(
     private val id: String,
 ) : DeviceIdStore {
     override suspend fun deviceId(): String = id
+
+    override suspend fun forget() = Unit
 }

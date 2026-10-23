@@ -19,14 +19,19 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import pl.thelpy.core.model.MomentMarkEvent
 import pl.thelpy.core.model.WatchPaths
 import pl.thelpy.core.testing.jvm.TestClock
+import pl.thelpy.wear.batch.BatchBuilder
+import pl.thelpy.wear.batch.DataStoreDeviceIdStore
 import pl.thelpy.wear.batch.SequentialIds
 import pl.thelpy.wear.link.FakeMessageSender
+import pl.thelpy.wear.link.LastSentStore
 import pl.thelpy.wear.link.PhoneLink
 import pl.thelpy.wear.link.SendIntervalSource
 import pl.thelpy.wear.moment.DefaultMarkMoment
@@ -41,6 +46,7 @@ import pl.thelpy.wear.sensing.TrackerProblem
 import pl.thelpy.wear.sensing.allTrackers
 import pl.thelpy.wear.service.CollectionController
 import pl.thelpy.wear.service.CollectionSettings
+import pl.thelpy.wear.service.DefaultDeleteWatchData
 import java.time.Duration
 import java.time.Instant
 import java.util.Optional
@@ -63,8 +69,12 @@ internal class StatusViewModelTest {
     private val outbox = BatchOutbox(database.outboxDao(), clock)
     private val sender = FakeMessageSender()
     private val ids = SequentialIds()
-    private val link = PhoneLink(outbox, sender, clock, SendIntervalSource { Duration.ofMinutes(5) }, ids)
-    private val settings = CollectionSettings(InMemoryPreferences())
+    private val preferences = InMemoryPreferences()
+    private val lastSent = LastSentStore(preferences)
+    private val link = PhoneLink(outbox, sender, clock, SendIntervalSource { Duration.ofMinutes(5) }, ids, lastSent)
+    private val deviceIds = DataStoreDeviceIdStore(preferences, ids)
+    private val builder = BatchBuilder(clock, deviceIds, ids)
+    private val settings = CollectionSettings(preferences)
     private val permissions = FakeSensingPermissions()
     private val starter = FakeServiceStarter()
     private val trackers = HealthOnlyTrackers()
@@ -83,7 +93,10 @@ internal class StatusViewModelTest {
         database.close()
     }
 
-    private fun viewModel(debug: DebugTools? = null): StatusViewModel {
+    private fun viewModel(
+        debug: DebugTools? = null,
+        link: PhoneLink = this.link,
+    ): StatusViewModel {
         val markMoment = DefaultMarkMoment(link, haptics)
         return StatusViewModel(
             controller = CollectionController(settings, permissions, starter),
@@ -96,6 +109,7 @@ internal class StatusViewModelTest {
                 marks++
                 markMoment()
             },
+            deleteWatchData = DefaultDeleteWatchData(builder, link, deviceIds),
             debugTools = Optional.ofNullable(debug),
         )
     }
@@ -203,9 +217,26 @@ internal class StatusViewModelTest {
         }
 
     @Test
-    fun theDeleteConfirmationClearsTheOutboxOnlyWhenConfirmed() =
+    fun theLastSendIsStillShownAfterTheAppRestarts() =
         runTest(dispatcher) {
             outbox.enqueue(batchEndingAt(clock.instant(), id = 1))
+            link.flush()
+
+            // A new process: new link and screen over the same settings file (W-012).
+            val restarted =
+                PhoneLink(outbox, sender, clock, SendIntervalSource { Duration.ofMinutes(5) }, ids, lastSent)
+            val viewModel = viewModel(link = restarted)
+            subscribe(viewModel)
+
+            assertEquals("14:05", content(viewModel).lastSent)
+        }
+
+    @Test
+    fun theDeleteConfirmationClearsTheWatchDataOnlyWhenConfirmed() =
+        runTest(dispatcher) {
+            outbox.enqueue(batchEndingAt(clock.instant(), id = 1))
+            link.flush()
+            outbox.enqueueMark(MomentMarkEvent(id = ids.next(), ts = clock.instant()))
             val viewModel = viewModel()
             subscribe(viewModel)
 
@@ -213,14 +244,17 @@ internal class StatusViewModelTest {
             assertTrue(content(viewModel).confirmDelete)
             viewModel.onEvent(StatusEvent.DismissDelete)
             assertFalse(content(viewModel).confirmDelete)
-            assertEquals(1, content(viewModel).pending)
+            assertEquals(2, content(viewModel).pending)
+            assertEquals("14:05", content(viewModel).lastSent)
 
             viewModel.onEvent(StatusEvent.RequestDelete)
             viewModel.onEvent(StatusEvent.ConfirmDelete)
             val state = content(viewModel)
             assertFalse(state.confirmDelete)
             assertEquals(0, state.pending)
+            assertNull(state.lastSent)
             assertEquals(emptyList<Any>(), outbox.pendingBatches())
+            assertEquals(emptyList<Any>(), outbox.pendingMarks())
         }
 
     @Test

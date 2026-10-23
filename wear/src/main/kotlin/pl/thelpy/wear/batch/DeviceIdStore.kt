@@ -16,6 +16,9 @@ internal fun interface UuidGenerator {
 /** The `deviceId` of every [pl.thelpy.core.model.SensorBatch]: a random UUID, created once and then kept. */
 internal interface DeviceIdStore {
     suspend fun deviceId(): String
+
+    /** "Usuń dane z zegarka" (W-012): drops the id; the next [deviceId] is a new random one. */
+    suspend fun forget()
 }
 
 /**
@@ -36,6 +39,11 @@ internal class DataStoreDeviceIdStore
                 .edit { prefs -> if (prefs[DEVICE_ID] == null) prefs[DEVICE_ID] = ids.next().toString() }
                 .let { prefs -> checkNotNull(prefs[DEVICE_ID]) }
                 .also { cached = it }
+
+        override suspend fun forget() {
+            cached = null
+            settings.edit { it.remove(DEVICE_ID) }
+        }
 
         private companion object {
             val DEVICE_ID = stringPreferencesKey("device_id")

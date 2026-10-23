@@ -45,3 +45,6 @@ assembleRemoteDebug
 :wear:lintSimDebug
 :wear:detektSimDebug
 :wear:verifyRoborazziSimDebug
+:wear:assembleSimRelease
+:wear:checkSimReleaseR8Output
+:wear:testSimReleaseUnitTest

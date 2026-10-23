@@ -5,8 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
-import java.io.File
-import javax.xml.parsers.DocumentBuilderFactory
+import pl.thelpy.wear.MergedManifestXml.android
+import pl.thelpy.wear.MergedManifestXml.children
 
 /**
  * W-001 / watch privacy (CLAUDE.md): the merged manifest of the variant under test (the `thelpy.wear.application`
@@ -18,21 +18,12 @@ import javax.xml.parsers.DocumentBuilderFactory
  * - no backup or device transfer;
  * - the only exported app components: the launcher activity, AckListenerService (W-007), which receives exactly
  *   the phone's ack path, and the "Oznacz moment" tile (W-008), bindable only by the system tile host; the tile's
- *   MarkMomentActivity stays unexported (library components in release are W-012's test);
+ *   MarkMomentActivity stays unexported (all components, library ones included, in release: ReleaseManifestTest);
  * - the sensing service is a not-exported foreground service of type health; the boot receiver is not exported and
  *   hears only boot and app update (W-009).
  */
 class MergedManifestTest {
-    private val manifest: Element by lazy {
-        val path = System.getProperty(MANIFEST_PROPERTY)
-        require(!path.isNullOrBlank()) { "$MANIFEST_PROPERTY is not set (see WearApplicationConventionPlugin)" }
-        DocumentBuilderFactory
-            .newInstance()
-            .apply { isNamespaceAware = true }
-            .newDocumentBuilder()
-            .parse(File(path))
-            .documentElement
-    }
+    private val manifest: Element by lazy { MergedManifestXml.load() }
 
     private val application: Element get() = manifest.children("application").single()
 
@@ -136,17 +127,7 @@ class MergedManifestTest {
         assertEquals(setOf("pl.thelpy.wear.MainActivity", ACK_LISTENER, MARK_MOMENT_TILE), exported.toSet())
     }
 
-    private fun Element.android(attribute: String): String = getAttributeNS(ANDROID_NS, attribute)
-
-    private fun Element.children(tag: String): List<Element> =
-        (0 until childNodes.length)
-            .map { childNodes.item(it) }
-            .filterIsInstance<Element>()
-            .filter { it.tagName == tag }
-
     private companion object {
-        const val MANIFEST_PROPERTY = "thelpy.mergedManifest"
-        const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
         const val PHONE_APPLICATION_ID = "pl.thelpy.app"
         const val INTERNET = "android.permission.INTERNET"
         const val WATCH_FEATURE = "android.hardware.type.watch"

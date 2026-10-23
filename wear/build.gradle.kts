@@ -13,6 +13,11 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+
+    // The Samsung SDK's Binder/AIDL internals stay as they are in the minified release (W-012).
+    productFlavors.named("samsung") {
+        proguardFile("proguard-samsung.pro")
+    }
 }
 
 // Samsung Health Sensor SDK (W-001, D-051): a licensed .aar kept out of git (wear/libs/*.aar is gitignored). Without it
@@ -70,4 +75,46 @@ tasks.withType<Test>().configureEach {
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("wearContracts")
     systemProperty("thelpy.wearContracts", wearContracts.asFile.absolutePath)
+}
+
+// W-012: NoLoggingInReleaseSourcesTest scans the sources that can reach a release build for logging calls.
+val shippableSources: List<Directory> =
+    listOf("main", "release", "sim", "samsung", "simRelease", "samsungRelease").map {
+        layout.projectDirectory.dir("src/$it")
+    }
+
+tasks.withType<Test>().configureEach {
+    inputs
+        .files(shippableSources.map { fileTree(it) })
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("shippableSources")
+    systemProperty(
+        "thelpy.wearSourceRoot",
+        layout.projectDirectory
+            .dir("src")
+            .asFile.absolutePath,
+    )
+}
+
+// W-012: release unit tests run the release guards only (merged release manifest, release DI bindings, wire format);
+// every other test already runs on the debug variants. Compose UI and screenshot tests cannot run here: the
+// ComponentActivity they host content in is registered by ui-test-manifest, a debug-only dependency.
+val releaseTests =
+    listOf(
+        "pl.thelpy.wear.MergedManifestTest",
+        "pl.thelpy.wear.ReleaseManifestTest",
+        "pl.thelpy.wear.ReleaseBindingsTest",
+        "pl.thelpy.wear.NoLoggingInReleaseSourcesTest",
+        "pl.thelpy.wear.link.WireContractTest",
+    )
+tasks.withType<Test>().named { it.endsWith("ReleaseUnitTest") }.configureEach {
+    val expectedClasses = releaseTests.toList()
+    val junitXml = reports.junitXml.outputLocation
+    filter { expectedClasses.forEach(::includeTestsMatching) }
+    // A renamed or moved test class must not silently drop out of the release check.
+    doLast {
+        val results = junitXml.get().asFile
+        val missing = expectedClasses.filterNot { File(results, "TEST-$it.xml").isFile }
+        check(missing.isEmpty()) { "Release tests did not run on $name: $missing" }
+    }
 }

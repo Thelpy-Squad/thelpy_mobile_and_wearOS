@@ -1,8 +1,6 @@
 package pl.thelpy.wear.link
 
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import pl.thelpy.core.model.MomentMarkEvent
@@ -19,6 +17,7 @@ import javax.inject.Singleton
  * (none → nothing is sent and nothing is lost): queued marks first, then every pending batch oldest first, each as its
  * own [WatchPaths.SENSOR_BATCH] message with attempts + 1. Batches stay in the outbox until the phone's ack
  * ([AckHandler]); an unacked batch goes again on the next flush (the phone ingests idempotently by `batchId`).
+ * The time of the last send is kept in [LastSentStore]; [reset] deletes the queue and that history.
  */
 @Singleton
 internal class PhoneLink
@@ -29,13 +28,13 @@ internal class PhoneLink
         private val clock: Clock,
         private val interval: SendIntervalSource,
         private val ids: UuidGenerator,
+        private val lastSent: LastSentStore,
     ) {
         private val mutex = Mutex()
         private var lastFlushAt: Instant? = null
-        private val lastSent = MutableStateFlow<Instant?>(null)
 
-        /** When something last reached the Data Layer ("Ostatnia wysyłka"), `null` since process start. */
-        val lastSentAt: StateFlow<Instant?> = lastSent.asStateFlow()
+        /** When something last reached the Data Layer ("Ostatnia wysyłka"), `null` if nothing was sent yet. */
+        val lastSentAt: Flow<Instant?> = lastSent.lastSentAt
 
         /** Flushes when [FlushPolicy] says so for [trigger]; [FlushResult.NotDue] otherwise. */
         suspend fun maybeFlush(trigger: FlushTrigger = FlushTrigger.CHECK): FlushResult =
@@ -69,6 +68,18 @@ internal class PhoneLink
             return MarkResult(mark = mark, sent = outbox.pendingMarks().none { it.id == markId })
         }
 
+        /**
+         * "Usuń dane z zegarka": deletes every pending batch and mark (and the dropped counters) and forgets when the
+         * last send happened. Waits for a running flush, so nothing is deleted halfway through one.
+         */
+        suspend fun reset() {
+            mutex.withLock {
+                outbox.clear()
+                lastFlushAt = null
+                lastSent.clear()
+            }
+        }
+
         private suspend fun flushLocked(): FlushResult {
             val node = sender.nearbyPhoneNode() ?: return FlushResult.NoPhone
             lastFlushAt = clock.instant()
@@ -92,7 +103,7 @@ internal class PhoneLink
                 } else {
                     FlushResult.Interrupted(marks = marksSent, batches = batchesSent)
                 }
-            if (result.messages > 0) lastSent.value = clock.instant()
+            if (result.messages > 0) lastSent.record(clock.instant())
             return result
         }
 

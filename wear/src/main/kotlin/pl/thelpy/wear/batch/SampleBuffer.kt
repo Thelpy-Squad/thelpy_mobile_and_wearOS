@@ -31,10 +31,15 @@ internal class SampleBuffer {
     /** Everything collected so far (motion reduced per second), leaving the buffer empty. */
     fun drain(): WindowSamples {
         val samples = WindowSamples(ibi.toList(), eda.toList(), MotionReducer.reduce(accel))
+        clear()
+        return samples
+    }
+
+    /** Drops everything collected so far. */
+    fun clear() {
         ibi.clear()
         eda.clear()
         accel.clear()
-        return samples
     }
 }
 

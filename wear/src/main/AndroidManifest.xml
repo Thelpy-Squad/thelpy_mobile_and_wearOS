@@ -105,6 +105,14 @@
                 android:name="androidx.wear.tiles.PREVIEW"
                 android:resource="@drawable/tile_mark_moment_preview" />
         </service>
+
+        <!-- W-012: the only exported components are the launcher, the ack listener and the tile. profileinstaller's
+             exported receiver (shell/benchmark tooling, guarded by DUMP) is removed; its startup initializer still
+             installs the baseline profile. (The library is on the runtime classpath only, hence MissingClass.) -->
+        <receiver
+            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:ignore="MissingClass"
+            tools:node="remove" />
     </application>
 
 </manifest>

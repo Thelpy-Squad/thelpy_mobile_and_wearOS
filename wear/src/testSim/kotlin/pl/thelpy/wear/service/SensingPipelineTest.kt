@@ -21,12 +21,14 @@ import pl.thelpy.wear.batch.BatchBuilder
 import pl.thelpy.wear.batch.FixedDeviceId
 import pl.thelpy.wear.batch.SequentialIds
 import pl.thelpy.wear.link.FakeMessageSender
+import pl.thelpy.wear.link.LastSentStore
 import pl.thelpy.wear.link.PhoneLink
 import pl.thelpy.wear.link.SendIntervalSource
 import pl.thelpy.wear.link.SentMessage
 import pl.thelpy.wear.outbox.BatchOutbox
 import pl.thelpy.wear.outbox.OutboxDatabase
 import pl.thelpy.wear.sensing.SimTrackers
+import pl.thelpy.wear.ui.InMemoryPreferences
 import java.time.Duration
 
 /**
@@ -61,7 +63,15 @@ internal class SensingPipelineTest {
                     trackers = SimTrackers(clock, seed = SimTrackers.DEFAULT_SEED),
                     builder = BatchBuilder(clock, FixedDeviceId(DEVICE_ID), ids),
                     outbox = outbox,
-                    link = PhoneLink(outbox, sender, clock, SendIntervalSource { Duration.ofMinutes(5) }, ids),
+                    link =
+                        PhoneLink(
+                            outbox,
+                            sender,
+                            clock,
+                            SendIntervalSource { Duration.ofMinutes(5) },
+                            ids,
+                            LastSentStore(InMemoryPreferences()),
+                        ),
                     interval = SendIntervalSource { Duration.ofMinutes(5) },
                     counter = {},
                 )

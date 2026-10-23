@@ -32,6 +32,14 @@ abstract class CheckR8OutputTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val forbiddenSources: ConfigurableFileCollection
 
+    /**
+     * Sources that do ship in this variant (`src/main`, its flavor, `src/release`). A class declared there too (the
+     * same Hilt module name in `src/debug` and `src/release`, W-012) is not reported; optional, empty for `:app`.
+     */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val shippedSources: ConfigurableFileCollection
+
     /** Library classes (exact names, or prefixes ending in `.` or `$`) that must not ship. */
     @get:Input
     abstract val forbiddenClasses: SetProperty<String>
@@ -53,9 +61,7 @@ abstract class CheckR8OutputTask : DefaultTask() {
                 R8Mapping.parse(lines) { it.startsWith(prefix) }
             }
         val forbiddenFromSources =
-            forbiddenSources.asFileTree
-                .matching { include("**/*.kt", "**/*.java") }
-                .flatMap { declaredClassNames(it.name, it.readText()) }
+            forbiddenSources.declaredClassNames() - shippedSources.declaredClassNames()
         val rules =
             R8OutputRules(
                 keptNames = keptNamePatterns.get().map(::Regex),
@@ -81,4 +87,10 @@ abstract class CheckR8OutputTask : DefaultTask() {
         }
         logger.lifecycle("R8 output OK: ${mapping.shipped.size} classes shipped, report ${file.path}")
     }
+
+    private fun ConfigurableFileCollection.declaredClassNames(): Set<String> =
+        asFileTree
+            .matching { include("**/*.kt", "**/*.java") }
+            .flatMap { declaredClassNames(it.name, it.readText()) }
+            .toSet()
 }

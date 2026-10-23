@@ -7,6 +7,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import pl.thelpy.wear.link.PhonePresence
 import pl.thelpy.wear.link.SenderPhonePresence
+import pl.thelpy.wear.service.DefaultDeleteWatchData
+import pl.thelpy.wear.service.DeleteWatchData
 import pl.thelpy.wear.ui.DebugTools
 
 /**
@@ -18,6 +20,10 @@ import pl.thelpy.wear.ui.DebugTools
 internal interface StatusModule {
     @Binds
     fun phonePresence(presence: SenderPhonePresence): PhonePresence
+
+    /** "Usuń dane z zegarka" (W-012). */
+    @Binds
+    fun deleteWatchData(delete: DefaultDeleteWatchData): DeleteWatchData
 
     @BindsOptionalOf
     fun debugTools(): DebugTools

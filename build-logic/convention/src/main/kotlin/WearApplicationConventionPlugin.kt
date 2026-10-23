@@ -17,6 +17,7 @@ import pl.thelpy.convention.configureWearCompose
 import pl.thelpy.convention.lib
 import pl.thelpy.convention.libs
 import pl.thelpy.convention.pluginId
+import pl.thelpy.convention.release.configureWearReleaseBuild
 import pl.thelpy.convention.signing.configureDebugSigning
 
 /**
@@ -24,8 +25,9 @@ import pl.thelpy.convention.signing.configureDebugSigning
  * (Robolectric/Roborazzi with `:core:testing-jvm`, not the phone's `:core:testing`).
  *
  * Flavor dimension `sensors`: `sim` (synthetic sensors, always buildable, the gate's variant) and `samsung` (Samsung
- * Health Sensor SDK). No backend flavors: the watch never talks to a server. Unit tests get the variant's merged
- * manifest as the system property `thelpy.mergedManifest` (MergedManifestTest).
+ * Health Sensor SDK). No backend flavors: the watch never talks to a server. `release` is minified (W-012,
+ * [configureWearReleaseBuild]). Unit tests get the variant's merged manifest as the system property
+ * `thelpy.mergedManifest` (MergedManifestTest).
  */
 class WearApplicationConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
@@ -48,6 +50,8 @@ class WearApplicationConventionPlugin : Plugin<Project> {
                     create(SAMSUNG_FLAVOR) { dimension = FLAVOR_DIMENSION }
                 }
 
+                // release: R8 + resource shrinking, optional thelpy.signing.* signing, R8 output check (W-012).
+                configureWearReleaseBuild(this)
                 // Debug builds share one certificate with :app when thelpy.debugKeystore is set (W-002).
                 configureDebugSigning(this)
 

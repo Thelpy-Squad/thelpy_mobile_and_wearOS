@@ -30,6 +30,7 @@ import pl.thelpy.wear.sensing.TrackerProblem
 import pl.thelpy.wear.service.CollectionController
 import pl.thelpy.wear.service.CollectionSettings
 import pl.thelpy.wear.service.CollectionState
+import pl.thelpy.wear.service.DeleteWatchData
 import java.time.Duration
 import java.time.Instant
 import java.time.format.DateTimeFormatter
@@ -39,7 +40,7 @@ import javax.inject.Inject
 /**
  * Status screen (W-011): the "Zbieraj dane" toggle ([CollectionController]), the status lines (measurement from the
  * trackers' health, nearby phone, last send in Europe/Warsaw, pending count), tracker problems, "Oznacz moment"
- * ([MarkMoment]) and "Usuń dane z zegarka" ([BatchOutbox.clear]). Opening the screen ([StatusEvent.Opened]) restores
+ * ([MarkMoment]) and "Usuń dane z zegarka" ([DeleteWatchData]). Opening the screen ([StatusEvent.Opened]) restores
  * the collection and flushes ([FlushTrigger.SCREEN_OPENED]). Debug builds add [DebugTools]. No stress information.
  */
 @Suppress("LongParameterList") // One dependency per status line or action.
@@ -49,11 +50,12 @@ internal class StatusViewModel
     constructor(
         private val controller: CollectionController,
         settings: CollectionSettings,
-        private val outbox: BatchOutbox,
+        outbox: BatchOutbox,
         private val link: PhoneLink,
         trackers: SensorTrackers,
         private val phone: PhonePresence,
         private val markMoment: MarkMoment,
+        private val deleteWatchData: DeleteWatchData,
         debugTools: Optional<DebugTools>,
     ) : ViewModel() {
         private val debug: DebugTools? = debugTools.orElse(null)
@@ -186,7 +188,7 @@ internal class StatusViewModel
         }
 
         private suspend fun delete() {
-            outbox.clear()
+            deleteWatchData()
             local.update { it.copy(confirmDelete = false) }
         }
 
@@ -233,7 +235,7 @@ internal sealed interface StatusUiState {
         val measuring: Boolean,
         /** "Telefon: połączony" — a nearby phone runs Thelpy. */
         val phoneConnected: Boolean,
-        /** "Ostatnia wysyłka" as HH:mm (Europe/Warsaw), `null` = "—" (nothing sent since the app started). */
+        /** "Ostatnia wysyłka" as HH:mm (Europe/Warsaw), `null` = "—" (nothing sent yet, or the data was deleted). */
         val lastSent: String?,
         /** "Czeka na wysłanie": batches and marks in the outbox. */
         val pending: Int,

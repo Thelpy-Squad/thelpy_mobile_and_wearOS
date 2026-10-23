@@ -46,6 +46,15 @@ internal class BatchBuilder
                 if (buffer.isEmpty) null else batchOf(sentAt = clock.instant())
             }
 
+        /** "Usuń dane z zegarka" (W-012): drops the open window's samples; the next reading opens a new window. */
+        @Suppress("RedundantSuspendModifier") // False positive: waits for the mutex.
+        suspend fun discard() {
+            mutex.withLock {
+                buffer.clear()
+                windowStart = null
+            }
+        }
+
         private suspend fun closeDueLocked(): SensorBatch? {
             val current = clock.instant().truncatedTo(ChronoUnit.MINUTES)
             val start = windowStart
