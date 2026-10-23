@@ -16,8 +16,9 @@ import javax.xml.parsers.DocumentBuilderFactory
  * - permissions: an allowlist, so every new capability is a deliberate change here;
  * - a watch app (`android.hardware.type.watch`) that is not standalone, with the phone's applicationId;
  * - no backup or device transfer;
- * - the only exported app components: the launcher activity and AckListenerService (W-007), which receives exactly
- *   the phone's ack path (library components in release are W-012's test);
+ * - the only exported app components: the launcher activity, AckListenerService (W-007), which receives exactly
+ *   the phone's ack path, and the "Oznacz moment" tile (W-008), bindable only by the system tile host; the tile's
+ *   MarkMomentActivity stays unexported (library components in release are W-012's test);
  * - the sensing service is a not-exported foreground service of type health; the boot receiver is not exported and
  *   hears only boot and app update (W-009).
  */
@@ -104,7 +105,27 @@ class MergedManifestTest {
     }
 
     @Test
-    fun onlyTheLauncherAndTheAckListenerAreExportedAppComponents() {
+    fun theMarkMomentTileIsBindableOnlyByTheTileHost() {
+        val tile = application.children("service").single { it.android("name") == MARK_MOMENT_TILE }
+        assertEquals("true", tile.android("exported"))
+        assertEquals(BIND_TILE_PROVIDER_PERMISSION, tile.android("permission"))
+        val filter = tile.children("intent-filter").single()
+        assertEquals(listOf(BIND_TILE_PROVIDER_ACTION), filter.children("action").map { it.android("name") })
+        val preview = tile.children("meta-data").single { it.android("name") == TILE_PREVIEW }
+        assertTrue(preview.android("resource").isNotBlank())
+        assertTrue(tile.android("label").isNotBlank())
+        assertTrue(tile.android("description").isNotBlank())
+    }
+
+    @Test
+    fun theMarkMomentActivityIsNotExported() {
+        val activity = application.children("activity").single { it.android("name") == MARK_MOMENT_ACTIVITY }
+        assertEquals("false", activity.android("exported"))
+        assertEquals(emptyList<Element>(), activity.children("intent-filter"))
+    }
+
+    @Test
+    fun onlyTheLauncherTheAckListenerAndTheTileAreExportedAppComponents() {
         val exported =
             listOf("activity", "service", "receiver", "provider")
                 .flatMap { application.children(it) }
@@ -112,7 +133,7 @@ class MergedManifestTest {
                 .map { it.android("name") }
                 .filter { it.startsWith("pl.thelpy.") }
 
-        assertEquals(setOf("pl.thelpy.wear.MainActivity", ACK_LISTENER), exported.toSet())
+        assertEquals(setOf("pl.thelpy.wear.MainActivity", ACK_LISTENER, MARK_MOMENT_TILE), exported.toSet())
     }
 
     private fun Element.android(attribute: String): String = getAttributeNS(ANDROID_NS, attribute)
@@ -132,6 +153,11 @@ class MergedManifestTest {
         const val STANDALONE = "com.google.android.wearable.standalone"
         const val ACK_LISTENER = "pl.thelpy.wear.link.AckListenerService"
         const val MESSAGE_RECEIVED = "com.google.android.gms.wearable.MESSAGE_RECEIVED"
+        const val MARK_MOMENT_TILE = "pl.thelpy.wear.moment.MarkMomentTileService"
+        const val MARK_MOMENT_ACTIVITY = "pl.thelpy.wear.moment.MarkMomentActivity"
+        const val BIND_TILE_PROVIDER_PERMISSION = "com.google.android.wearable.permission.BIND_TILE_PROVIDER"
+        const val BIND_TILE_PROVIDER_ACTION = "androidx.wear.tiles.action.BIND_TILE_PROVIDER"
+        const val TILE_PREVIEW = "androidx.wear.tiles.PREVIEW"
         const val SENSING_SERVICE = "pl.thelpy.wear.service.SensingService"
         const val BOOT_RECEIVER = "pl.thelpy.wear.service.BootReceiver"
         const val FOREGROUND_SERVICE = "android.permission.FOREGROUND_SERVICE"
@@ -149,6 +175,8 @@ class MergedManifestTest {
                 RECEIVE_BOOT_COMPLETED,
                 "android.permission.VIBRATE",
                 "android.permission.ACTIVITY_RECOGNITION",
+                // the ongoing collection notification, asked on API 33+ (W-011)
+                "android.permission.POST_NOTIFICATIONS",
                 // samsung flavor only (src/samsung/AndroidManifest.xml)
                 "android.permission.health.READ_HEART_RATE",
                 "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND",

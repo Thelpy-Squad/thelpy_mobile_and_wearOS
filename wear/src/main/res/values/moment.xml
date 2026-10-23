@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- MarkMomentActivity (W-008): a transparent window over the tile; only the confirmation is drawn. -->
+    <style name="Theme.Thelpy.MarkMoment" parent="@android:style/Theme.DeviceDefault">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
+    <!-- Tile picker preview, phone dark tokens (WearTokens). -->
+    <color name="tile_preview_background">#FF161A18</color>
+    <color name="tile_preview_button">#FF2C4537</color>
+    <color name="tile_preview_label">#FFCFE6D8</color>
+</resources>

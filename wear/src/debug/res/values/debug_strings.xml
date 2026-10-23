@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Debug panel of the status screen (W-011), debug builds only: counts and timings, never sensor values. -->
+    <string name="debug_header" translatable="false">Debug</string>
+    <string name="debug_rate_heart_rate">Tętno: %1$d/min</string>
+    <string name="debug_rate_eda">EDA: %1$d/min</string>
+    <string name="debug_rate_accelerometer">Ruch: %1$d/min</string>
+    <string name="debug_dropped_batches">Usunięte paczki: %1$d</string>
+    <string name="debug_dropped_marks">Usunięte momenty: %1$d</string>
+    <string name="debug_send_interval">Interwał wysyłki (debug)</string>
+    <string name="debug_send_interval_choice">%1$d min</string>
+</resources>

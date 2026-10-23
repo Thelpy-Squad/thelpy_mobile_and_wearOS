@@ -63,6 +63,7 @@ internal class SensingPipelineTest {
                     outbox = outbox,
                     link = PhoneLink(outbox, sender, clock, SendIntervalSource { Duration.ofMinutes(5) }, ids),
                     interval = SendIntervalSource { Duration.ofMinutes(5) },
+                    counter = {},
                 )
             val job = backgroundScope.launch { pipeline.run() }
             runCurrent()
