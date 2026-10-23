@@ -154,7 +154,12 @@ Watch side of the same check: `./scripts/wear-device.sh logs 'PhoneLink|Outbox|A
 
 ## W-008 "Oznacz moment" (tile + activity + in-app button)
 
-_W-008 device check (added when the task lands)._
+1. `./scripts/wear-device.sh install-sim` (and the phone `remoteDebug` with the same signature, S-2).
+2. Long-press the watch face → Tiles → add "Oznacz moment". Expected: the picker shows the preview and description; the tile shows one large button "Oznacz moment" with "Coś się teraz dzieje".
+3. Phone nearby, `./scripts/wear-device.sh logs` running; tap the tile. Expected within ~1 s: one short vibration, the curved "Zapisano moment" with a check mark, back to the tile after ~2 s.
+4. Phone: `adb -s <phone> logcat | grep -i -E "WearSensor|moment"` shows the `/thelpy/moment-mark` message within a few seconds; Momenty lists the entry as "oznaczony ręcznie".
+5. Phone Bluetooth off, tap again: same vibration and confirmation. Bluetooth on, open the watch app (or wait for the next flush): the mark arrives with its original time.
+- Pass: steps 2–5 as described. Fail: the tap opens the Thelpy app instead of confirming — the renderer lacks PendingIntent clicks (D-069); then decide whether to export MarkMomentActivity.
 
 ## W-009 SensingService, boot restart, settings
 
@@ -180,7 +185,17 @@ _W-008 device check (added when the task lands)._
 
 ## W-011 Watch UI
 
-_W-011 device check (added when the task lands)._
+1. `./scripts/wear-device.sh install-sim`, open Thelpy.
+2. Turn on "Zbieraj dane": the permissions screen appears; tap "Dalej"; system dialogs come in order and end with notifications; the "Thelpy zbiera dane z zegarka" notification appears.
+3. Rotate the bezel: the list scrolls.
+4. Phone Bluetooth off: "Telefon: brak" within 30 s; back on: "połączony".
+5. Reopen the app: "Ostatnia wysyłka" updates.
+6. "Oznacz moment": haptic + "Zapisano moment".
+7. "Usuń dane z zegarka" → confirm: "Czeka na wysłanie" drops to 0.
+8. Deny the sensor permission: "Brak zgody na czujniki" shows, "Otwórz ustawienia" opens app info; after granting there, you return to the status screen.
+9. Swipe right on the permissions screen: it closes.
+10. Debug build: "Interwał wysyłki (debug)" chips 1 / 5 / 15 change the send interval (B-1 uses them).
+- Pass: all steps. Fail: any stress-related text or value anywhere on the watch, or a step not behaving as described.
 
 ## W-012 Privacy and release hardening
 

@@ -725,9 +725,9 @@ sends pending batches together every 5 minutes (`WearConfig.sendIntervalMinutes`
 ### W-008 Watch: "Oznacz moment" (tile + activity + in-app button)
 - Depends: W-007
 - Acceptance:
-  - [ ] Unit tests for the event build and send path (fake sender).
-  - [ ] Tile layout test with the tiles testing artifacts.
-  - [ ] Device check added (tile visible, mark reaches the phone within seconds).
+  - [x] Unit tests for the event build and send path (fake sender).
+  - [x] Tile layout test with the tiles testing artifacts.
+  - [x] Device check added (tile visible, mark reaches the phone within seconds). (device: WEAR_DEVICE_CHECKS W-008, to run)
 
 ### W-009 Watch: sensor abstraction, SimTrackers, SensingService, BootReceiver, settings
 - Depends: W-007
@@ -745,8 +745,8 @@ sends pending batches together every 5 minutes (`WearConfig.sendIntervalMinutes`
 ### W-011 Watch: UI
 - Depends: W-009
 - Acceptance:
-  - [ ] Roborazzi screenshots on Wear round devices (large and small) for each state.
-  - [ ] Compose tests for the toggle and the delete confirmation.
+  - [x] Roborazzi screenshots on Wear round devices (large and small) for each state.
+  - [x] Compose tests for the toggle and the delete confirmation.
 
 ### W-012 Watch: privacy and release hardening
 - Depends: W-011
