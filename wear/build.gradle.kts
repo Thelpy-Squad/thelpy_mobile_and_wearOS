@@ -43,6 +43,14 @@ dependencies {
     // Wearable Data Layer: the watch's only link, to the nearby phone (W-007). Allowed Play Services dependency
     // (CLAUDE.md); brings play-services-base, -basement and -tasks transitively.
     implementation(libs.play.services.wearable)
+    // "Oznacz moment" tile (W-008).
+    implementation(libs.androidx.wear.tiles)
+    implementation(libs.androidx.wear.protolayout)
+    implementation(libs.androidx.wear.protolayout.expression)
+    implementation(libs.androidx.wear.protolayout.material3)
+
+    // TestTileClient runs MarkMomentTileService under Robolectric (W-008).
+    testImplementation(libs.androidx.wear.tiles.testing)
 
     if (samsungSensorSdkPresent) {
         "samsungImplementation"(files(samsungSensorSdk))

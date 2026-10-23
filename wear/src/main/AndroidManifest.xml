@@ -75,6 +75,33 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- "Oznacz moment" (W-008): opened only by the tile's PendingIntent (this app), so not exported. Translucent,
+             own task, no history, not in recents: mark, confirm, finish. -->
+        <activity
+            android:name=".moment.MarkMomentActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/mark_moment_button"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Thelpy.MarkMoment" />
+
+        <!-- The "Oznacz moment" tile (W-008). Exported for the system tile host, which alone holds the bind permission. -->
+        <service
+            android:name=".moment.MarkMomentTileService"
+            android:description="@string/mark_moment_tile_description"
+            android:exported="true"
+            android:label="@string/mark_moment_tile_label"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/tile_mark_moment_preview" />
+        </service>
     </application>
 
 </manifest>

@@ -14,4 +14,11 @@
     <string name="tracker_problem_developer_mode">Włącz tryb dewelopera Health Sensor Service</string>
     <string name="tracker_problem_service_unavailable">Usługa czujników jest niedostępna</string>
     <string name="tracker_problem_no_data">Czujnik nie przesyła danych</string>
+
+    <!-- "Oznacz moment" (W-008): tile, its picker entry and the confirmation after a tap. -->
+    <string name="mark_moment_button">Oznacz moment</string>
+    <string name="mark_moment_subtitle">Coś się teraz dzieje</string>
+    <string name="mark_moment_saved">Zapisano moment</string>
+    <string name="mark_moment_tile_label">Oznacz moment</string>
+    <string name="mark_moment_tile_description">Jedno dotknięcie zapisuje chwilę, do której można wrócić w telefonie</string>
 </resources>
