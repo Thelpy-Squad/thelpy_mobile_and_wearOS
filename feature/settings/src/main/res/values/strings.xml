@@ -25,6 +25,7 @@
     <string name="settings_consent_moment_counters_body">Tylko liczba i pora dnia, bez treści; terapeuta widzi je w dniu sesji.</string>
     <string name="settings_profile_watch_title">Zegarek</string>
     <string name="settings_watch_connected">Połączono: %1$s</string>
+    <string name="settings_watch_stale">Od dłuższego czasu nie docierają nowe dane z zegarka. Sprawdź, czy Thelpy na zegarku zbiera dane.</string>
     <string name="settings_watch_disconnected">Zegarek nie jest teraz połączony. Sparuj go w aplikacji Galaxy Wearable i załóż na rękę.</string>
     <string name="settings_consent_sensor_data">Dane z czujników</string>
     <string name="settings_consent_sensor_data_body">Tętno i ruch z zegarka. Przetwarzane tylko na telefonie. Po wyłączeniu telefon przestaje zapisywać dane z zegarka.</string>

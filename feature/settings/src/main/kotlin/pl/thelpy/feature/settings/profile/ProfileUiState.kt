@@ -20,6 +20,11 @@ internal sealed interface ProfileUiState {
         val notificationsBlocked: Boolean,
         /** Connected watch model, `null` when no watch is connected. */
         val watchModel: String?,
+        /**
+         * The watch is connected but no data arrived for longer than `WatchStaleness.STALE_AFTER` (W-004); only while
+         * the sensor-data consent is on (without it the phone stores nothing, so "no data" is expected).
+         */
+        val watchStale: Boolean = false,
         val appLockEnabled: Boolean,
         /** `false` when the phone has no screen lock, so the app lock cannot ask for unlocking. */
         val deviceLockSet: Boolean,
