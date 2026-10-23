@@ -758,8 +758,8 @@ sends pending batches together every 5 minutes (`WearConfig.sendIntervalMinutes`
 ### W-013 Device checklist and helper script
 - Depends: W-012
 - Acceptance:
-  - [ ] `scripts/wear-device.sh` (pair, connect, install-sim, install-samsung, logs, battery-reset, battery-report).
-  - [ ] `docs/agent/WEAR_DEVICE_CHECKS.md` complete (setup, per-feature checks, 24 h battery test ×2, end-to-end).
+  - [x] `scripts/wear-device.sh` (pair, connect, install-sim, install-samsung, logs, battery-reset, battery-report).
+  - [x] `docs/agent/WEAR_DEVICE_CHECKS.md` complete (setup, per-feature checks, 24 h battery test ×2, end-to-end).
 
 ### W-014 M9 report
 - Depends: W-013

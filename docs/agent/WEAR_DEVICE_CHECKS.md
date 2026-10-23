@@ -1,8 +1,77 @@
 # Wear device checks
 
 Checks that need the real Galaxy Watch 8; run in order. Each section says what to run, what to see, and when it
-passes. Commands run from the repository root in Git Bash with `adb` on the PATH and the watch connected over
-wireless debugging (`adb devices` lists it).
+passes. Commands run from the repository root in Git Bash (Windows) or a shell (macOS/Linux). The helper
+`scripts/wear-device.sh` (W-013) wraps the adb and Gradle calls; `./scripts/wear-device.sh help` lists them. It finds
+`adb` through `ANDROID_HOME` (or `ANDROID_SDK_ROOT`, `local.properties`, the PATH) and targets the watch given with
+`-s <serial>` or `ANDROID_SERIAL` (the serial is the `ip:port` that `adb devices` lists). With a phone on USB and the
+watch on Wi-Fi at the same time, always pass the serial: `export ANDROID_SERIAL=192.168.1.40:41235` for the watch,
+`ANDROID_SERIAL=<phone serial> ./gradlew :app:installRemoteDebug` for the phone.
+
+> **First three things to do**
+>
+> 1. Watch setup once per watch: [S-1](#s-1-one-time-watch-setup) (Developer options, wireless debugging and
+>    pairing, Health Sensor Service developer mode).
+> 2. Shared debug key: [W-002](#w-002-shared-debug-signing-before-installing-both-apps), `./scripts/check-signing.sh`
+>    must print `MATCH`, otherwise the watch never reaches the phone.
+> 3. Install both apps: [S-2](#s-2-install-both-apps), then work down the list from W-001.
+
+Order: S-1 → S-2 → W-001 … W-012 (per-feature checks) → B-1 (24 h battery, watch #2) → E-1 (end-to-end with the
+phone). Record each result (date, watch, build, pass/fail, notes) in the W-014 report.
+
+## S-1 One-time watch setup
+
+Do once per watch (watch #1 for feature checks, watch #2 for the battery test). The watch and the computer must be
+on the same Wi-Fi network.
+
+1. **Developer options.** Watch: Settings → About watch → Software → tap "Software version" 5 times.
+   - See: a toast that developer mode is on; Settings now has "Developer options" at the bottom.
+2. **Wi-Fi stays on.** Settings → Connections → Wi-Fi → on (and connected to the same network as the computer). The
+   watch turns Wi-Fi off while it has Bluetooth to the phone unless Wi-Fi is set on explicitly.
+3. **ADB debugging and wireless debugging.** Settings → Developer options → "ADB debugging" on, then
+   "Wireless debugging" on (accept "Allow wireless debugging on this network?").
+   - See: the Wireless debugging screen shows the watch's `IP address & port` (the connect address).
+4. **Pairing (once per computer).** Wireless debugging → "Pair new device": the watch shows a 6-digit code and a
+   pairing `ip:port` (a different port from step 3). On the computer:
+
+   ```bash
+   ./scripts/wear-device.sh pair 192.168.1.40:37099      # the pairing ip:port; adb asks for the 6-digit code
+   ./scripts/wear-device.sh connect 192.168.1.40:41235   # the connect ip:port from step 3
+   export ANDROID_SERIAL=192.168.1.40:41235
+   ./scripts/wear-device.sh devices
+   ```
+
+   - See: `Successfully paired to …`, then `connected to …`; `devices` lists the watch as `device` (not
+     `unauthorized` or `offline`). The connect port changes when wireless debugging restarts: read it again from the
+     watch and rerun `connect`.
+5. **Health Sensor Service developer mode** (needed by the Samsung Health Sensor SDK for an app that is not
+   Samsung-approved; only for the `samsung` flavor). Watch: Settings → Apps → Health Sensor Service → tap the title
+   "Health Sensor Service" about 10 times → "Developer mode" switch on.
+   - See: the Developer mode switch appears and stays on after leaving and reopening the screen.
+
+Pass: `devices` lists the watch as `device`, and the Health Sensor Service shows Developer mode on. Fail: the pairing
+code is rejected (pair again with a fresh code), `unauthorized` (accept the prompt on the watch), or no Developer mode
+switch (update Health Sensor Service from the Galaxy Store and retry).
+
+## S-2 Install both apps
+
+Both apps must be signed with the shared debug key, see [W-002](#w-002-shared-debug-signing-before-installing-both-apps)
+first. Then:
+
+```bash
+ANDROID_SERIAL=<phone serial> ./gradlew :app:installRemoteDebug    # phone: real watch data path (not mock)
+./scripts/wear-device.sh install-sim        # watch: simulated sensors (always possible)
+./scripts/wear-device.sh install-samsung    # watch: real sensors, needs wear/libs/samsung-health-sensor-api-1.4.1.aar
+```
+
+The phone must run `remoteDebug`: the `mock` flavor binds simulated sensor data and ignores the watch. `remoteDebug`
+talks to `-Pthelpy.baseUrl` (default `http://10.0.2.2:4010/`, Prism on an emulator host; a real phone needs the
+backend's or Prism's LAN address, e.g. `-Pthelpy.baseUrl=http://192.168.1.10:4010/`).
+
+- See: both installs end with `Installed on 1 device`. `install-samsung` without the `.aar` stops with a message naming
+  `wear/libs/` before Gradle runs.
+- Pass: Thelpy opens on both devices. Fail: `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (an app signed with another key is
+  installed: `adb uninstall pl.thelpy.app` on that device, it erases its data, then install again).
 
 ## W-001 Skeleton install (sim and samsung)
 
@@ -79,3 +148,108 @@ picked up: check the path and that it is in the user-level `gradle.properties`).
 3. Turn Bluetooth off on the phone: nothing is sent, "Czeka na wysłanie" grows by one per minute; turn it back on: everything is delivered at the next 5-minute check, then 0.
 4. The phone's P29 profile shows the watch as connected (capability `thelpy_watch`), and "stale" only after > 15 min without a stored batch.
 - Pass: bundles every ~5 min, nothing lost across the Bluetooth gap, no duplicates on the phone. Fail: per-minute sends, lost batches, or a growing queue while connected.
+
+Watch side of the same check: `./scripts/wear-device.sh logs 'PhoneLink|Outbox|Ack'` follows the watch app's log
+(debug builds log counts and timings only, never sensor values).
+
+## W-008 "Oznacz moment" (tile + activity + in-app button)
+
+_W-008 device check (added when the task lands)._
+
+## W-009 SensingService, boot restart, settings
+
+_W-009 device check (added when the task lands)._
+
+## W-010 SamsungTrackers (samsung flavor)
+
+_W-010 device checks: 5-minute seated test, 1 h screen off, permissions (added when the task lands)._
+
+## W-011 Watch UI
+
+_W-011 device check (added when the task lands)._
+
+## W-012 Privacy and release hardening
+
+_W-012 device check (added when the task lands)._
+
+## B-1 24 h battery test (watch #2)
+
+Two runs of 24 h each on watch #2 with the same build (`install-samsung`, real sensors; `install-sim` only if the
+`.aar` is missing, and say so in the result): run A with the debug send-interval override at **1 minute**, run B at
+**5 minutes** (the release value). The override is the debug-only setting on the watch status screen (1/5/15 min,
+W-011, D-064); release builds always use 5 minutes.
+
+Preparation (both runs): the watch is paired with the phone (Bluetooth on, phone within a few metres all day),
+"Zbieraj dane" on, the same watch face, brightness, always-on display and other apps as the other run; no other
+debug apps. Charge to 100 %.
+
+Per run:
+
+1. Set the override (run A: 1 min, run B: 5 min) on the watch status screen.
+2. Reset the stats while the watch is still connected over Wi-Fi debugging, then unplug it:
+
+   ```bash
+   ./scripts/wear-device.sh battery-reset
+   ```
+
+   - See: `Battery stats reset at …`. Note the time and the battery level (`adb shell dumpsys battery | grep level`).
+3. Turn Wireless debugging **off** on the watch (Wi-Fi debugging keeps the radio awake and would dominate the
+   result). Wear the watch normally for 24 h (sleep included). Do not charge it.
+4. After 24 h, turn Wireless debugging on, `connect` again (the port may have changed) and run:
+
+   ```bash
+   ./scripts/wear-device.sh battery-report
+   ```
+
+   - See: `Saved build/wear-battery/batterystats-<serial>-<timestamp>.txt` (gitignored, under `build/`) and a summary
+     with the battery `level`, `Time on battery`, `Discharge`, the estimated power use, wake locks, wakeup alarms
+     and Bluetooth lines. Keep the file for the report.
+
+Record per run (table in the W-014 report):
+
+| What | Where |
+| --- | --- |
+| Hours on battery, start and end level, **drain %/h** = (start − end) / hours | `level` lines before and after, `Time on battery` |
+| Thelpy's estimated power use (mAh) and share of the total | "Estimated power use" section, the `pl.thelpy.app` uid line |
+| Wakeups: Thelpy's wake lock count and time, wakeup alarms | "Wake lock" / "Wakeup alarm" lines of the Thelpy uid |
+| Bluetooth: active time and Thelpy's Bluetooth power | "Bluetooth" lines (overall and Thelpy uid) |
+| Batches sent vs. dropped (debug status "dropped" counter) | watch status screen, debug section |
+
+Compare B with A: B must show clearly fewer Bluetooth wakeups (about one fifth of A's sends) and a lower drain %/h; if
+B is not lower than A, sending is not bundled (check W-006/W-007).
+
+Pass (provisional target, confirm with the team): run B lasts the full 24 h with ≥ 20 % left (drain ≤ ~3.3 %/h), Thelpy
+is not the top consumer after the display, and no batches were dropped. Fail: the watch dies before 24 h, the dropped
+counter is above 0 while the phone was nearby, or B drains as much as A.
+
+## E-1 End-to-end with the phone
+
+Prerequisites: S-1, S-2 (phone `remoteDebug`, watch `samsung` or `sim`), W-002 `MATCH`, the watch paired with the phone
+in Galaxy Wearable.
+
+1. **Link the phone.** Phone: onboarding → enter the link code.
+   - The fixture code `K7M4QX` works **only in the mock flavor**. `remoteDebug` needs a real code generated by the
+     therapist panel of the backend at `-Pthelpy.baseUrl` (Prism, `scripts/mock-server.sh`, answers with the contract's
+     example response, which is enough to get past linking but stores nothing). Without a backend, run steps 2–6 and note that linking was skipped.
+   - See: onboarding moves on to the consents. Fail: an error message about the code or the connection.
+2. **Consents on.** Phone: "Dane z czujników" on (and "Liczniki momentów na serwerze" if the backend is real), then
+   P06 "Połącz zegarek".
+   - See: P06 finds the watch ("Szukamy zegarka…" then found), P29 Profil → Zegarek shows "Połączono: <watch name>".
+     Fail: "Nie widzimy zegarka" (check W-002 signing and that Thelpy is installed on the watch).
+3. **Watch collecting.** Watch: open Thelpy, grant the permissions, "Zbieraj dane" on.
+   - See: "Pomiar: włączony", "Telefon: połączony"; `./scripts/wear-device.sh logs` shows the service running.
+4. **Bundles arriving.** Wait 10 min.
+   - See: "Ostatnia wysyłka" on the watch updates about every 5 min and "Czeka na wysłanie" returns to 0 (details in
+     W-006 / W-007); the phone's P29 watch status stays connected, not stale.
+5. **Mark from the tile.** Add the "Oznacz moment" tile on the watch, tap it.
+   - See: "Zapisano moment" on the watch; within seconds a marked moment ("oznaczone") on the phone under Momenty.
+     Fail: nothing on the phone after 1 min with the phone nearby.
+6. **Backlog after a Bluetooth gap.** Run [W-005](#w-005-backlog-after-a-disconnect-phone) (≥ 1 h Bluetooth off on the
+   phone, then on).
+   - See: the backlog arrives in one go, moments are saved silently, nothing is lost, no duplicates.
+7. **Delete watch data.** Watch: "Usuń dane z zegarka" → confirm.
+   - See: "Czeka na wysłanie: 0"; data already on the phone stays there (the phone's own "Usuń wszystkie moje dane" in
+     P29 is a separate check). Turn "Zbieraj dane" off: "Pomiar: wyłączony", no more batches reach the phone.
+
+Pass: every step shows what it says, and at no point does the watch show stress information. Fail: any step's fail
+case, a crash (`adb logcat -b crash` on either device), or stress wording on the watch.

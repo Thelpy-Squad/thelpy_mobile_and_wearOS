@@ -85,7 +85,7 @@ Update this file in the last commit of every task.
 | W-010 | Watch: SamsungTrackers (samsung flavor) | todo | | |
 | W-011 | Watch: UI | todo | | |
 | W-012 | Watch: privacy and release hardening | todo | | |
-| W-013 | Device checklist and helper script | todo | | |
+| W-013 | Device checklist and helper script | done | 2026-10-23 | `scripts/wear-device.sh` (pair, connect, devices, install-sim, install-samsung with `.aar` check, logs `--pid` + regex filter, battery-reset, battery-report to gitignored `build/wear-battery/`; `-s`/`ANDROID_SERIAL`, adb via `ANDROID_HOME`; `bash -n` clean, shellcheck not available); `WEAR_DEVICE_CHECKS.md`: first-three box, S-1 watch setup, S-2 install both apps, B-1 24 h battery test (1 vs 5 min, provisional target), E-1 end-to-end; W-008…W-012 placeholders for the lead. needs-human: run the checks on the watches. |
 | W-014 | M9 report | todo | | |
 
 ## Notes
