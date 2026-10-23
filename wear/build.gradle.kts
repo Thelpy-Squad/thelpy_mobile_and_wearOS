@@ -1,5 +1,7 @@
 plugins {
     id("thelpy.wear.application")
+    // Outbox of pending batches and marks (W-006); schema exported to wear/schemas.
+    id("thelpy.android.room")
 }
 
 android {
@@ -34,6 +36,11 @@ dependencies {
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.kotlinx.coroutines.android)
+    // Wearable Data Layer: the watch's only link, to the nearby phone (W-007). Allowed Play Services dependency
+    // (CLAUDE.md); brings play-services-base, -basement and -tasks transitively.
+    implementation(libs.play.services.wearable)
 
     if (samsungSensorSdkPresent) {
         "samsungImplementation"(files(samsungSensorSdk))

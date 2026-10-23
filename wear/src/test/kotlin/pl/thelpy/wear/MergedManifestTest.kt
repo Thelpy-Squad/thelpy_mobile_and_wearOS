@@ -14,7 +14,9 @@ import javax.xml.parsers.DocumentBuilderFactory
  * - no INTERNET permission: the watch talks only to the paired phone over the Wear Data Layer;
  * - permissions: an allowlist, so every new capability is a deliberate change here;
  * - a watch app (`android.hardware.type.watch`) that is not standalone, with the phone's applicationId;
- * - no backup or device transfer.
+ * - no backup or device transfer;
+ * - the only exported app components: the launcher activity and AckListenerService (W-007), which receives exactly
+ *   the phone's ack path (library components in release are W-012's test).
  */
 class MergedManifestTest {
     private val manifest: Element by lazy {
@@ -65,6 +67,30 @@ class MergedManifestTest {
         assertEquals("@xml/backup_rules", application.android("fullBackupContent"))
     }
 
+    @Test
+    fun ackListenerReceivesOnlyTheAckPath() {
+        val service = application.children("service").single { it.android("name") == ACK_LISTENER }
+        assertEquals("true", service.android("exported"))
+        val filter = service.children("intent-filter").single()
+        assertEquals(listOf(MESSAGE_RECEIVED), filter.children("action").map { it.android("name") })
+        val data = filter.children("data").single()
+        assertEquals("wear", data.android("scheme"))
+        assertEquals("*", data.android("host"))
+        assertEquals("/thelpy/ack", data.android("pathPrefix"))
+    }
+
+    @Test
+    fun onlyTheLauncherAndTheAckListenerAreExportedAppComponents() {
+        val exported =
+            listOf("activity", "service", "receiver", "provider")
+                .flatMap { application.children(it) }
+                .filter { it.android("exported") == "true" }
+                .map { it.android("name") }
+                .filter { it.startsWith("pl.thelpy.") }
+
+        assertEquals(setOf("pl.thelpy.wear.MainActivity", ACK_LISTENER), exported.toSet())
+    }
+
     private fun Element.android(attribute: String): String = getAttributeNS(ANDROID_NS, attribute)
 
     private fun Element.children(tag: String): List<Element> =
@@ -80,6 +106,8 @@ class MergedManifestTest {
         const val INTERNET = "android.permission.INTERNET"
         const val WATCH_FEATURE = "android.hardware.type.watch"
         const val STANDALONE = "com.google.android.wearable.standalone"
+        const val ACK_LISTENER = "pl.thelpy.wear.link.AckListenerService"
+        const val MESSAGE_RECEIVED = "com.google.android.gms.wearable.MESSAGE_RECEIVED"
 
         /** Grows with W-009/W-010 (sensors, foreground service, boot); never INTERNET or network state. */
         val ALLOWED_PERMISSIONS = emptySet<String>()
