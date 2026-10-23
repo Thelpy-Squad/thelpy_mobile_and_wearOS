@@ -64,3 +64,18 @@ Pass: `MATCH` with the shared key's digest. Then install both (`./gradlew :app:i
 uninstalled first (`adb uninstall pl.thelpy.app`, it erases that app's data), otherwise the install fails with
 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. Fail: `DIFFERENT`, or `MATCH` with the default debug key's digest (property not
 picked up: check the path and that it is in the user-level `gradle.properties`).
+
+## W-005 Backlog after a disconnect (phone)
+
+1. With both apps installed and collecting, turn Bluetooth off on the phone for ≥ 1 h, then on again.
+2. Expected within ~5 min of reconnecting: the backlog's moments appear on the phone under Momenty → "Do opisu" with **no** notification; an episode that started less than 15 min before it reached the phone gives one notification.
+3. `adb logcat -d | grep -i -E "DetectionWorker|MomentDetection"` shows one detection run for the backlog, not hundreds.
+- Pass: backlog moments saved silently, at most one notification (for a fresh episode only). Fail: a burst of notifications or missing moments.
+
+## W-006 / W-007 Bundled sending and acks
+
+1. Watch: `adb -s <watch> shell dumpsys activity service pl.thelpy.wear.link.AckListenerService` (or `dumpsys package pl.thelpy.app | grep -A3 thelpy/ack`) lists the MESSAGE_RECEIVED filter for `wear://*/thelpy/ack`.
+2. Phone nearby, watch collecting: batches arrive about every 5 minutes, five at a time (phone `adb logcat | grep -i sensor-batch` or the ingest log lines); the watch's "Czeka na wysłanie" drops to 0 after each bundle.
+3. Turn Bluetooth off on the phone: nothing is sent, "Czeka na wysłanie" grows by one per minute; turn it back on: everything is delivered at the next 5-minute check, then 0.
+4. The phone's P29 profile shows the watch as connected (capability `thelpy_watch`), and "stale" only after > 15 min without a stored batch.
+- Pass: bundles every ~5 min, nothing lost across the Bluetooth gap, no duplicates on the phone. Fail: per-minute sends, lost batches, or a growing queue while connected.

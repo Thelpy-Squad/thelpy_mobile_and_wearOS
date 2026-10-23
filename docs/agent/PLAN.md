@@ -688,7 +688,7 @@ sends pending batches together every 5 minutes (`WearConfig.sendIntervalMinutes`
   `EdaSample.status: Int? = null`, `Ack(batchId)`, `WearPaths`, phone literals replaced, golden fixtures in
   `contracts/wear/`.
 - Acceptance:
-  - [x] Phone and watch tests decode/encode the same fixtures; phone gate green. (phone side W-003; `:wear` encode test in W-006)
+  - [x] Phone and watch tests decode/encode the same fixtures; phone gate green. (phone side W-003; `:wear` encode test `WireContractTest`, 1832323)
 
 ### W-004 Phone: capability and connection state
 - Depends: W-003
@@ -702,25 +702,25 @@ sends pending batches together every 5 minutes (`WearConfig.sendIntervalMinutes`
 - Scope: idempotent burst/backlog ingest (5 … 1440 batches), detection in window order, moments timestamped with
   window time, notification only for moments younger than 15 min, rate limits on the moment's own time.
 - Acceptance:
-  - [ ] Burst of 5 batches → correct windows, at most one notification.
-  - [ ] Backlog of 300 batches with 3 detected moments → 0 notifications, 3 saved moments.
-  - [ ] Existing rate-limiting tests still pass.
+  - [x] Burst of 5 batches → correct windows, at most one notification.
+  - [x] Backlog of 300 batches with 3 detected moments → 0 notifications, 3 saved moments.
+  - [x] Existing rate-limiting tests still pass.
 
 ### W-006 Watch: MotionReducer, BatchBuilder, BatchOutbox
 - Depends: W-003
 - Scope: §3 field mapping, 60 s windows, Room outbox with 24 h retention and a dropped counter.
 - Acceptance:
-  - [ ] Tests: window boundaries, empty windows, variance vs a hand-computed example, IBI timestamp mapping.
-  - [ ] Robolectric Room tests: insert, delete-on-ack, 24 h retention, moment-mark queueing.
+  - [x] Tests: window boundaries, empty windows, variance vs a hand-computed example, IBI timestamp mapping.
+  - [x] Robolectric Room tests: insert, delete-on-ack, 24 h retention, moment-mark queueing.
 
 ### W-007 Watch: FlushPolicy, PhoneLink, AckListenerService
 - Depends: W-006
 - Scope: 5-minute bundled send behind `MessageSender`; `DataLayerSender` (nearby `thelpy_phone` node only); acks.
 - Acceptance:
-  - [ ] Nothing sent before 5 min; 5 batches together at the 5-minute mark.
-  - [ ] An ack deletes only its batch; unacked batches resent on the next flush.
-  - [ ] No nearby node → nothing sent, nothing lost.
-  - [ ] A moment mark sends immediately, then flushes; a 1-minute debug override works.
+  - [x] Nothing sent before 5 min; 5 batches together at the 5-minute mark.
+  - [x] An ack deletes only its batch; unacked batches resent on the next flush.
+  - [x] No nearby node → nothing sent, nothing lost.
+  - [x] A moment mark sends immediately, then flushes; a 1-minute debug override works.
 
 ### W-008 Watch: "Oznacz moment" (tile + activity + in-app button)
 - Depends: W-007
