@@ -38,6 +38,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
+    // Ongoing Activity of the collection notification (watch face / recents icon, W-009).
+    implementation(libs.androidx.wear.ongoing)
     // Wearable Data Layer: the watch's only link, to the nearby phone (W-007). Allowed Play Services dependency
     // (CLAUDE.md); brings play-services-base, -basement and -tasks transitively.
     implementation(libs.play.services.wearable)

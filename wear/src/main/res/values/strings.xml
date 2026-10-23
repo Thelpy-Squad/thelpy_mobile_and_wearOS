@@ -4,4 +4,14 @@
     <!-- Placeholder home screen (W-001); replaced by the status screen in W-011. -->
     <string name="placeholder_title" translatable="false">Thelpy</string>
     <string name="placeholder_subtitle">Aplikacja na zegarek</string>
+
+    <!-- Data collection (W-009): the ongoing notification shows no values. -->
+    <string name="sensing_channel_name">Zbieranie danych</string>
+    <string name="sensing_notification_text">Thelpy zbiera dane z zegarka</string>
+
+    <!-- Tracker status lines (W-010), shown by the status screen; calm, no values. -->
+    <string name="tracker_problem_permission">Brak uprawnień do czujników</string>
+    <string name="tracker_problem_developer_mode">Włącz tryb dewelopera Health Sensor Service</string>
+    <string name="tracker_problem_service_unavailable">Usługa czujników jest niedostępna</string>
+    <string name="tracker_problem_no_data">Czujnik nie przesyła danych</string>
 </resources>
