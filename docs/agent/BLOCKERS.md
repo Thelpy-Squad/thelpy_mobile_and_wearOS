@@ -16,6 +16,7 @@ The loop stops with `NEEDS_HUMAN` only when no other task is eligible.
 - B-009 · 2026-10-21 · T-075 · human · Withdrawing "Liczniki momentów" stops uploads, but counters already on the server stay; the contract has no per-type delete. Contract proposal for the team (B-001): `DELETE /patient/moment-stats`, or document that only delete-all removes them. · open
 - B-010 · 2026-10-21 · T-075 · human · Shared notes are sent only from the P25 sheet; the session-day check is server-side (409). Optional: a client-side session-day check before `share` (defence in depth). · open
 - B-011 · 2026-10-21 · M7 · human · On-device verification list: FLAG_SECURE (screenshots/recents blank on P11–P27), SQLCipher file unreadable without the key, Keystore failure path (D-037 recreates an empty DB), biometric prompt (T-071), moment/task notifications + deep links (T-042/T-063), QR camera (T-080), Wear listener with the team's `:wear` (B-002), minified release run (T-083), P31 destructive button colour. · open
+- B-012 · 2026-10-23 · W-013 · human · The 24 h battery test pass target in WEAR_DEVICE_CHECKS B-1 (5-minute interval: 24 h with ≥ 20 % battery left, ≈ 3.3 %/h) is provisional, not from the brief. Confirm or replace it with the team before running the test on watch #2. · open
 
 ## Resolved
 

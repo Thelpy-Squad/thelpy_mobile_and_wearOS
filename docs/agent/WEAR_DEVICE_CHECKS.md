@@ -158,11 +158,25 @@ _W-008 device check (added when the task lands)._
 
 ## W-009 SensingService, boot restart, settings
 
-_W-009 device check (added when the task lands)._
+1. Install `simDebug` (or `samsungDebug`), open Thelpy on the watch, grant the requested permissions, turn **Zbieraj dane** on.
+2. Expected: the ongoing notification "Thelpy zbiera dane z zegarka" (no values); `./scripts/wear-device.sh logs` shows the service running.
+3. Toggle off: the notification disappears and the trackers stop (no new batches after the next minute).
+4. Toggle on, then `adb -s <watch> reboot`: after boot the notification comes back and batches flow. Toggle off, reboot again: nothing starts.
+- Pass: service follows the toggle and boot restores it only when on. Fail: collection without the toggle, or no restart after boot.
 
 ## W-010 SamsungTrackers (samsung flavor)
 
-_W-010 device checks: 5-minute seated test, 1 h screen off, permissions (added when the task lands)._
+**Permissions.** Install `samsungDebug` (`./scripts/wear-device.sh install-samsung`), grant permissions one at a time from the watch UI.
+- Run `adb -s <watch> shell dumpsys package pl.thelpy.app | grep -i permission`.
+- Pass when heart rate, EDA and accelerometer all show Running in the debug status. Write down which permission EDA needs, whether READ_ADDITIONAL_HEALTH_DATA is a runtime or signature permission, and whether boot restart needs READ_HEALTH_DATA_IN_BACKGROUND (record the answers in D-067).
+
+**Developer mode.** With Health Sensor Service developer mode off, the status shows "Włącz tryb dewelopera Health Sensor Service". Turn it on (S-1), toggle collection off/on: trackers run.
+
+**5-minute seated test.** Collection on, sit still for 5 minutes, phone nearby.
+- Pass: about 75 IBIs, about 60 EDA values and about 60 motion samples per 60 s batch; at rest the accelerometer magnitude is about 9.8 m/s² and motion variance below 0.05 (check the conversion factor, D-068); 5 batches reach the phone at the 5-minute mark.
+
+**1 h with the screen off.** Collection on, screen off, phone nearby.
+- Pass: batches keep arriving every 5 minutes with no gap longer than 2 minutes in the IBI timestamps; if there are gaps, note whether the watchdog restarted the tracker (debug status / logs).
 
 ## W-011 Watch UI
 

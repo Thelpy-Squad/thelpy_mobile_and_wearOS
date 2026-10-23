@@ -732,15 +732,15 @@ sends pending batches together every 5 minutes (`WearConfig.sendIntervalMinutes`
 ### W-009 Watch: sensor abstraction, SimTrackers, SensingService, BootReceiver, settings
 - Depends: W-007
 - Acceptance:
-  - [ ] Robolectric: service starts/stops with the toggle; boot restarts only when enabled.
-  - [ ] Readings → buffer → batch → outbox wiring with SimTrackers and a test clock.
+  - [x] Robolectric: service starts/stops with the toggle; boot restarts only when enabled.
+  - [x] Readings → buffer → batch → outbox wiring with SimTrackers and a test clock.
 
 ### W-010 Watch: SamsungTrackers (samsung flavor)
 - Depends: W-009
 - Acceptance:
-  - [ ] `:wear:assembleSamsungDebug` builds (with the `.aar`).
-  - [ ] Watchdog logic unit test.
-  - [ ] Device checks: 5-minute seated test, 1 h screen off, permissions.
+  - [x] `:wear:assembleSamsungDebug` builds (with the `.aar`).
+  - [x] Watchdog logic unit test.
+  - [ ] Device checks: 5-minute seated test, 1 h screen off, permissions. (device: WEAR_DEVICE_CHECKS, checklist written)
 
 ### W-011 Watch: UI
 - Depends: W-009
