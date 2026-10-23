@@ -107,7 +107,7 @@ internal class MomentNotificationFlowTest {
             simulator.play(SensorScenario.THREE_MOMENTS, SimulationPace.ACCELERATED)
             workManager.awaitDetectionIdle()
 
-            // Episodes 150, 95 and 40 minutes ago: all three are stored, only the recent one asks.
+            // Episodes 150, 95 and 10 minutes ago: all three are stored, only the one younger than 15 minutes asks.
             val moments = momentRepository.moments.first()
             assertEquals(3, moments.size)
             val prompt = momentPrompts().single()

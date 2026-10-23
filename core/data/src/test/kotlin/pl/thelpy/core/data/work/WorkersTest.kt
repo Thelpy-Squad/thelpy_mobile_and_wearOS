@@ -53,7 +53,19 @@ class WorkersTest : DataTest() {
         LocalMomentRepository(db, db.momentDao(), db.momentBucketDao(), db.noteContentDao(), noSync, clock)
     }
     private val sensors by lazy {
-        LocalSensorRepository(db, SignalPipeline(), moments, DetectionRequester {}, FakeSettingsRepository(), clock, io)
+        LocalSensorRepository(
+            db,
+            SignalPipeline(),
+            moments,
+            DetectionRequester {
+                _,
+                _,
+                ->
+            },
+            FakeSettingsRepository(),
+            clock,
+            io,
+        )
     }
 
     private val factory =

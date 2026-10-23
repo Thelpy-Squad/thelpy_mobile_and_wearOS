@@ -97,7 +97,8 @@ public abstract class ThelpyDatabase : RoomDatabase() {
     public abstract fun sentHistoryDao(): SentHistoryDao
 
     public companion object {
-        public const val VERSION: Int = 1
+        /** 2: IBI samples keyed by `(ts, seq)` (W-005, [ThelpyMigrations.MIGRATION_1_2]). */
+        public const val VERSION: Int = 2
         public const val NAME: String = "thelpy.db"
     }
 }
@@ -121,10 +122,13 @@ public class SqlCipherDatabaseFactory
     constructor(
         private val keyProvider: DatabaseKeyProvider,
     ) : DatabaseFactory {
+        // Spread of a 1-element array, once per process.
+        @Suppress("SpreadOperator")
         override fun create(context: Context): ThelpyDatabase =
             Room
                 .databaseBuilder(context.applicationContext, ThelpyDatabase::class.java, ThelpyDatabase.NAME)
                 .openHelperFactory(KeyedOpenHelperFactory(keyProvider, ::sqlCipherFactory))
+                .addMigrations(*ThelpyMigrations.ALL)
                 .build()
 
         private fun sqlCipherFactory(key: ByteArray): SupportSQLiteOpenHelper.Factory {

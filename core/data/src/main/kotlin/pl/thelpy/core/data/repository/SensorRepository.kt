@@ -8,8 +8,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import pl.thelpy.core.common.DefaultDispatcher
 import pl.thelpy.core.common.appResultOf
+import pl.thelpy.core.data.mapper.toEntities
 import pl.thelpy.core.data.mapper.toEntity
 import pl.thelpy.core.data.mapper.toModel
+import pl.thelpy.core.data.sensing.DetectionRange
 import pl.thelpy.core.data.sensing.DetectionRequester
 import pl.thelpy.core.database.ThelpyDatabase
 import pl.thelpy.core.database.dao.SensorBatchDao
@@ -31,6 +33,11 @@ import javax.inject.Inject
  * Watch data: raw samples (kept 7 days), 60 s analysis windows and baselines. Never leaves the phone and has no
  * network path at all (SPEC §7.1, tested). Ingestion is [SensorBatchSink] (implemented by the same class) and honours
  * the P07/P29 consent "Dane z czujników": without it nothing is stored and nothing is detected (T-072).
+ *
+ * The watch sends its pending 60 s batches together every 5 minutes, and up to 1440 after a long disconnect, one
+ * message each, oldest first (W-005). Each batch is stored once (by batch id) and only the windows it touches are
+ * recomputed, so a backlog costs time linear in its length whatever the arrival order; detection requests of a burst
+ * are coalesced by the requester.
  */
 public interface SensorRepository {
     /** Windows with `from <= windowStart < to`, oldest first. */
@@ -85,7 +92,7 @@ internal class LocalSensorRepository
                     val inserted =
                         batchDao.ingest(
                             receipt = SensorBatchReceiptEntity(batch.batchId.toString(), receivedAt = clock.instant()),
-                            ibi = batch.ibi.map { it.toEntity() },
+                            ibi = batch.ibi.toEntities(),
                             eda = batch.eda.map { it.toEntity() },
                             motion = batch.motion.map { it.toEntity() },
                         )
@@ -93,16 +100,18 @@ internal class LocalSensorRepository
                 }
             // A failed detection must not make the watch resend a batch that is already stored; the next batch
             // re-runs detection over the same range anyway (MomentDetection.LOOKBACK).
-            stored.getOrNull()?.let { until -> appResultOf { detectionRequester.requestDetection(until) } }
+            stored.getOrNull()?.let { range ->
+                appResultOf { detectionRequester.requestDetection(range.from, range.until) }
+            }
             return stored.isSuccess
         }
 
         /**
          * Recomputes every window that overlaps the batch (and the one before it), reading the samples from Room so
-         * windows spanning two batches are completed when the second one arrives. Windows are upserted by start.
-         * Returns the end of the updated range (`null` when the batch has no beats).
+         * windows spanning two batches are completed when the second one arrives, in either order. Windows are
+         * upserted by start. Returns the updated range (`null` when the batch has no beats).
          */
-        private suspend fun updateWindows(batch: SensorBatch): Instant? {
+        private suspend fun updateWindows(batch: SensorBatch): DetectionRange? {
             if (batch.ibi.isEmpty()) return null
             val length = pipeline.params.windowLength
             val from = pipeline.alignDown(batch.ibi.minOf { it.ts }).minus(length)
@@ -114,7 +123,7 @@ internal class LocalSensorRepository
             val motion = sampleDao.motionBetween(readFrom, until).map { it.toModel() }
             val windows = withContext(defaultDispatcher) { pipeline.windows(ibi, eda, motion, from, until) }
             windowDao.upsertWindows(windows.map { it.toEntity() })
-            return until
+            return DetectionRange(from, until)
         }
 
         /** "Oznacz moment" on the watch tile → a MANUAL moment (idempotent by event id). */

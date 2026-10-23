@@ -50,7 +50,7 @@ class BaselineWorkerTest : DataTest() {
                 SyncRequester {},
                 clock,
             )
-        LocalSensorRepository(db, SignalPipeline(), moments, DetectionRequester {}, settings, clock, io)
+        LocalSensorRepository(db, SignalPipeline(), moments, DetectionRequester { _, _ -> }, settings, clock, io)
     }
     private val learningPeriod by lazy { DefaultLearningPeriodRepository(db, settings, config, clock) }
     private val updater by lazy { BaselineUpdater(learningPeriod, sensors, NaiveStressDetector(), clock) }

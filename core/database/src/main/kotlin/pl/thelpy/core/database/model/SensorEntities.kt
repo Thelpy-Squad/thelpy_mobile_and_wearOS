@@ -10,11 +10,17 @@ import java.time.Instant
  * windows and baselines for the therapy duration.
  */
 
-@Entity(tableName = "ibi_sample")
+/**
+ * One inter-beat interval. The watch gives every IBI of one heart-rate data point (0–4 of them) the data point's
+ * timestamp, so the key is `(ts, seq)`: [seq] is the IBI's position among the samples with the same [ts] in its
+ * batch, and reading `ORDER BY ts, seq` restores the watch's order (W-005, schema version 2).
+ */
+@Entity(tableName = "ibi_sample", primaryKeys = ["ts", "seq"])
 public data class IbiSampleEntity(
-    @PrimaryKey val ts: Instant,
+    val ts: Instant,
     @ColumnInfo(name = "ibi_ms") val ibiMs: Int,
     val status: Int,
+    val seq: Int = 0,
 )
 
 @Entity(tableName = "eda_sample")

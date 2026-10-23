@@ -50,10 +50,10 @@ internal enum class SilentReason {
     /** "Tylko zapisuj, nie pytaj". */
     ONLY_RECORD,
 
-    /** The day already has `dailyPromptLimit` automatic moments. */
+    /** The moment's day (Europe/Warsaw) already has `dailyPromptLimit` automatic moments. */
     DAILY_LIMIT,
 
-    /** Now is within the quiet hours. */
+    /** The moment started within the quiet hours. */
     QUIET_HOURS,
 
     /** The episode is older than [DetectionOrchestrator.MAX_PROMPT_AGE] (e.g. the watch synced a backlog). */
@@ -64,14 +64,17 @@ internal enum class SilentReason {
 }
 
 /**
- * Detection and rate limiting (SPEC §10.3 step 5, T-063), run by `DetectionWorker` after a sensor batch is stored:
+ * Detection and rate limiting (SPEC §10.3 step 5, T-063), run by `DetectionWorker` after sensor batches are stored.
+ * Episodes are handled in window order, and cooldown, daily limit and quiet hours are evaluated on the **moment's own
+ * time** (its start), never on the processing time, so a backlog synced hours later is judged like live data (W-005):
  *
  * - **no sensor-data consent** (P07/P29) or **learning period** (not completed) → no automatic moments at all;
  * - **cooldown**: an episode starting less than [COOLDOWN] from another moment (watch or manual) is not stored;
- * - **daily limit**: the first `dailyPromptLimit` automatic moments of a day (Europe/Warsaw, by start) may ask; later
- *   ones are stored silently;
- * - **quiet hours** (now, wall clock) and **"only record"** → stored silently;
- * - an episode older than [MAX_PROMPT_AGE] is stored silently ("przed chwilą" would not be true);
+ * - **daily limit**: the first `dailyPromptLimit` automatic moments of a day (Europe/Warsaw, the moment's day) may
+ *   ask; later ones are stored silently;
+ * - **quiet hours** (the moment's start, Warsaw wall clock) and **"only record"** → stored silently;
+ * - an episode older than [MAX_PROMPT_AGE] when it is processed (a backlog after a disconnect) is stored silently
+ *   ("przed chwilą" would not be true); this is the only rule that looks at the clock;
  * - without the notification consent / permission, or when moments are unavailable (widget off, therapy ended) →
  *   stored silently.
  *
@@ -92,13 +95,19 @@ internal class DetectionOrchestrator
     ) {
         private val momentDao: MomentDao = database.momentDao()
 
-        /** Detects over windows starting before [until]; returns what happened to each new episode, oldest first. */
-        suspend fun run(until: Instant): List<DetectionOutcome> {
+        /**
+         * Detects over windows starting before [until] (from [MomentDetection.LOOKBACK] before [changedFrom], the
+         * oldest changed window); returns what happened to each new episode, oldest first.
+         */
+        suspend fun run(
+            until: Instant,
+            changedFrom: Instant = until,
+        ): List<DetectionOutcome> {
             val settings = settingsRepository.settings.first()
             // A detection queued before the sensor-data consent was withdrawn finds nothing (T-072).
             val active =
                 settings.consents.sensorData && learningPeriodRepository.current() is LearningPeriod.Completed
-            val candidates = if (active) detection.newCandidates(until) else emptyList()
+            val candidates = if (active) detection.newCandidates(until, changedFrom) else emptyList()
             if (candidates.isEmpty()) return emptyList()
             val config = configRepository.config.first()
             val prompt = MomentPromptSettings.resolve(settings, config?.momentDefaults)
@@ -137,15 +146,15 @@ internal class DetectionOrchestrator
             config: PatientConfig?,
             prompt: MomentPromptSettings,
         ): SilentReason? {
-            val now = clock.instant()
+            val start = moment.startedAt
             val unavailable =
                 config != null && (config.therapyStatus == TherapyStatus.ENDED || WidgetType.MOMENTS !in config.widgets)
             return when {
                 unavailable -> SilentReason.MOMENTS_UNAVAILABLE
                 prompt.onlyRecord -> SilentReason.ONLY_RECORD
                 sameDayBefore >= prompt.dailyPromptLimit -> SilentReason.DAILY_LIMIT
-                prompt.isQuiet(now.atZone(WARSAW_ZONE).toLocalTime()) -> SilentReason.QUIET_HOURS
-                Duration.between(moment.startedAt, now) > MAX_PROMPT_AGE -> SilentReason.STALE
+                prompt.isQuiet(start.atZone(WARSAW_ZONE).toLocalTime()) -> SilentReason.QUIET_HOURS
+                Duration.between(start, clock.instant()) > MAX_PROMPT_AGE -> SilentReason.STALE
                 !settings.consents.notifications || !notifier.canPost() -> SilentReason.NOTIFICATIONS_OFF
                 else -> null
             }
@@ -162,7 +171,17 @@ internal class DetectionOrchestrator
             /** SPEC §10.3: no second moment within 30 min of another one. */
             val COOLDOWN: Duration = Duration.ofMinutes(30)
 
-            /** A prompt says "przed chwilą": older episodes (late watch sync) are stored silently. */
-            val MAX_PROMPT_AGE: Duration = Duration.ofMinutes(60)
+            /**
+             * The watch sends its pending 60 s batches together every 5 minutes (`WearConfig.sendIntervalMinutes`,
+             * M9 brief §1). Mirrored here: the phone cannot read the watch's configuration.
+             */
+            val WATCH_SEND_INTERVAL: Duration = Duration.ofMinutes(5)
+
+            /**
+             * A prompt says "przed chwilą": an episode older than this when it is processed (a backlog after a
+             * disconnect) is stored silently. 3 × [WATCH_SEND_INTERVAL]: a live episode arrives within one interval
+             * plus the batch length, and one missed flush still prompts (W-005).
+             */
+            val MAX_PROMPT_AGE: Duration = WATCH_SEND_INTERVAL.multipliedBy(3)
         }
     }

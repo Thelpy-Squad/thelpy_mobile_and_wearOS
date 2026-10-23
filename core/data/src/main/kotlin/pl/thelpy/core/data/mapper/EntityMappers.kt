@@ -31,6 +31,7 @@ import pl.thelpy.core.model.NoteShareMode
 import pl.thelpy.core.model.Rating
 import pl.thelpy.core.model.SensorWindow
 import pl.thelpy.core.model.TaskCompletion
+import java.time.Instant
 
 // Room entities ↔ domain models. Features never see entities (CLAUDE.md "Architecture").
 
@@ -115,7 +116,21 @@ internal fun NoteSectionEntity.toModel(): NoteSectionText =
 internal fun NoteItemEntity.toModel(): NoteItem =
     NoteItem(id = id, momentId = momentId, feeling = feeling, label = label, addedAt = addedAt)
 
-internal fun IbiSample.toEntity(): IbiSampleEntity = IbiSampleEntity(ts = ts, ibiMs = ms, status = status)
+internal fun IbiSample.toEntity(seq: Int = 0): IbiSampleEntity =
+    IbiSampleEntity(ts = ts, ibiMs = ms, status = status, seq = seq)
+
+/**
+ * The IBIs of one batch, keyed by timestamp and position among equal timestamps: the watch stamps the 0–4 IBIs of one
+ * heart-rate data point with the same time, in order (W-005).
+ */
+internal fun List<IbiSample>.toEntities(): List<IbiSampleEntity> {
+    val seen = HashMap<Instant, Int>()
+    return map { sample ->
+        val seq = seen.getOrDefault(sample.ts, 0)
+        seen[sample.ts] = seq + 1
+        sample.toEntity(seq)
+    }
+}
 
 internal fun IbiSampleEntity.toModel(): IbiSample = IbiSample(ts = ts, ms = ibiMs, status = status)
 
