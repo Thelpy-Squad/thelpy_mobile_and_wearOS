@@ -751,9 +751,11 @@ sends pending batches together every 5 minutes (`WearConfig.sendIntervalMinutes`
 ### W-012 Watch: privacy and release hardening
 - Depends: W-011
 - Acceptance:
-  - [ ] `:wear:assembleSimRelease` builds (R8).
-  - [ ] Merged release manifest test: no INTERNET; exported only the tile service, AckListenerService, launcher.
-  - [ ] Delete-all empties the outbox (test).
+  - [x] `:wear:assembleSimRelease` builds (R8).
+  - [x] Merged release manifest test: no INTERNET; exported only the tile service, AckListenerService, launcher.
+  - [x] Delete-all empties the outbox (test).
+  - [ ] Minified release on the watch: batches decode on the phone, no sensor values in logcat, delete empties the
+    queue (device: WEAR_DEVICE_CHECKS).
 
 ### W-013 Device checklist and helper script
 - Depends: W-012

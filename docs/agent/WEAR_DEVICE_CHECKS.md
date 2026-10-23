@@ -197,9 +197,69 @@ Watch side of the same check: `./scripts/wear-device.sh logs 'PhoneLink|Outbox|A
 10. Debug build: "Interwał wysyłki (debug)" chips 1 / 5 / 15 change the send interval (B-1 uses them).
 - Pass: all steps. Fail: any stress-related text or value anywhere on the watch, or a step not behaving as described.
 
-## W-012 Privacy and release hardening
+## W-012 Privacy and release hardening (minified release build)
 
-_W-012 device check (added when the task lands)._
+Why: the gate builds the R8-minified release and checks its mapping (`:wear:checkSimReleaseR8Output`: every
+`@Serializable` wire type keeps `Companion.serializer()`, no debug class ships) and its merged manifest
+(`ReleaseManifestTest`), but only a device shows that the minified app really talks to the phone and logs nothing.
+
+**Signing.** `assembleSimRelease` is unsigned unless the release signing properties are set (D-072). The Data Layer
+needs the phone's certificate, so sign the watch release with the same shared debug key the phone's `remoteDebug`
+uses (W-002), passed on the command line only (never in a committed file):
+
+```bash
+KS=<path of the shared debug keystore, the file thelpy.debugKeystore points at>
+./gradlew :wear:assembleSimRelease -Pthelpy.signing.storeFile="$KS" -Pthelpy.signing.storePassword=android   -Pthelpy.signing.keyAlias=thelpydebug -Pthelpy.signing.keyPassword=android
+APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)lib/apksigner.jar"
+java -jar "$APKSIGNER" verify --print-certs wear/build/outputs/apk/sim/release/wear-sim-release.apk | grep SHA-256
+./scripts/check-signing.sh        # the phone/watch debug digest; must equal the line above
+adb -s "$ANDROID_SERIAL" install -r wear/build/outputs/apk/sim/release/wear-sim-release.apk
+```
+
+With the `.aar`, repeat with `:wear:assembleSamsungRelease` and `wear/build/outputs/apk/samsung/release/wear-samsung-release.apk`
+(real sensors). A debug build signed with the same key is replaced in place (`install -r`, its outbox is kept); with
+another key uninstall it first (`adb uninstall pl.thelpy.app`, erases the watch data). The phone runs `remoteDebug`
+(S-2).
+
+Run (watch #1, phone nearby):
+
+1. `adb -s "$ANDROID_SERIAL" shell dumpsys package pl.thelpy.app | grep -E "INTERNET|pkgFlags|versionName"`
+   - See: `versionName=0.1.0`, `pkgFlags` without `DEBUGGABLE`, no `android.permission.INTERNET` line.
+2. Open Thelpy, grant the permissions, turn **Zbieraj dane** on.
+   - See: the status screen without the debug panel (no "Interwał wysyłki (debug)", no samples/min).
+3. Start the log capture, then let it collect for **10 minutes** (two 5-minute bundles):
+   ```bash
+   mkdir -p build/w012
+   adb -s "$ANDROID_SERIAL" logcat -c
+   ./scripts/wear-device.sh logs > build/w012/watch-app.txt &      # the app's own process (--pid)
+   ```
+   After 10 minutes: `kill %1`, then
+   `adb -s "$ANDROID_SERIAL" logcat -d > build/w012/watch-all.txt` and
+   `grep -i -E "ibi|eda|accel|heart|skin|variance|sensor-batch|thelpy" build/w012/watch-all.txt`.
+   - See: `watch-app.txt` empty or only platform lines about the process (no line written by Thelpy code); the grep
+     shows no sensor value (no IBI ms, EDA, acceleration or variance numbers), only system lines such as the
+     service start or the package name.
+4. Batches decode on the phone (R8 kept the serializers on both ends).
+   - See: at the 5- and 10-minute marks "Czeka na wysłanie" drops back to 0 (the phone acks a batch only after
+     decoding and storing it, and the watch decodes the ack); "Ostatnia wysyłka" shows the time of the last bundle;
+     the phone's P29 shows the watch connected, not stale. "Oznacz moment" on the watch: one vibration, "Zapisano
+     moment", and the mark appears on the phone under Momenty within seconds.
+5. Last send survives a restart (W-011 fix): `adb -s "$ANDROID_SERIAL" shell am force-stop pl.thelpy.app`, reopen
+   Thelpy.
+   - See: "Ostatnia wysyłka" still shows the same HH:mm (not "—").
+6. Delete empties the queue: phone Bluetooth off, wait 3 minutes ("Czeka na wysłanie" ≥ 2), tap "Usuń dane z
+   zegarka" → confirm.
+   - See: "Czeka na wysłanie: 0" and "Ostatnia wysyłka: —" at once; collection goes on (notification stays). Phone
+     Bluetooth on: at the next bundle only batches made after the delete arrive (the phone's sensor data has no gap
+     filled from before the delete).
+7. Turn **Zbieraj dane** off.
+   - See: the notification disappears, "Pomiar: wyłączony"; no new batch after the next minute ("Czeka na wysłanie"
+     stays the same with the phone away).
+
+Pass: all seven steps as described, both flavors where the `.aar` exists. Fail: install error or a crash on start
+(`adb logcat -b crash`, a missing class or serializer means a keep rule is missing: add it to `wear/proguard-rules.pro`
+or `wear/proguard-samsung.pro` with the task id), any sensor value or Thelpy log line in the capture, "Czeka na
+wysłanie" not returning to 0 with the phone nearby, or the queue not empty after the delete.
 
 ## B-1 24 h battery test (watch #2)
 
