@@ -668,9 +668,9 @@ sends pending batches together every 5 minutes (`WearConfig.sendIntervalMinutes`
   `applicationId = "pl.thelpy.app"`, minSdk 30, compile/targetSdk = phone's; manifest (watch feature,
   `standalone=false`, INTERNET removed); Hilt `WearApplication` + placeholder screen; boundaries + CLAUDE.md.
 - Acceptance:
-  - [ ] `:wear:assembleSimDebug` builds and the gate includes `:wear` tasks.
-  - [ ] Merged-manifest test asserts no INTERNET permission.
-  - [ ] With the `.aar` present `:wear:assembleSamsungDebug` builds (otherwise BLOCKERS + device check).
+  - [x] `:wear:assembleSimDebug` builds and the gate includes `:wear` tasks.
+  - [x] Merged-manifest test asserts no INTERNET permission.
+  - [x] With the `.aar` present `:wear:assembleSamsungDebug` builds (otherwise BLOCKERS + device check).
 
 ### W-002 Shared debug signing
 - Depends: W-001
