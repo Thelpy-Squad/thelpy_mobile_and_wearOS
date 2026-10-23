@@ -2,6 +2,7 @@ package pl.thelpy.wear
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
 import java.io.File
@@ -16,7 +17,9 @@ import javax.xml.parsers.DocumentBuilderFactory
  * - a watch app (`android.hardware.type.watch`) that is not standalone, with the phone's applicationId;
  * - no backup or device transfer;
  * - the only exported app components: the launcher activity and AckListenerService (W-007), which receives exactly
- *   the phone's ack path (library components in release are W-012's test).
+ *   the phone's ack path (library components in release are W-012's test);
+ * - the sensing service is a not-exported foreground service of type health; the boot receiver is not exported and
+ *   hears only boot and app update (W-009).
  */
 class MergedManifestTest {
     private val manifest: Element by lazy {
@@ -80,6 +83,27 @@ class MergedManifestTest {
     }
 
     @Test
+    fun sensingServiceIsAPrivateHealthForegroundService() {
+        val service = application.children("service").single { it.android("name") == SENSING_SERVICE }
+        assertEquals("false", service.android("exported"))
+        assertEquals("health", service.android("foregroundServiceType"))
+        val requested = manifest.children("uses-permission").map { it.android("name") }
+        assertTrue(requested.containsAll(listOf(FOREGROUND_SERVICE, FOREGROUND_SERVICE_HEALTH)))
+    }
+
+    @Test
+    fun bootReceiverIsPrivateAndHearsOnlyBootAndUpdate() {
+        val receiver = application.children("receiver").single { it.android("name") == BOOT_RECEIVER }
+        assertEquals("false", receiver.android("exported"))
+        val actions = receiver.children("intent-filter").flatMap { it.children("action") }.map { it.android("name") }
+        assertEquals(
+            setOf("android.intent.action.BOOT_COMPLETED", "android.intent.action.MY_PACKAGE_REPLACED"),
+            actions.toSet(),
+        )
+        assertTrue(manifest.children("uses-permission").any { it.android("name") == RECEIVE_BOOT_COMPLETED })
+    }
+
+    @Test
     fun onlyTheLauncherAndTheAckListenerAreExportedAppComponents() {
         val exported =
             listOf("activity", "service", "receiver", "provider")
@@ -108,8 +132,28 @@ class MergedManifestTest {
         const val STANDALONE = "com.google.android.wearable.standalone"
         const val ACK_LISTENER = "pl.thelpy.wear.link.AckListenerService"
         const val MESSAGE_RECEIVED = "com.google.android.gms.wearable.MESSAGE_RECEIVED"
+        const val SENSING_SERVICE = "pl.thelpy.wear.service.SensingService"
+        const val BOOT_RECEIVER = "pl.thelpy.wear.service.BootReceiver"
+        const val FOREGROUND_SERVICE = "android.permission.FOREGROUND_SERVICE"
+        const val FOREGROUND_SERVICE_HEALTH = "android.permission.FOREGROUND_SERVICE_HEALTH"
+        const val RECEIVE_BOOT_COMPLETED = "android.permission.RECEIVE_BOOT_COMPLETED"
 
-        /** Grows with W-009/W-010 (sensors, foreground service, boot); never INTERNET or network state. */
-        val ALLOWED_PERMISSIONS = emptySet<String>()
+        /**
+         * Collection (W-009: foreground service, boot, haptics; ACTIVITY_RECOGNITION lets a health-type service start)
+         * and the samsung flavor's sensors (W-010). Never INTERNET or network state.
+         */
+        val ALLOWED_PERMISSIONS =
+            setOf(
+                FOREGROUND_SERVICE,
+                FOREGROUND_SERVICE_HEALTH,
+                RECEIVE_BOOT_COMPLETED,
+                "android.permission.VIBRATE",
+                "android.permission.ACTIVITY_RECOGNITION",
+                // samsung flavor only (src/samsung/AndroidManifest.xml)
+                "android.permission.health.READ_HEART_RATE",
+                "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND",
+                "android.permission.BODY_SENSORS",
+                "com.samsung.android.hardware.sensormanager.permission.READ_ADDITIONAL_HEALTH_DATA",
+            )
     }
 }

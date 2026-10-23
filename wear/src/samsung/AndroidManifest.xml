@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Real trackers through the Samsung Health Sensor SDK (W-010). Wear OS 6 (API 36) reads heart rate with the
+         granular health permission and in the background with READ_HEALTH_DATA_IN_BACKGROUND; older watches use
+         BODY_SENSORS. READ_ADDITIONAL_HEALTH_DATA is Samsung's permission for further trackers. Which one EDA needs is
+         unconfirmed (device check "Permissions"), so the whole list is declared. -->
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+    <uses-permission android:name="android.permission.BODY_SENSORS" />
+    <uses-permission android:name="com.samsung.android.hardware.sensormanager.permission.READ_ADDITIONAL_HEALTH_DATA" />
+
+</manifest>

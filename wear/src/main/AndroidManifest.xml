@@ -10,6 +10,16 @@
         android:name="android.permission.INTERNET"
         tools:node="remove" />
 
+    <!-- Data collection (W-009): a foreground service of type health, restarted after boot when "Zbieraj dane" is
+         on. ACTIVITY_RECOGNITION is the runtime permission that lets a health-type foreground service start (API 34+);
+         the samsung flavor adds the sensor permissions (src/samsung/AndroidManifest.xml). VIBRATE: the haptic
+         confirmation of "Oznacz moment". -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- Sensor data stays on the watch until the phone acknowledges it: no backup, no device transfer. -->
     <application
         android:name=".WearApplication"
@@ -48,6 +58,23 @@
                     android:scheme="wear" />
             </intent-filter>
         </service>
+
+        <!-- Collects sensor data while "Zbieraj dane" is on (W-009). Not exported: only this app starts it. -->
+        <service
+            android:name=".service.SensingService"
+            android:exported="false"
+            android:foregroundServiceType="health" />
+
+        <!-- Restarts the collection after boot or an app update if it was on. Not exported: the platform still
+             delivers these system broadcasts. -->
+        <receiver
+            android:name=".service.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

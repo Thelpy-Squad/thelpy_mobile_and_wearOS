@@ -1,0 +1,131 @@
+package pl.thelpy.wear.sensing
+
+import android.content.Context
+import com.samsung.android.service.health.tracking.ConnectionListener
+import com.samsung.android.service.health.tracking.HealthTracker
+import com.samsung.android.service.health.tracking.HealthTrackerException
+import com.samsung.android.service.health.tracking.HealthTrackingService
+import com.samsung.android.service.health.tracking.data.DataPoint
+import com.samsung.android.service.health.tracking.data.HealthTrackerType
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import javax.inject.Inject
+import kotlin.coroutines.resume
+
+/**
+ * [TrackerBackend] over the Samsung Health Sensor SDK 1.4.1 (W-010): `HealthTrackingService` + `ConnectionListener`,
+ * the capability list (`getTrackingCapability()`), and one `HealthTracker` per kind (HEART_RATE_CONTINUOUS,
+ * EDA_CONTINUOUS, ACCELEROMETER_CONTINUOUS) whose `TrackerEventListener` is set and unset. Data points go through
+ * [SamsungDataPoints]. `SDK_POLICY_ERROR` (the Health Sensor Service is not in developer mode) becomes
+ * [TrackerProblem.DEVELOPER_MODE]. Called on the main thread ([ManagedTrackers]' backend context). Verified only by
+ * compilation on the JVM: WEAR_DEVICE_CHECKS has the on-watch checks. Logs nothing; problems show in
+ * [SensorTrackers.health].
+ */
+internal class SamsungTrackerBackend
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+    ) : TrackerBackend {
+        private val appContext = context.applicationContext
+        private var service: HealthTrackingService? = null
+        private val trackers = mutableMapOf<TrackerKind, HealthTracker>()
+
+        override suspend fun connect(onConnectionLost: () -> Unit): BackendConnection =
+            suspendCancellableCoroutine { continuation ->
+                var connected = false
+                lateinit var created: HealthTrackingService
+                val listener =
+                    object : ConnectionListener {
+                        override fun onConnectionSuccess() {
+                            connected = true
+                            val supported = supportedKinds(created)
+                            if (continuation.isActive) continuation.resume(BackendConnection.Connected(supported))
+                        }
+
+                        override fun onConnectionEnded() {
+                            if (continuation.isActive) {
+                                continuation.resume(BackendConnection.Failed(TrackerProblem.SERVICE_UNAVAILABLE))
+                            } else if (connected) {
+                                onConnectionLost()
+                            }
+                        }
+
+                        override fun onConnectionFailed(error: HealthTrackerException) {
+                            if (continuation.isActive) {
+                                continuation.resume(BackendConnection.Failed(TrackerProblem.SERVICE_UNAVAILABLE))
+                            } else if (connected) {
+                                onConnectionLost()
+                            }
+                        }
+                    }
+                created = HealthTrackingService(listener, appContext)
+                service = created
+                created.connectService()
+            }
+
+        override fun start(
+            kind: TrackerKind,
+            events: TrackerEvents,
+        ) {
+            val tracker =
+                try {
+                    trackers.getOrPut(kind) { checkNotNull(service).getHealthTracker(kind.sdkType()) }
+                } catch (
+                    @Suppress("SwallowedException") e: IllegalStateException,
+                ) {
+                    null
+                } catch (
+                    @Suppress("SwallowedException") e: IllegalArgumentException,
+                ) {
+                    null
+                }
+            if (tracker == null) {
+                // Not connected any more, or the platform refuses this tracker type.
+                events.onError(TrackerProblem.SERVICE_UNAVAILABLE)
+                return
+            }
+            tracker.setEventListener(
+                object : HealthTracker.TrackerEventListener {
+                    override fun onDataReceived(points: List<DataPoint>) {
+                        events.onReadings(SamsungDataPoints.readings(kind, points))
+                    }
+
+                    override fun onFlushCompleted() = Unit
+
+                    override fun onError(error: HealthTracker.TrackerError) {
+                        events.onError(error.toProblem())
+                    }
+                },
+            )
+        }
+
+        override fun stop(kind: TrackerKind) {
+            trackers[kind]?.unsetEventListener()
+        }
+
+        override fun disconnect() {
+            trackers.clear()
+            service?.disconnectService()
+            service = null
+        }
+
+        private fun supportedKinds(service: HealthTrackingService): Set<TrackerKind> {
+            val types = service.trackingCapability.supportHealthTrackerTypes.toSet()
+            return TrackerKind.entries.filter { it.sdkType() in types }.toSet()
+        }
+    }
+
+/** The SDK's continuous tracker of each kind (M9 brief §1). */
+internal fun TrackerKind.sdkType(): HealthTrackerType =
+    when (this) {
+        TrackerKind.HEART_RATE -> HealthTrackerType.HEART_RATE_CONTINUOUS
+        TrackerKind.EDA -> HealthTrackerType.EDA_CONTINUOUS
+        TrackerKind.ACCELEROMETER -> HealthTrackerType.ACCELEROMETER_CONTINUOUS
+    }
+
+/** SDK_POLICY_ERROR: the Health Sensor Service runs without developer mode and refuses this (unlisted) app. */
+internal fun HealthTracker.TrackerError.toProblem(): TrackerProblem =
+    when (this) {
+        HealthTracker.TrackerError.PERMISSION_ERROR -> TrackerProblem.PERMISSION
+        HealthTracker.TrackerError.SDK_POLICY_ERROR -> TrackerProblem.DEVELOPER_MODE
+    }
