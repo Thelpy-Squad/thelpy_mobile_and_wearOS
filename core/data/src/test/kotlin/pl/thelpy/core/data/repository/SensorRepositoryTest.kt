@@ -138,6 +138,34 @@ class SensorRepositoryTest : DataTest() {
         }
 
     @Test
+    fun allIbisOfOneWatchDataPointAreStoredInOrderAndUsed() =
+        runTest {
+            // The watch stamps the 0–4 IBIs of one heart-rate data point with the data point's time (M9 brief §3):
+            // here every data point carries 4 IBIs (790, 800, 810, 800 ms), 60 s in total.
+            val pattern = listOf(790, 800, 810, 800)
+            val ibi =
+                (0 until 19).flatMap { point ->
+                    val ts = t0.plusMillis(point * pattern.sum().toLong())
+                    pattern.map { ms -> IbiSample(ts, ms, 0) }
+                }
+            val motion = (0L until 60L step 5).map { MotionSample(t0.plusSeconds(it), 0.01f) }
+            val batch = SensorBatch(UUID.randomUUID(), "watch-1", t0.plusSeconds(60), ibi, emptyList(), motion)
+
+            assertTrue(repository.ingest(batch))
+
+            val stored = db.sensorSampleDao().ibiBetween(t0, t0.plusSeconds(60))
+            assertEquals(76, stored.size)
+            assertEquals(ibi.map { it.ts to it.ms }, stored.map { it.ts to it.ibiMs })
+            assertEquals(listOf(0, 1, 2, 3), stored.take(4).map { it.seq })
+            // All 76 beats make up the window: complete coverage, 75 bpm and successive differences of 10 ms (one IBI
+            // per data point would be 19 equal beats of 790 ms: a quarter of the window, RMSSD 0).
+            val window = repository.windowsBetween(t0, t0.plusSeconds(1)).single()
+            assertTrue(window.valid)
+            assertEquals(75.0, checkNotNull(window.meanHr), 0.01)
+            assertEquals(10.0, checkNotNull(window.rmssd), 0.01)
+        }
+
+    @Test
     fun watchMarkIsRecordedWithoutSensorConsent() =
         runTest {
             // "Oznacz moment" is the patient's own input (like the phone button), not sensor data.

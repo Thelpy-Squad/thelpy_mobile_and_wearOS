@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import pl.thelpy.core.common.DefaultDispatcher
 import pl.thelpy.core.common.appResultOf
+import pl.thelpy.core.data.mapper.toEntities
 import pl.thelpy.core.data.mapper.toEntity
 import pl.thelpy.core.data.mapper.toModel
 import pl.thelpy.core.data.sensing.DetectionRange
@@ -91,7 +92,7 @@ internal class LocalSensorRepository
                     val inserted =
                         batchDao.ingest(
                             receipt = SensorBatchReceiptEntity(batch.batchId.toString(), receivedAt = clock.instant()),
-                            ibi = batch.ibi.map { it.toEntity() },
+                            ibi = batch.ibi.toEntities(),
                             eda = batch.eda.map { it.toEntity() },
                             motion = batch.motion.map { it.toEntity() },
                         )

@@ -20,7 +20,7 @@ import java.time.Instant
 public abstract class SensorBatchDao {
     /**
      * Stores the receipt and the samples in one transaction. Returns false (and stores nothing) when the batch id was
-     * already stored. Samples with an already stored timestamp are ignored.
+     * already stored. Samples with an already stored key (timestamp; for IBIs timestamp and position) are ignored.
      */
     @Transaction
     public open suspend fun ingest(
@@ -63,7 +63,8 @@ public abstract class SensorBatchDao {
 /** Raw samples for the pipeline (`from <= ts < to`) and their retention. */
 @Dao
 public abstract class SensorSampleDao {
-    @Query("SELECT * FROM ibi_sample WHERE ts >= :from AND ts < :to ORDER BY ts")
+    /** In the watch's order: equal timestamps (IBIs of one data point) by their position [IbiSampleEntity.seq]. */
+    @Query("SELECT * FROM ibi_sample WHERE ts >= :from AND ts < :to ORDER BY ts, seq")
     public abstract suspend fun ibiBetween(
         from: Instant,
         to: Instant,
