@@ -54,6 +54,5 @@ include(":feature:notes")
 include(":feature:help")
 include(":feature:settings")
 
-// `:wear` (Wear OS app, package pl.thelpy.wear) is reserved for the team and not built by the agent.
-// Uncomment once the team adds the module (applicationId and signing requirements: BLOCKERS.md B-002).
-// include(":wear")
+// Galaxy Watch app (M9, W-001): applicationId pl.thelpy.app like the phone (Wear Data Layer, B-002).
+include(":wear")

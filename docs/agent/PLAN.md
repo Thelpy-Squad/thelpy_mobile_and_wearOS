@@ -650,3 +650,117 @@ milestones (e.g. T-060/T-061) are picked up automatically when an earlier task d
   - [x] SQLCipher, backup disabled, app lock working.
   - [x] Delete-all wipes phone and calls server.
   - [x] Reports: POC, FREEZE, PRIVACY_AUDIT, A11Y, MVP.
+
+
+---
+
+## M9 — Wear OS (Galaxy Watch 8)
+
+Built interactively by Wojtek with the agent (not the harness). `:wear` is now part of this repo; `:core:sensing`
+algorithm internals stay team-owned. The watch is a background sensor: it packs 60 s of data per `SensorBatch`,
+sends pending batches together every 5 minutes (`WearConfig.sendIntervalMinutes`, debug-overridable), and sends
+"Oznacz moment" immediately. On-device checks live in `docs/agent/WEAR_DEVICE_CHECKS.md`.
+
+### W-001 :wear module skeleton
+- Depends: M8-GATE
+- Scope: `thelpy.wear.application` convention plugin (Compose for Wear OS, Hilt, KSP, serialization, tests; no
+  backend flavors); `:wear` enabled; flavor dimension `sensors` (`sim`, `samsung` with the gitignored Samsung `.aar`);
+  `applicationId = "pl.thelpy.app"`, minSdk 30, compile/targetSdk = phone's; manifest (watch feature,
+  `standalone=false`, INTERNET removed); Hilt `WearApplication` + placeholder screen; boundaries + CLAUDE.md.
+- Acceptance:
+  - [ ] `:wear:assembleSimDebug` builds and the gate includes `:wear` tasks.
+  - [ ] Merged-manifest test asserts no INTERNET permission.
+  - [ ] With the `.aar` present `:wear:assembleSamsungDebug` builds (otherwise BLOCKERS + device check).
+
+### W-002 Shared debug signing
+- Depends: W-001
+- Scope: `:app` and `:wear` sign debug builds with `thelpy.debugKeystore` (alias `thelpydebug`, passwords
+  `android`), falling back to the default debug keystore; `scripts/check-signing.sh` compares SHA-256 certificate
+  digests and prints MATCH or DIFFERENT.
+- Acceptance:
+  - [ ] Both apps build without the property.
+  - [ ] Script exists and is documented in WEAR_DEVICE_CHECKS.
+
+### W-003 Contract in :core:model
+- Depends: W-001
+- Scope: serializable SensorBatch/IbiSample/EdaSample/MotionSample/MomentMarkEvent, one `ThelpyWireJson`,
+  `EdaSample.status: Int? = null`, `Ack(batchId)`, `WearPaths`, phone literals replaced, golden fixtures in
+  `contracts/wear/`.
+- Acceptance:
+  - [ ] Phone and watch tests decode/encode the same fixtures; phone gate green.
+
+### W-004 Phone: capability and connection state
+- Depends: W-003
+- Scope: remote-flavor `wear.xml` declaring `thelpy_phone`; watch CONNECTED when a `thelpy_watch` node is reachable;
+  `lastBatchAt`; stale threshold ≥ 15 min.
+- Acceptance:
+  - [ ] Unit tests for state mapping and staleness threshold with a test clock.
+
+### W-005 Phone: bundles and backlog
+- Depends: W-004
+- Scope: idempotent burst/backlog ingest (5 … 1440 batches), detection in window order, moments timestamped with
+  window time, notification only for moments younger than 15 min, rate limits on the moment's own time.
+- Acceptance:
+  - [ ] Burst of 5 batches → correct windows, at most one notification.
+  - [ ] Backlog of 300 batches with 3 detected moments → 0 notifications, 3 saved moments.
+  - [ ] Existing rate-limiting tests still pass.
+
+### W-006 Watch: MotionReducer, BatchBuilder, BatchOutbox
+- Depends: W-003
+- Scope: §3 field mapping, 60 s windows, Room outbox with 24 h retention and a dropped counter.
+- Acceptance:
+  - [ ] Tests: window boundaries, empty windows, variance vs a hand-computed example, IBI timestamp mapping.
+  - [ ] Robolectric Room tests: insert, delete-on-ack, 24 h retention, moment-mark queueing.
+
+### W-007 Watch: FlushPolicy, PhoneLink, AckListenerService
+- Depends: W-006
+- Scope: 5-minute bundled send behind `MessageSender`; `DataLayerSender` (nearby `thelpy_phone` node only); acks.
+- Acceptance:
+  - [ ] Nothing sent before 5 min; 5 batches together at the 5-minute mark.
+  - [ ] An ack deletes only its batch; unacked batches resent on the next flush.
+  - [ ] No nearby node → nothing sent, nothing lost.
+  - [ ] A moment mark sends immediately, then flushes; a 1-minute debug override works.
+
+### W-008 Watch: "Oznacz moment" (tile + activity + in-app button)
+- Depends: W-007
+- Acceptance:
+  - [ ] Unit tests for the event build and send path (fake sender).
+  - [ ] Tile layout test with the tiles testing artifacts.
+  - [ ] Device check added (tile visible, mark reaches the phone within seconds).
+
+### W-009 Watch: sensor abstraction, SimTrackers, SensingService, BootReceiver, settings
+- Depends: W-007
+- Acceptance:
+  - [ ] Robolectric: service starts/stops with the toggle; boot restarts only when enabled.
+  - [ ] Readings → buffer → batch → outbox wiring with SimTrackers and a test clock.
+
+### W-010 Watch: SamsungTrackers (samsung flavor)
+- Depends: W-009
+- Acceptance:
+  - [ ] `:wear:assembleSamsungDebug` builds (with the `.aar`).
+  - [ ] Watchdog logic unit test.
+  - [ ] Device checks: 5-minute seated test, 1 h screen off, permissions.
+
+### W-011 Watch: UI
+- Depends: W-009
+- Acceptance:
+  - [ ] Roborazzi screenshots on Wear round devices (large and small) for each state.
+  - [ ] Compose tests for the toggle and the delete confirmation.
+
+### W-012 Watch: privacy and release hardening
+- Depends: W-011
+- Acceptance:
+  - [ ] `:wear:assembleSimRelease` builds (R8).
+  - [ ] Merged release manifest test: no INTERNET; exported only the tile service, AckListenerService, launcher.
+  - [ ] Delete-all empties the outbox (test).
+
+### W-013 Device checklist and helper script
+- Depends: W-012
+- Acceptance:
+  - [ ] `scripts/wear-device.sh` (pair, connect, install-sim, install-samsung, logs, battery-reset, battery-report).
+  - [ ] `docs/agent/WEAR_DEVICE_CHECKS.md` complete (setup, per-feature checks, 24 h battery test ×2, end-to-end).
+
+### W-014 M9 report
+- Depends: W-013
+- Acceptance:
+  - [ ] `docs/agent/reports/WEAR_REPORT.md`; independent final review run and its findings fixed.

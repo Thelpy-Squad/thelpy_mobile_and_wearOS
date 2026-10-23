@@ -76,6 +76,10 @@ gradlePlugin {
             id = "thelpy.android.test"
             implementationClass = "AndroidTestConventionPlugin"
         }
+        register("wearApplication") {
+            id = "thelpy.wear.application"
+            implementationClass = "WearApplicationConventionPlugin"
+        }
         register("jvmLibrary") {
             id = "thelpy.jvm.library"
             implementationClass = "JvmLibraryConventionPlugin"

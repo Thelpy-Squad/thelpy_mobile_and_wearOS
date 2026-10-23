@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Thelpy</string>
+    <!-- Placeholder home screen (W-001); replaced by the status screen in W-011. -->
+    <string name="placeholder_title" translatable="false">Thelpy</string>
+    <string name="placeholder_subtitle">Aplikacja na zegarek</string>
+</resources>

@@ -19,3 +19,5 @@ node_modules/
 .classpath
 .settings/
 .claude/worktrees/
+# Samsung Health Sensor SDK (W-001): licensed binary, never committed; the samsung flavor is disabled without it.
+wear/libs/*.aar

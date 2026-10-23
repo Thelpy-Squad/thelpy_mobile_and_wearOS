@@ -1,8 +1,8 @@
 # Thelpy — Android client (agent instructions)
 
 Thelpy is a native Android app (Kotlin, Jetpack Compose) for psychotherapy patients between sessions.
-It pairs with a Samsung Galaxy Watch 8/9, keeps all private data on the phone, and talks to a
-Spring Boot backend through a shared OpenAPI contract. This repository is built by an autonomous
+It pairs with a Samsung Galaxy Watch 8/9 (the Wear OS app `:wear` is in this repo and built here, M9), keeps all
+private data on the phone, and talks to a Spring Boot backend through a shared OpenAPI contract. This repository is built by an autonomous
 agent working in a loop. **Read `docs/agent/LOOP.md` for the iteration protocol.**
 
 Source of truth, in this order:
@@ -25,7 +25,7 @@ If SPEC and PLAN disagree, SPEC wins and you log the conflict in DECISIONS.md.
   guarantees it does not exist in release.
 - **No analytics, crash reporting or tracking SDKs** (no Firebase, Crashlytics, Sentry, Amplitude, …).
   No Google Play Services dependencies, with one exception: `play-services-wearable` (Wearable Data Layer)
-  in `:core:sensors`, needed to receive data from the watch (its transitive `play-services-base`,
+  in `:core:sensors` and `:wear`, needed to exchange data between watch and phone (its transitive `play-services-base`,
   `-basement` and `-tasks` are allowed with it).
 - **No AI/ML in the app.** Stress detection uses explicit thresholds (see SPEC §10).
 - **No real personal data** anywhere (fixtures, tests, screenshots). Use the fixture persona P-27.
@@ -40,8 +40,14 @@ If SPEC and PLAN disagree, SPEC wins and you log the conflict in DECISIONS.md.
 - **Contract:** until T-023 is `done`, fix `contracts/openapi.yaml` whenever generation or strict fixture decoding
   exposes a bug in it, and log a D-0xx decision. After T-023, do not edit it; contract changes go to BLOCKERS.md
   as a proposal for the team (B-001).
-- **Do not touch `:wear` or `:core:sensing` algorithm internals** beyond what PLAN tasks specify;
-  they are owned by the team (CODEOWNERS). Interfaces and test harnesses are yours.
+- **Watch privacy (`:wear`, M9):** the watch sends data only to the paired phone node with `isNearby == true`
+  over the Wear Data Layer, never to any server or the cloud relay; `:wear` has no INTERNET permission (removed
+  with `tools:node="remove"`, guarded by its `MergedManifestTest`). The watch never shows stress information.
+  No sensor values in release logs (debug: counts and timings only). Watch outbox retention is 24 h; the user can
+  stop collection and delete the watch data at any time. The phone rules above are unchanged: raw sensor data
+  never leaves the phone. The watch does no analysis: all of it happens on the phone in `:core:sensing`.
+- **`:wear` is ours** (M9, built in this repo). **Do not touch `:core:sensing` algorithm internals** beyond what
+  PLAN tasks specify; they are owned by the team (CODEOWNERS). Interfaces and test harnesses are yours.
 
 ## Commands
 
@@ -52,11 +58,18 @@ If SPEC and PLAN disagree, SPEC wins and you log the conflict in DECISIONS.md.
 ./gradlew assembleRemoteDebug  # app against BASE_URL (Prism or backend)
 ./gradlew recordRoborazziDebug recordRoborazziMockDebug   # re-record screenshots after an intended UI change
 ./gradlew :core:network:openApiGenerate   # regenerate DTOs from the contract
+./gradlew :wear:assembleSimDebug       # watch app on synthetic sensors (the gate's watch variant)
+./gradlew :wear:installSimDebug        # install it on a connected watch (adb)
+./gradlew :wear:testSimDebugUnitTest   # watch unit tests
+./gradlew :wear:assembleSamsungDebug   # real trackers; needs wear/libs/samsung-health-sensor-api-1.4.1.aar
 ```
+
+The Samsung Health Sensor SDK `.aar` is never committed (`wear/libs/*.aar` is gitignored); without it the `samsung`
+variants are disabled and the gate builds only `sim`.
 
 `scripts/verify-tasks.txt` lists the Gradle tasks of the gate. When a task adds a check (detekt, lint, tests,
 screenshots, boundaries), append it there. Never remove or weaken an entry. Check real task names with
-`./gradlew tasks --all` — flavored tasks (`testMockDebugUnitTest`) exist only in `:app`; libraries have
+`./gradlew tasks --all` — flavored tasks (`testMockDebugUnitTest`) exist only in `:app` and `:wear` (`testSimDebugUnitTest`); libraries have
 `testDebugUnitTest`/`verifyRoborazziDebug`; JVM modules have `test`.
 
 Screenshot baselines live in `src/test/screenshots/` of each module (Roborazzi `outputDir`) and are committed.
@@ -84,6 +97,7 @@ Modules (Gradle paths) and allowed dependencies — see SPEC §2 for packages:
 :core:model (JVM) ► nothing
 :core:testing-jvm (JVM, test helpers) ► :core:model, :core:common
 :core:testing (Android, test helpers) ► anything; re-exports :core:testing-jvm
+:wear (Wear OS app) ► :core:model, :core:common   (nothing depends on :wear or :app)
 ```
 
 - The boundary check looks at production configurations only (`api`, `implementation`, `compileOnly`,
@@ -91,7 +105,9 @@ Modules (Gradle paths) and allowed dependencies — see SPEC §2 for packages:
 - **Upward calls go through interfaces.** When a lower module needs something from a higher one, declare a small
   interface in the lower module, implement it in `:core:data`, bind it in `:app`. Examples: `TaskDoneHandler` in
   `:core:notifications` (notification action "Zrobione"), `SensorBatchSink` in `:core:sensors` (watch data ingest).
-- Product flavors (`mock`/`remote`) exist **only in `:app`**. Library modules are unflavored. Mock-only code
+- Product flavors (`mock`/`remote`) exist **only in `:app`**. Library modules are unflavored. `:wear` has its own
+  dimension `sensors` (`sim`, `samsung`) and no backend flavors; its tests use `:core:testing-jvm`, not the phone's
+  `:core:testing`. Mock-only code
   (MockInterceptor, fixtures, MockSettings, simulated sensor binding) lives in `:app/src/mock`; remote bindings in
   `:app/src/remote`. Code in `main` or `debug` talks to flavor code only through interfaces (e.g. `DebugControls`).
 

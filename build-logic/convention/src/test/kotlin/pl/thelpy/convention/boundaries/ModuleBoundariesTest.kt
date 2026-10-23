@@ -20,6 +20,7 @@ class ModuleBoundariesTest {
             ":core:testing",
             ":feature:today",
             ":feature:rating",
+            ":wear",
         )
 
     private fun violations(vararg edges: ModuleEdge) = findBoundaryViolations(edges.toList(), jvm, android)
@@ -87,8 +88,32 @@ class ModuleBoundariesTest {
 
     @Test
     fun `module without a rule is reported`() {
-        val result = violations(edge(":wear", ":core:model"))
-        assertTrue(result.single().contains("no boundary rule for :wear"))
+        val result = violations(edge(":tools:bench", ":core:model"))
+        assertTrue(result.single().contains("no boundary rule for :tools:bench"))
+    }
+
+    @Test
+    fun `wear may depend on the shared model and common modules only`() {
+        assertEquals(
+            emptyList<String>(),
+            violations(
+                edge(":wear", ":core:model"),
+                edge(":wear", ":core:common", "samsungImplementation"),
+            ),
+        )
+        listOf(":core:data", ":core:sensors", ":core:designsystem", ":core:testing", ":feature:today").forEach { to ->
+            val result = violations(edge(":wear", to, "simDebugImplementation"))
+            assertTrue(result.single().startsWith(":wear → $to (simDebugImplementation): not allowed"), to)
+        }
+    }
+
+    @Test
+    fun `nothing may depend on wear or app, not even a module whose rule is a wildcard`() {
+        listOf(":app", ":core:testing", ":core:data", ":feature:today").forEach { from ->
+            val result = violations(edge(from, ":wear"))
+            assertTrue(result.single().contains("nothing may depend on the app module :wear"), from)
+        }
+        assertTrue(violations(edge(":core:testing", ":app")).single().contains("nothing may depend on the app module"))
     }
 
     @Test

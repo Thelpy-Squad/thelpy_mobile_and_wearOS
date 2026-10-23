@@ -127,9 +127,9 @@ pure Kotlin/JVM: no Android, no clock, no randomness, no AI/ML — explicit, det
 
 ## 7. Wear team workflow (`:wear`)
 
-The Wear OS app is built by the team, not in this repository yet: `:wear` is reserved as a commented
-`include(":wear")` in `settings.gradle.kts`, owned by `/wear/` in CODEOWNERS. Requirements for it to talk to the phone
-(SPEC §10.1, BLOCKERS **B-002**):
+Since M9 the Wear OS app is built in this repository (`:wear`, PLAN W-001…W-014, convention plugin
+`thelpy.wear.application`, flavors `sim` and `samsung`; the Samsung SDK `.aar` stays out of git in `wear/libs/`).
+Requirements for it to talk to the phone (SPEC §10.1, BLOCKERS **B-002**):
 
 | Requirement | Why / where |
 | --- | --- |
@@ -140,8 +140,7 @@ The Wear OS app is built by the team, not in this repository yet: `:wear` is res
 | Distinct `versionCode` | Phone and watch APKs share the package, so their version codes must differ (the phone derives its code from `versionName`, D-047). |
 | Samsung Health Sensor SDK | Developer mode on the watch; Partner Program for distribution. |
 
-When the module is added: uncomment `include(":wear")`, add a `:wear` rule to `THELPY_MODULE_RULES` and
-`docs/agent/MODULES.md` (a module with project dependencies and no rule fails `checkModuleBoundaries`; it may share
-`:core:model`, a JVM module, for the message types), and append its build/test/detekt tasks to
-`scripts/verify-tasks.txt`. The phone side (`WearSensorListenerService`, `WearSensorSource`, `GmsWatchLink`) is
+`:wear` is included in `settings.gradle.kts`, has its rule in `THELPY_MODULE_RULES` and `docs/agent/MODULES.md`
+(`:core:model`, `:core:common` only; nothing depends on it), and its sim build/test/lint/detekt tasks are in
+`scripts/verify-tasks.txt` (W-001). The phone side (`WearSensorListenerService`, `WearSensorSource`, `GmsWatchLink`) is
 compile- and JVM-tested only; the end-to-end test needs a Galaxy Watch 8/9 and is still open (B-002).

@@ -54,7 +54,7 @@ two sessions (one note per cycle); *alias* = pseudonym given by the therapist (e
 | `:feature:notes` | Android lib | `pl.thelpy.feature.notes` | P24–P27 |
 | `:feature:help` | Android lib | `pl.thelpy.feature.help` | P28 |
 | `:feature:settings` | Android lib | `pl.thelpy.feature.settings` | P29–P32 |
-| `:wear` | Wear OS app | `pl.thelpy.wear` | **Not built by the agent** (team). Agent only reserves the path in `settings.gradle.kts` behind a flag. |
+| `:wear` | Wear OS app | `pl.thelpy.wear` | Galaxy Watch app, built in this repo since M9 (PLAN W-001…W-014; D-051). Was reserved for the team before M9. |
 
 ### 2.2 Build setup
 

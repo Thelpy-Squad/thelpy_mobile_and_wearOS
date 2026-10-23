@@ -143,7 +143,7 @@ Screen ◄── StateFlow<UiState> ── ViewModel ◄── Flow<domain> ─�
 ## 4. Sensing and the watch
 
 ```
-Galaxy Watch (:wear, team)                        Phone
+Galaxy Watch (:wear, M9)                          Phone
   /thelpy/sensor-batch  ── Wear Data Layer ──►  WearSensorListenerService (:core:sensors, remote flavor)
   /thelpy/moment-mark                              │ WatchMessageCodec (JSON) → WearSensorSource
   ◄── /thelpy/ack {batchId} (after storing)        ▼

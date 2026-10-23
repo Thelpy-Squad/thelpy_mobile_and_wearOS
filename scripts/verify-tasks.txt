@@ -40,3 +40,8 @@ assembleRemoteDebug
 :core:network:openApiValidate
 :app:checkMockDebugSqlCipherLibs
 :app:checkReleaseBuild
+:wear:assembleSimDebug
+:wear:testSimDebugUnitTest
+:wear:lintSimDebug
+:wear:detektSimDebug
+:wear:verifyRoborazziSimDebug

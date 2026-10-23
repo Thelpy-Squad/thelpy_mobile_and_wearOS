@@ -48,7 +48,12 @@ val THELPY_MODULE_RULES: Map<String, List<String>> =
         ":core:model" to emptyList(),
         ":core:testing-jvm" to listOf(":core:model", ":core:common"),
         ":core:testing" to listOf("*"),
+        // The Galaxy Watch app (W-001): shared contract and helpers only.
+        ":wear" to listOf(":core:model", ":core:common"),
     )
+
+/** Apps nothing may depend on, not even modules whose rule is `*` (`:core:testing`). */
+val THELPY_LEAF_MODULES: Set<String> = setOf(":app", ":wear")
 
 private val PRODUCTION_SUFFIXES = listOf("api", "implementation", "compileonly", "runtimeonly")
 
@@ -84,13 +89,15 @@ private fun matches(
 /**
  * Returns one human-readable message per violation (empty = graph is clean).
  * [jvmModules]/[androidModules] are the Gradle paths of pure JVM and Android modules; a JVM module may never
- * depend on an Android one, regardless of [rules]. Exact rule keys win over wildcard keys.
+ * depend on an Android one, and no module may depend on one of [leaves], regardless of [rules]. Exact rule keys win
+ * over wildcard keys.
  */
 fun findBoundaryViolations(
     edges: Collection<ModuleEdge>,
     jvmModules: Set<String>,
     androidModules: Set<String>,
     rules: Map<String, List<String>> = THELPY_MODULE_RULES,
+    leaves: Set<String> = THELPY_LEAF_MODULES,
 ): List<String> =
     edges
         .filter { it.from != it.to }
@@ -101,6 +108,10 @@ fun findBoundaryViolations(
             when {
                 edge.from in jvmModules && edge.to in androidModules -> {
                     "$where: JVM module must not depend on an Android module"
+                }
+
+                edge.to in leaves -> {
+                    "$where: nothing may depend on the app module ${edge.to}"
                 }
 
                 allowed == null -> {

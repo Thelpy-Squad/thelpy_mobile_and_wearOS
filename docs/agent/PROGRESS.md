@@ -73,6 +73,20 @@ Update this file in the last commit of every task.
 | T-083 | Release build quality | done | 2026-10-21 | Check-only build type `releaseCheck` (copy of release: R8 full mode, resource shrinking, same rules, fixed `https://example.invalid/`, never signed; only `remoteReleaseCheck` enabled) so the gate can verify release without `-Pthelpy.baseUrl`; `:app:checkReleaseBuild` (assemble, lintVital, SQLCipher libs, R8 output check, size report, release unit tests) added to the gate; keep rules audited (none app-specific needed); versionCode derived from versionName; optional signing via `thelpy.signing.*` (no secrets); CI uploads mapping + size report. Release APK 12.68 MiB (SQLCipher ~7.3 MiB for 4 ABIs). needs-human: minified release on a device. D-047. Commit 404dda5; merged, gate green. |
 | T-084 | Developer docs | done | 2026-10-21 | `README.md`, `docs/ARCHITECTURE.md`, `docs/CONTRIBUTING.md` (setup, variants incl. `releaseCheck`, mock/remote/Prism, gate + known flakes, screenshots/B-005, module graph, privacy allowlist, watch integration, adding a screen, troubleshooting); task names checked with `./gradlew tasks --all`. Doc inaccuracies found → D-049. Commit 8759017; merged 1666bcb, gate green. |
 | M8-GATE | MVP report | done | 2026-10-21 | `docs/agent/reports/MVP_REPORT.md`: MVP definition of done met in code; needs-human: first CI run, Linux screenshots (B-005), device tests (B-011), watch end-to-end (B-002), battery test, real backend integration; open team decisions B-001…B-010. |
+| W-001 | :wear module skeleton | todo | | |
+| W-002 | Shared debug signing | todo | | |
+| W-003 | Contract in :core:model | todo | | |
+| W-004 | Phone: capability and connection state | todo | | |
+| W-005 | Phone: bundles and backlog | todo | | |
+| W-006 | Watch: MotionReducer, BatchBuilder, BatchOutbox | todo | | |
+| W-007 | Watch: FlushPolicy, PhoneLink, AckListenerService | todo | | |
+| W-008 | Watch: "Oznacz moment" (tile + activity + in-app button) | todo | | |
+| W-009 | Watch: sensor abstraction, SimTrackers, SensingService, BootReceiver, settings | todo | | |
+| W-010 | Watch: SamsungTrackers (samsung flavor) | todo | | |
+| W-011 | Watch: UI | todo | | |
+| W-012 | Watch: privacy and release hardening | todo | | |
+| W-013 | Device checklist and helper script | todo | | |
+| W-014 | M9 report | todo | | |
 
 ## Notes
 

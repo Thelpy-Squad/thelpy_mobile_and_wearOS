@@ -38,11 +38,12 @@ style:
         reason: 'No Log.* calls (SPEC §12).'
   MagicNumber:
     # Previews and Compose code use literal sizes and sample values.
-    ignoreAnnotated: ['Preview', 'Composable']
+    ignoreAnnotated: ['Preview', 'WearPreviewDevices', 'WearPreviewFontScales', 'Composable']
     ignorePropertyDeclaration: true
     ignoreCompanionObjectPropertyDeclaration: true
   UnusedPrivateMember:
-    ignoreAnnotated: ['Preview']
+    # Wear previews (:wear, W-001) use the Wear multi-preview annotations.
+    ignoreAnnotated: ['Preview', 'WearPreviewDevices', 'WearPreviewFontScales']
 
 naming:
   FunctionNaming:
@@ -58,7 +59,7 @@ complexity:
   LongMethod:
     ignoreAnnotated: ['Composable']
   TooManyFunctions:
-    ignoreAnnotatedFunctions: ['Preview']
+    ignoreAnnotatedFunctions: ['Preview', 'WearPreviewDevices', 'WearPreviewFontScales']
 
 Compose:
   CompositionLocalAllowlist:

@@ -29,7 +29,7 @@ this file) enforces the dependency rules on production configurations
 | `:core:model` | JVM | `pl.thelpy.core.model` | `thelpy.jvm.library` | nothing |
 | `:core:testing-jvm` | JVM (test helpers) | `pl.thelpy.core.testing.jvm` | `thelpy.jvm.library` | `:core:model`, `:core:common` |
 | `:core:testing` | Android lib (test helpers) | `pl.thelpy.core.testing` | `thelpy.android.library` | anything; re-exports `:core:testing-jvm` (`api`) |
-| `:wear` | Wear OS app | `pl.thelpy.wear` | — | Not built by the agent (team). Reserved as a commented `include` in `settings.gradle.kts`. |
+| `:wear` | Wear OS app (flavors `sim`/`samsung`, M9) | `pl.thelpy.wear` | `thelpy.wear.application` (Wear Compose, Hilt, serialization, tests with `:core:testing-jvm`) | `:core:model`, `:core:common`. Nothing may depend on `:wear` (or `:app`), not even `:core:testing`. |
 
 ```
 :app ─────────────► :feature:* , :core:designsystem, :core:data, :core:model, :core:common,
@@ -45,6 +45,7 @@ this file) enforces the dependency rules on production configurations
 :core:model (JVM) ► nothing
 :core:testing-jvm (JVM, test helpers) ► :core:model, :core:common
 :core:testing (Android, test helpers) ► anything; re-exports :core:testing-jvm
+:wear (Wear OS app) ► :core:model, :core:common   (nothing depends on :wear or :app)
 ```
 
 Upward calls go through interfaces declared in the lower module, implemented in `:core:data`, bound in `:app`

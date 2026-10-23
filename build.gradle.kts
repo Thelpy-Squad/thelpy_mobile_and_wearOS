@@ -24,7 +24,7 @@ spotless {
     val ktlintVersion = libs.versions.ktlint.get()
     // Explicit roots, each its own file tree: a root-level pattern target would walk the whole checkout,
     // including `.gradle/` (locked files) and `.claude/worktrees/` (agent worktrees, full repo copies).
-    val roots = listOf("app", "core", "feature", "build-logic")
+    val roots = listOf("app", "core", "feature", "wear", "build-logic")
     val excludes = arrayOf("**/build/**", "**/generated/**", "**/.gradle/**")
 
     fun sources(pattern: String) =
