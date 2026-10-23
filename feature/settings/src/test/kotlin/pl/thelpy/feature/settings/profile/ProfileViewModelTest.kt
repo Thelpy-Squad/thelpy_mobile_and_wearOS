@@ -14,12 +14,14 @@ import pl.thelpy.core.model.AppSettings
 import pl.thelpy.core.model.Consents
 import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.core.model.WatchConnection
+import pl.thelpy.core.model.WatchStatus
 import pl.thelpy.core.model.WidgetType
 import pl.thelpy.core.testing.MainDispatcherRule
 import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
 import pl.thelpy.core.testing.fakes.repository.FakeWatchRepository
 import pl.thelpy.core.testing.fakes.repository.TestData
+import java.time.Instant
 
 class ProfileViewModelTest {
     @get:Rule
@@ -60,6 +62,31 @@ class ProfileViewModelTest {
                 assertEquals(listOf(WidgetType.WELLBEING_RATING), content.widgets)
                 assertFalse(content.showMomentSettings)
                 assertNull(content.watchModel)
+            }
+        }
+
+    @Test
+    fun staleWatchIsShownOnlyWithTheSensorDataConsent() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            settings.update { it.copy(consents = Consents(sensorData = true)) }
+            watch.statusOverride.value = WatchStatus.Stale("Galaxy Watch8", Instant.parse("2026-03-02T08:00:00Z"))
+            viewModel.uiState.test {
+                val stale = awaitContent()
+                assertEquals("Galaxy Watch8", stale.watchModel)
+                assertTrue(stale.watchStale)
+
+                // Without the consent the phone stores no watch data, so "no new data" is expected, not shown.
+                settings.update { it.copy(consents = Consents(sensorData = false)) }
+                val withoutConsent = awaitContentWhere { !it.consents.sensorData }
+                assertFalse(withoutConsent.watchStale)
+                assertEquals("Galaxy Watch8", withoutConsent.watchModel)
+
+                settings.update { it.copy(consents = Consents(sensorData = true)) }
+                assertTrue(awaitContentWhere { it.consents.sensorData }.watchStale)
+                watch.statusOverride.value =
+                    WatchStatus.Connected("Galaxy Watch8", Instant.parse("2026-03-02T08:20:00Z"))
+                val fresh = awaitContentWhere { !it.watchStale }
+                assertEquals("Galaxy Watch8", fresh.watchModel)
             }
         }
 

@@ -18,7 +18,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import pl.thelpy.app.R
 import pl.thelpy.core.model.WatchConnection
+import pl.thelpy.core.model.WatchPaths
 import pl.thelpy.core.sensors.SensorDataSource
 import pl.thelpy.core.sensors.wear.WearSensorSource
 import pl.thelpy.core.sensors.wear.WearSensorSourceEntryPoint
@@ -66,6 +68,13 @@ internal class WearWiringTest {
         assertTrue(resolved.exported)
         assertEquals(1, services("wear://node-1/thelpy/moment-mark").size)
         assertEquals(0, services("wear://node-1/other/path").size)
+    }
+
+    @Test
+    fun phoneAdvertisesTheThelpyPhoneCapability() {
+        val capabilities = context.resources.getStringArray(R.array.android_wear_capabilities)
+
+        assertEquals(listOf(WatchPaths.CAP_PHONE), capabilities.toList())
     }
 
     private fun services(uri: String): List<ResolveInfo> =

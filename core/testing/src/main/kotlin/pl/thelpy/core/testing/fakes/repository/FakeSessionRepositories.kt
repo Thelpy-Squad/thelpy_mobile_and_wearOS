@@ -3,6 +3,7 @@ package pl.thelpy.core.testing.fakes.repository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import pl.thelpy.core.common.AppError
@@ -18,8 +19,10 @@ import pl.thelpy.core.model.AppSettings
 import pl.thelpy.core.model.Helpline
 import pl.thelpy.core.model.PatientConfig
 import pl.thelpy.core.model.WatchConnection
+import pl.thelpy.core.model.WatchStatus
 import pl.thelpy.core.model.WidgetType
 import pl.thelpy.core.testing.fakes.CallRecorder
+import java.time.Instant
 
 /**
  * In-memory [SessionRepository]. [link] succeeds for [validCode] (persona P-27), fails with [AppError.ExpiredCode]
@@ -133,4 +136,18 @@ public class FakeWatchRepository(
 ) : WatchRepository {
     public val connectionFlow: MutableStateFlow<WatchConnection> = MutableStateFlow(initial)
     override val connection: StateFlow<WatchConnection> = connectionFlow
+
+    public val lastBatchAtFlow: MutableStateFlow<Instant?> = MutableStateFlow(null)
+    override val lastBatchAt: Flow<Instant?> = lastBatchAtFlow
+
+    /** Forces a status; `null` derives it from [connectionFlow] and [lastBatchAtFlow] (never stale). */
+    public val statusOverride: MutableStateFlow<WatchStatus?> = MutableStateFlow(null)
+    override val status: Flow<WatchStatus> =
+        combine(connectionFlow, lastBatchAtFlow, statusOverride) { connection, last, override ->
+            override
+                ?: when (connection) {
+                    WatchConnection.Disconnected -> WatchStatus.Disconnected
+                    is WatchConnection.Connected -> WatchStatus.Connected(connection.modelName, last)
+                }
+        }
 }

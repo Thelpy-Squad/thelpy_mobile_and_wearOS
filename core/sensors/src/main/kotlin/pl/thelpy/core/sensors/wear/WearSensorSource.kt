@@ -32,7 +32,7 @@ import pl.thelpy.core.sensors.SensorDataSource
  *
  * [batches] and [marks] replay nothing and emit what was already handed to the sink (informational, e.g. to trigger
  * detection); collectors must not ingest them again (it would be a harmless no-op). [connection] is
- * [WatchConnection.Connected] while a watch with the Thelpy watch app ([WatchCapability.NAME]) is reachable.
+ * [WatchConnection.Connected] while a watch with the Thelpy watch app ([WatchPaths.CAP_WATCH]) is reachable.
  */
 public class WearSensorSource internal constructor(
     private val sink: SensorBatchSink,

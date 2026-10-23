@@ -225,6 +225,9 @@ private fun WatchSection(
                 modifier = Modifier.weight(1f),
             )
         }
+        if (state.watchStale) {
+            BodyText(text = stringResource(R.string.settings_watch_stale), secondary = true)
+        }
         ToggleRow(
             title = stringResource(R.string.settings_consent_sensor_data),
             description = stringResource(R.string.settings_consent_sensor_data_body),
@@ -321,6 +324,9 @@ internal object ProfilePreviewData {
 
     /** P32: therapy ended; settings and delete stay available. */
     val therapyEnded: ProfileUiState.Content = default.copy(therapyEnded = true)
+
+    /** The watch is connected but sent no data for a while (W-004). */
+    val watchStale: ProfileUiState.Content = default.copy(watchStale = true)
 }
 
 @Preview(name = "light")
@@ -340,6 +346,16 @@ private fun ProfileScreenPreview() {
 private fun ProfileScreenAttentionPreview() {
     ThelpyTheme {
         ProfileScreen(state = ProfilePreviewData.attention, onEvent = {}, actions = ProfileActions())
+    }
+}
+
+@Preview(name = "light")
+@Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "font 2x", fontScale = 2f)
+@Composable
+private fun ProfileScreenWatchStalePreview() {
+    ThelpyTheme {
+        ProfileScreen(state = ProfilePreviewData.watchStale, onEvent = {}, actions = ProfileActions())
     }
 }
 

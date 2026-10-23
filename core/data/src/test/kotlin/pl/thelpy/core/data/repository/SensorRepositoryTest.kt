@@ -24,6 +24,7 @@ import pl.thelpy.core.model.MotionSample
 import pl.thelpy.core.model.SensorBatch
 import pl.thelpy.core.model.SensorWindow
 import pl.thelpy.core.model.WatchConnection
+import pl.thelpy.core.model.WatchStatus
 import pl.thelpy.core.sensing.SignalPipeline
 import pl.thelpy.core.sensors.SensorDataSource
 import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
@@ -217,7 +218,7 @@ class SensorRepositoryTest : DataTest() {
 
     @Test
     fun watchConnectionComesFromTheSensorSourceIfBound() {
-        assertEquals(WatchConnection.Disconnected, DefaultWatchRepository(Optional.empty()).connection.value)
+        assertEquals(WatchConnection.Disconnected, DefaultWatchRepository(Optional.empty(), db, clock).connection.value)
 
         val connection = MutableStateFlow<WatchConnection>(WatchConnection.Connected("Galaxy Watch8"))
         val source =
@@ -226,11 +227,59 @@ class SensorRepositoryTest : DataTest() {
                 override val marks = emptyFlow<MomentMarkEvent>()
                 override val connection = connection
             }
-        val repository = DefaultWatchRepository(Optional.of(source))
+        val repository = DefaultWatchRepository(Optional.of(source), db, clock)
         assertEquals(WatchConnection.Connected("Galaxy Watch8"), repository.connection.value)
         connection.value = WatchConnection.Disconnected
         assertEquals(WatchConnection.Disconnected, repository.connection.value)
     }
+
+    @Test
+    fun lastBatchAtIsTheReceiptTimeOfTheNewestStoredBatch() =
+        runTest {
+            val watch = DefaultWatchRepository(Optional.empty(), db, clock)
+            assertNull(watch.lastBatchAt.first())
+
+            // A backlog batch (old window, old sentAt) counts by the time the phone stored it.
+            clock.setTo(t0.plusSeconds(3_600))
+            assertTrue(repository.ingest(batch(t0, seconds = 60)))
+            assertEquals(t0.plusSeconds(3_600), watch.lastBatchAt.first())
+
+            clock.advanceBy(Duration.ofMinutes(5))
+            val second = batch(t0.plusSeconds(60), seconds = 60)
+            assertTrue(repository.ingest(second))
+            assertEquals(t0.plusSeconds(3_900), watch.lastBatchAt.first())
+
+            // A resent duplicate and a batch discarded without the consent leave no new receipt.
+            clock.advanceBy(Duration.ofMinutes(5))
+            assertTrue(repository.ingest(second))
+            settings.update { it.copy(consents = it.consents.copy(sensorData = false)) }
+            assertTrue(repository.ingest(batch(t0.plusSeconds(120), seconds = 60)))
+            assertEquals(t0.plusSeconds(3_900), watch.lastBatchAt.first())
+        }
+
+    @Test
+    fun watchStatusCombinesTheSourceAndTheStoredBatches() =
+        runTest {
+            val connection = MutableStateFlow<WatchConnection>(WatchConnection.Connected("Galaxy Watch8"))
+            val source =
+                object : SensorDataSource {
+                    override val batches = emptyFlow<SensorBatch>()
+                    override val marks = emptyFlow<MomentMarkEvent>()
+                    override val connection = connection
+                }
+            val watch = DefaultWatchRepository(Optional.of(source), db, clock)
+            assertEquals(WatchStatus.Connected("Galaxy Watch8", null), watch.status.first())
+
+            val storedAt = clock.instant()
+            assertTrue(repository.ingest(batch(t0, seconds = 60)))
+            assertEquals(WatchStatus.Connected("Galaxy Watch8", storedAt), watch.status.first())
+
+            clock.advanceBy(WatchStaleness.STALE_AFTER.plusSeconds(1))
+            assertEquals(WatchStatus.Stale("Galaxy Watch8", storedAt), watch.status.first())
+
+            connection.value = WatchConnection.Disconnected
+            assertEquals(WatchStatus.Disconnected, watch.status.first())
+        }
 
     private companion object {
         const val IBI_MS = 800L

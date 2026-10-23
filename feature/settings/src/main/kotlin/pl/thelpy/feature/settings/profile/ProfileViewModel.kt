@@ -17,7 +17,7 @@ import pl.thelpy.core.model.AppSettings
 import pl.thelpy.core.model.Consents
 import pl.thelpy.core.model.PatientConfig
 import pl.thelpy.core.model.TherapyStatus
-import pl.thelpy.core.model.WatchConnection
+import pl.thelpy.core.model.WatchStatus
 import pl.thelpy.core.model.WidgetType
 import javax.inject.Inject
 
@@ -41,7 +41,7 @@ internal class ProfileViewModel
             combine(
                 configRepository.config,
                 settingsRepository.settings,
-                watchRepository.connection,
+                watchRepository.status,
                 notificationsBlocked,
                 deviceLockSet,
             ) { config, settings, watch, blocked, lockSet ->
@@ -123,7 +123,7 @@ private val SHOWN_WIDGETS =
 private fun content(
     config: PatientConfig?,
     settings: AppSettings,
-    watch: WatchConnection,
+    watch: WatchStatus,
     notificationsBlocked: Boolean,
     deviceLockSet: Boolean,
 ): ProfileUiState.Content =
@@ -134,7 +134,13 @@ private fun content(
         widgets = SHOWN_WIDGETS.filter { config != null && it in config.widgets },
         consents = settings.consents,
         notificationsBlocked = notificationsBlocked,
-        watchModel = (watch as? WatchConnection.Connected)?.modelName,
+        watchModel =
+            when (watch) {
+                is WatchStatus.Connected -> watch.modelName
+                is WatchStatus.Stale -> watch.modelName
+                WatchStatus.Disconnected -> null
+            },
+        watchStale = watch is WatchStatus.Stale && settings.consents.sensorData,
         appLockEnabled = settings.appLockEnabled,
         deviceLockSet = deviceLockSet,
     )
