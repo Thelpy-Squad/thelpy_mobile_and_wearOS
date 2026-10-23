@@ -766,4 +766,4 @@ sends pending batches together every 5 minutes (`WearConfig.sendIntervalMinutes`
 ### W-014 M9 report
 - Depends: W-013
 - Acceptance:
-  - [ ] `docs/agent/reports/WEAR_REPORT.md`; independent final review run and its findings fixed.
+  - [x] `docs/agent/reports/WEAR_REPORT.md`; independent final review run and its findings fixed.

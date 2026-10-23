@@ -37,7 +37,8 @@ import javax.inject.Inject
 
 /**
  * W-011 with the app's real Hilt graph (Data Layer and vibrator faked): the launcher shows the status screen, opening
- * it flushes the outbox, and the toggle without the sim permission opens the permissions screen.
+ * it flushes the outbox, and the toggle without the sim permission opens the permissions screen. Sim flavor only: the
+ * permission flow it drives (ACTIVITY_RECOGNITION gates the sim service, D-065) differs on samsung.
  */
 @HiltAndroidTest
 @UninstallModules(LinkModule::class, HapticsModule::class)
