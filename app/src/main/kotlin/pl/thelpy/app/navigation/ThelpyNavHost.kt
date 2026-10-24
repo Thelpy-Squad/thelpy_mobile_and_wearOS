@@ -22,7 +22,9 @@ import pl.thelpy.feature.notes.navigation.showNotesTab
 import pl.thelpy.feature.onboarding.navigation.LinkRoute
 import pl.thelpy.feature.onboarding.navigation.OnboardingGraph
 import pl.thelpy.feature.onboarding.navigation.OnboardingSetupGraph
+import pl.thelpy.feature.onboarding.navigation.WatchPairingRoute
 import pl.thelpy.feature.onboarding.navigation.onboardingGraph
+import pl.thelpy.feature.onboarding.navigation.watchPairingScreen
 import pl.thelpy.feature.rating.navigation.RatingGraph
 import pl.thelpy.feature.rating.navigation.ratingGraph
 import pl.thelpy.feature.settings.navigation.DataSentRoute
@@ -101,7 +103,10 @@ internal fun ThelpyNavHost(
                 navController = navController,
                 onOpenHelp = openHelp,
                 onOpenMomentSettings = { navController.navigate(MomentSettingsRoute) { launchSingleTop = true } },
+                onPairWatch = { navController.navigate(WatchPairingRoute) { launchSingleTop = true } },
             )
+            // P06 from P29 (D-083): back and "Gotowe" return to the profile, the onboarding is not re-run.
+            watchPairingScreen(onDone = { navController.popBackStack() })
         }
         helpGraph(onBack = { navController.popBackStack() })
     }

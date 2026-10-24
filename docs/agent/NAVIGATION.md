@@ -15,7 +15,8 @@ ThelpyNavHost (:app, pl.thelpy.app.navigation)
 │   ├─ Moments P16–P19        momentsGraph()      :feature:moments
 │   ├─ TherapyRoute, P22      tasksGraph()        :feature:tasks      tab "Terapia"
 │   ├─ NotesRoute, P26, P27   notesGraph()        :feature:notes      tab "Notes"
-│   └─ Profile P29–P31        settingsGraph()     :feature:settings
+│   ├─ Profile P29–P31        settingsGraph()     :feature:settings
+│   └─ WatchPairingRoute (P06) watchPairingScreen() :feature:onboarding  from P29, outside the onboarding (D-083)
 └─ HelpRoute                  helpGraph()         :feature:help       root level: reachable with and without session
 ```
 
@@ -63,7 +64,8 @@ ThelpyNavHost (:app, pl.thelpy.app.navigation)
 | P26 | `ArchiveRoute`, `ArchivedCycleRoute(cycleId)` | notes (T-053) | |
 | P27 | `SessionPreviewRoute` | notes (T-053) | also from P21 |
 | P28 | `HelpRoute` | help (T-034) | root level; deep link `thelpy://help`; back only |
-| P29 | `ProfileRoute` | settings (T-073) | profile icon of every top bar; "Ustawienia momentów" → `onOpenMomentSettings` (P19) |
+| P29 | `ProfileRoute` | settings (T-073) | profile icon of every top bar; "Ustawienia momentów" → `onOpenMomentSettings` (P19); "Połącz zegarek (ponownie)" → `onPairWatch` (`WatchPairingRoute`, D-083) |
+| P06 from P29 | `WatchPairingRoute` | onboarding (D-083) | in `MainGraph`; P06 with a back arrow, "Gotowe" when connected, no skip; back/"Gotowe" pop to P29; P07–P09 and `onboardingCompleted` untouched |
 | P30 | `DataSentRoute` | settings (T-073) | also from P07; P29–P31 show Help but no Profile icon |
 | P31 | `DeleteDataRoute` | settings (T-073) | full-screen step (not a window dialog); success → session `SignedOut` → onboarding |
 | P15, P23 | — | notifications (T-042, T-063) | system notifications; they open deep links |

@@ -34,21 +34,26 @@ import pl.thelpy.feature.onboarding.R
 import pl.thelpy.feature.onboarding.ui.OnboardingScaffold
 import pl.thelpy.feature.onboarding.ui.announced
 
-/** P06 route: [onNext] continues to P07 (also when the patient skips the watch for now). */
+/**
+ * P06 route: [onNext] continues to P07 (also when the patient skips the watch for now). With [onBack] the screen is
+ * opened from P29 outside the onboarding (D-083): back arrow, "Gotowe" when connected, no skip.
+ */
 @Composable
 internal fun WatchScreenRoute(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     viewModel: WatchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    WatchScreen(state = state, onEvent = viewModel::onEvent, onNext = onNext, modifier = modifier)
+    WatchScreen(state = state, onEvent = viewModel::onEvent, onNext = onNext, modifier = modifier, onBack = onBack)
 }
 
 /**
  * P06 Połącz zegarek (SPEC §5.2): watch illustration, pairing steps, connection status. Connected → "Dalej"; while
  * searching and without a watch → Text "Pomiń na razie" (the app works without a watch: moments are marked manually).
- * No back arrow: the phone is linked (like P05).
+ * No back arrow in the onboarding: the phone is linked (like P05). Opened from P29 ([onBack] set, D-083): back arrow,
+ * connected → "Gotowe" ([onNext]), no skip (back is the way out).
  */
 @Composable
 internal fun WatchScreen(
@@ -56,23 +61,29 @@ internal fun WatchScreen(
     onEvent: (WatchEvent) -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     val colors = ThelpyTheme.colors
+    val fromProfile = onBack != null
     OnboardingScaffold(
         modifier = modifier,
         title = stringResource(R.string.onboarding_watch_title),
+        onBack = onBack,
         bottomBar = {
             when (state) {
                 is WatchUiState.Connected -> {
                     ThelpyButton(
-                        text = stringResource(R.string.onboarding_action_next),
+                        text =
+                            stringResource(
+                                if (fromProfile) R.string.onboarding_watch_done else R.string.onboarding_action_next,
+                            ),
                         onClick = onNext,
                         fullWidth = true,
                     )
                 }
 
                 WatchUiState.Searching -> {
-                    SkipButton(onNext)
+                    if (!fromProfile) SkipButton(onNext)
                 }
 
                 WatchUiState.NotFound -> {
@@ -82,7 +93,7 @@ internal fun WatchScreen(
                         variant = ThelpyButtonVariant.Tonal,
                         fullWidth = true,
                     )
-                    SkipButton(onNext)
+                    if (!fromProfile) SkipButton(onNext)
                 }
             }
         },
@@ -102,7 +113,7 @@ internal fun WatchScreen(
         Column(verticalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.m)) {
             PairingSteps.forEachIndexed { index, step -> PairingStep(number = index + 1, text = stringResource(step)) }
         }
-        WatchStatus(state)
+        WatchStatus(state, fromProfile = fromProfile)
     }
 }
 
@@ -188,6 +199,7 @@ private fun PairingStep(
 @Composable
 private fun WatchStatus(
     state: WatchUiState,
+    fromProfile: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val statusModifier = modifier.announced()
@@ -195,7 +207,14 @@ private fun WatchStatus(
         WatchUiState.NotFound -> {
             ThelpyBanner(
                 title = stringResource(R.string.onboarding_watch_not_found_title),
-                text = stringResource(R.string.onboarding_watch_not_found_body),
+                text =
+                    stringResource(
+                        if (fromProfile) {
+                            R.string.onboarding_watch_not_found_body_profile
+                        } else {
+                            R.string.onboarding_watch_not_found_body
+                        },
+                    ),
                 tone = BannerTone.Neutral,
                 modifier = statusModifier,
             )
@@ -253,5 +272,15 @@ private fun StatusRow(
 private fun WatchScreenPreview() {
     ThelpyTheme {
         WatchScreen(state = WatchUiState.Connected("Galaxy Watch8"), onEvent = {}, onNext = {})
+    }
+}
+
+@Preview(name = "light")
+@Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "font 2x", fontScale = 2f)
+@Composable
+private fun WatchScreenFromProfilePreview() {
+    ThelpyTheme {
+        WatchScreen(state = WatchUiState.NotFound, onEvent = {}, onNext = {}, onBack = {})
     }
 }

@@ -116,6 +116,14 @@ internal class OnboardingScreenshotTest {
     fun p06NotFound() = capture("onboarding_p06_watch_not_found") { Watch(WatchUiState.NotFound) }
 
     @Test
+    fun p06FromProfileSearching() =
+        capture("onboarding_p06_watch_from_profile_searching") { Watch(WatchUiState.Searching, fromProfile = true) }
+
+    @Test
+    fun p06FromProfileNotFound() =
+        capture("onboarding_p06_watch_from_profile_not_found") { Watch(WatchUiState.NotFound, fromProfile = true) }
+
+    @Test
     fun p07Default() = capture("onboarding_p07_consents_default") { ConsentScreen(ConsentsUiState.Content(Consents())) }
 
     @Test
@@ -190,8 +198,11 @@ internal class OnboardingScreenshotTest {
     }
 
     @Composable
-    private fun Watch(state: WatchUiState) {
-        WatchScreen(state = state, onEvent = {}, onNext = {})
+    private fun Watch(
+        state: WatchUiState,
+        fromProfile: Boolean = false,
+    ) {
+        WatchScreen(state = state, onEvent = {}, onNext = {}, onBack = if (fromProfile) ({}) else null)
     }
 
     @Composable

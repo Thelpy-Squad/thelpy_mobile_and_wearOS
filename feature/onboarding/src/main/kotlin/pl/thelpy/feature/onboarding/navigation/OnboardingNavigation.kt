@@ -55,6 +55,14 @@ public data object LinkedRoute
 @Serializable
 public data object WatchRoute
 
+/**
+ * P06 Połącz zegarek opened from P29 "Połącz zegarek ponownie" (D-083): the same screen outside the onboarding, for a
+ * patient who skipped the watch or paired a new one. Back (or "Gotowe") returns; P07–P09 and `onboardingCompleted` are
+ * untouched.
+ */
+@Serializable
+public data object WatchPairingRoute
+
 /** P07 Zgody (T-043). */
 @Serializable
 public data object ConsentsRoute
@@ -163,5 +171,15 @@ private fun NavGraphBuilder.setupScreens(
     }
     composable<LearningRoute> {
         LearningScreenRoute(onFinish = onFinished)
+    }
+}
+
+/**
+ * [WatchPairingRoute] (D-083). Registered by `:app` inside the main graph (it needs a session, like P29); [onDone] is
+ * both the back arrow and "Gotowe".
+ */
+public fun NavGraphBuilder.watchPairingScreen(onDone: () -> Unit) {
+    composable<WatchPairingRoute> {
+        WatchScreenRoute(onNext = onDone, onBack = onDone)
     }
 }

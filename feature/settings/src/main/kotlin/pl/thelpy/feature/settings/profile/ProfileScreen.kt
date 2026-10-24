@@ -44,6 +44,7 @@ internal fun ProfileRoute(
     onBack: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenMomentSettings: () -> Unit,
+    onPairWatch: () -> Unit,
     onOpenDataInfo: () -> Unit,
     onOpenDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -72,6 +73,7 @@ internal fun ProfileRoute(
                 onOpenNotificationSettings = context::openNotificationSettings,
                 onOpenSecuritySettings = context::openSecuritySettings,
                 onOpenMomentSettings = onOpenMomentSettings,
+                onPairWatch = onPairWatch,
                 onOpenDataInfo = onOpenDataInfo,
                 onOpenDelete = onOpenDelete,
             ),
@@ -87,6 +89,7 @@ internal data class ProfileActions(
     val onOpenNotificationSettings: () -> Unit = {},
     val onOpenSecuritySettings: () -> Unit = {},
     val onOpenMomentSettings: () -> Unit = {},
+    val onPairWatch: () -> Unit = {},
     val onOpenDataInfo: () -> Unit = {},
     val onOpenDelete: () -> Unit = {},
 )
@@ -228,6 +231,16 @@ private fun WatchSection(
         if (state.watchStale) {
             BodyText(text = stringResource(R.string.settings_watch_stale), secondary = true)
         }
+        // P06 outside the onboarding (D-083): the only way back to pairing after "Pomiń na razie".
+        ThelpyButton(
+            text =
+                stringResource(
+                    if (state.watchModel == null) R.string.settings_watch_pair else R.string.settings_watch_pair_again,
+                ),
+            onClick = actions.onPairWatch,
+            variant = ThelpyButtonVariant.Text,
+            icon = ThelpyIcons.Watch,
+        )
         ToggleRow(
             title = stringResource(R.string.settings_consent_sensor_data),
             description = stringResource(R.string.settings_consent_sensor_data_body),

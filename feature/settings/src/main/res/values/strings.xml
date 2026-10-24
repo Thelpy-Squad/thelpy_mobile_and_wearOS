@@ -30,6 +30,8 @@
     <string name="settings_consent_sensor_data">Dane z czujników</string>
     <string name="settings_consent_sensor_data_body">Tętno i ruch z zegarka. Przetwarzane tylko na telefonie. Po wyłączeniu telefon przestaje zapisywać dane z zegarka.</string>
     <string name="settings_moment_settings">Ustawienia momentów</string>
+    <string name="settings_watch_pair">Połącz zegarek</string>
+    <string name="settings_watch_pair_again">Połącz zegarek ponownie</string>
     <string name="settings_profile_security_title">Bezpieczeństwo</string>
     <string name="settings_app_lock">Odblokowanie przy otwarciu</string>
     <string name="settings_app_lock_body">Odciskiem palca, twarzą albo blokadą ekranu telefonu. Także po 5 minutach w tle.</string>

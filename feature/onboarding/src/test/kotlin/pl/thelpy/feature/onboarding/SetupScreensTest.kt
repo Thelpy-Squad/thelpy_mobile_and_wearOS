@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -64,6 +65,29 @@ internal class SetupScreensTest {
         composeRule.onNodeWithText("Pomiń na razie").performClick()
 
         assertEquals(1, next)
+    }
+
+    @Test
+    fun watchFromTheProfileHasBackAndDoneButNoSkip() {
+        // D-083: P06 opened from P29 "Połącz zegarek ponownie".
+        var done = 0
+        var back = 0
+        val connection = FakeWatchRepository()
+        val viewModel = WatchViewModel(connection)
+        composeRule.setContent {
+            ThelpyTheme { WatchScreenRoute(onNext = { done++ }, onBack = { back++ }, viewModel = viewModel) }
+        }
+
+        composeRule.onNodeWithText("Szukamy zegarka…").assertExists()
+        composeRule.onNodeWithText("Pomiń na razie").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Wróć").performClick()
+        assertEquals(1, back)
+
+        connection.connectionFlow.value = WatchConnection.Connected("Galaxy Watch8")
+        composeRule.onNodeWithText("Połączono: Galaxy Watch8").assertExists()
+        composeRule.onNodeWithText("Dalej").assertDoesNotExist()
+        composeRule.onNodeWithText("Gotowe").performClick()
+        assertEquals(1, done)
     }
 
     @Test

@@ -3,6 +3,7 @@ package pl.thelpy.app.flows
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -180,6 +181,24 @@ internal class SettingsFlowTest {
             await(heading("Co jest wysyłane"))
             await(hasText("Zostaje na telefonie"))
             await(hasText("Z tego telefonu nic jeszcze nie zostało wysłane."))
+        }
+    }
+
+    @Test
+    fun profileReopensWatchPairingWithoutRerunningTheOnboarding() {
+        // D-083: after "Pomiń na razie" on P06 the profile is the way back to pairing.
+        linkPersona()
+        launch().use {
+            await(heading("Dziś"))
+            click(hasContentDescription("Profil i prywatność") and hasClickAction())
+            click(hasText("Połącz zegarek", substring = true) and hasClickAction())
+            await(heading("Połącz zegarek"))
+            await(hasText("Jak połączyć"))
+            composeRule.onAllNodes(hasText("Pomiń na razie")).assertCountEquals(0)
+
+            composeRule.onNode(hasContentDescription("Wróć") and hasClickAction()).performClick()
+            await(heading("Profil i prywatność"))
+            assertTrue(runBlocking { settingsRepository.settings.first().onboardingCompleted })
         }
     }
 

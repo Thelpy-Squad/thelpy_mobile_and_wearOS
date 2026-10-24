@@ -23,17 +23,22 @@ public data object DataSentRoute
 @Serializable
 public data object DeleteDataRoute
 
-/** P29–P31. Exits that leave the feature: Help ([onOpenHelp]) and the moment settings P19 ([onOpenMomentSettings]). */
+/**
+ * P29–P31. Exits that leave the feature: Help ([onOpenHelp]), the moment settings P19 ([onOpenMomentSettings]) and
+ * watch pairing P06 outside the onboarding ([onPairWatch], D-083).
+ */
 public fun NavGraphBuilder.settingsGraph(
     navController: NavController,
     onOpenHelp: () -> Unit,
     onOpenMomentSettings: () -> Unit,
+    onPairWatch: () -> Unit,
 ) {
     composable<ProfileRoute> {
         ProfileScreenRoute(
             onBack = { navController.popBackStack() },
             onOpenHelp = onOpenHelp,
             onOpenMomentSettings = onOpenMomentSettings,
+            onPairWatch = onPairWatch,
             onOpenDataInfo = { navController.navigate(DataSentRoute) { launchSingleTop = true } },
             onOpenDelete = { navController.navigate(DeleteDataRoute) { launchSingleTop = true } },
         )

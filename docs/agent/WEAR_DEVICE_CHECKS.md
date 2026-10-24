@@ -64,7 +64,8 @@ ANDROID_SERIAL=<phone serial> ./gradlew :app:installRemoteDebug    # phone: real
 ./scripts/wear-device.sh install-samsung    # watch: real sensors, needs wear/libs/samsung-health-sensor-api-1.4.1.aar
 ```
 
-The phone must run `remoteDebug`: the `mock` flavor binds simulated sensor data and ignores the watch. `remoteDebug`
+The phone must run `remoteDebug` (or mockDebug with the switch below): the default `mock` flavor binds simulated sensor
+data and ignores the watch. `remoteDebug`
 talks to `-Pthelpy.baseUrl` (default `http://10.0.2.2:4010/`, Prism on an emulator host; a real phone needs the
 backend's or Prism's LAN address, e.g. `-Pthelpy.baseUrl=http://192.168.1.10:4010/`).
 
@@ -72,6 +73,20 @@ backend's or Prism's LAN address, e.g. `-Pthelpy.baseUrl=http://192.168.1.10:401
   `wear/libs/` before Gradle runs.
 - Pass: Thelpy opens on both devices. Fail: `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (an app signed with another key is
   installed: `adb uninstall pl.thelpy.app` on that device, it erases its data, then install again).
+
+### Without a backend: mockDebug + real watch (D-082)
+
+```bash
+./gradlew :app:installMockDebug -Pthelpy.realWatch=true   # phone: mock backend, real watch, package pl.thelpy.app
+./gradlew :wear:installSamsungDebug                       # watch (or :wear:installSimDebug)
+```
+
+- The phone app is "Thelpy Mock + zegarek"; it replaces an installed remoteDebug (same package; if it was signed with
+  another key: `adb uninstall pl.thelpy.app` first). Link code `K7M4QX`; on P07 (or later in P29) turn on "Dane z
+  czujników", otherwise batches are acked and discarded.
+- Skipped P06? P29 → "Zegarek" → "Połącz zegarek" opens P06 again (D-083).
+- Pass: P06 / P29 show "Połączono: <model>"; batches arrive every ~5 min (W-006 / W-007). Fail: "Szukamy zegarka…"
+  stays: check S-1, W-002 (`check-signing.sh` MATCH) and that only one phone app with `pl.thelpy.app` is installed.
 
 ## W-001 Skeleton install (sim and samsung)
 

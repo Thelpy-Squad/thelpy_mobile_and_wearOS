@@ -63,6 +63,8 @@
     <string name="onboarding_watch_not_found_body">Możesz połączyć go później w Profilu. Do tego czasu oznaczasz momenty ręcznie.</string>
     <string name="onboarding_watch_search_again">Szukaj ponownie</string>
     <string name="onboarding_watch_skip">Pomiń na razie</string>
+    <string name="onboarding_watch_done">Gotowe</string>
+    <string name="onboarding_watch_not_found_body_profile">Sprawdź kroki powyżej i szukaj ponownie. Do tego czasu oznaczasz momenty ręcznie.</string>
 
     <!-- P07 Zgody (T-043) -->
     <string name="onboarding_consents_title">Zgody</string>
