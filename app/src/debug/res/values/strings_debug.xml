@@ -35,6 +35,9 @@
     <string name="debug_menu_moment_added">Dodano moment z zegarka</string>
     <string name="debug_menu_seeded">Dodano przykładowe dane</string>
     <string name="debug_menu_cleared">Dane wyczyszczone</string>
+    <string name="debug_menu_baseline">Punkt odniesienia z ostatnich danych zegarka</string>
+    <string name="debug_menu_baseline_set">Punkt odniesienia ustalony z ostatnich 24 h, okres nauki zakończony</string>
+    <string name="debug_menu_baseline_not_enough">Za mało danych z zegarka z ostatnich 24 h (potrzeba ok. 30 min noszenia, zgoda „Dane z czujników” włączona)</string>
     <string name="debug_menu_catalog">Katalog komponentów</string>
     <string name="debug_menu_catalog_caption">Wszystkie komponenty systemu projektowego w każdym stanie</string>
     <string name="debug_catalog_title">Katalog komponentów</string>

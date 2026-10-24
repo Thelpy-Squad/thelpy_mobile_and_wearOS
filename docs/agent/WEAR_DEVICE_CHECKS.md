@@ -85,6 +85,9 @@ backend's or Prism's LAN address, e.g. `-Pthelpy.baseUrl=http://192.168.1.10:401
   another key: `adb uninstall pl.thelpy.app` first). Link code `K7M4QX`; on P07 (or later in P29) turn on "Dane z
   czujników", otherwise batches are acked and discarded.
 - Skipped P06? P29 → "Zegarek" → "Połącz zegarek" opens P06 again (D-083).
+- Moment chart the same day: wear the watch ≥ 30 min with collection on, then debug menu → "Punkt odniesienia z
+  ostatnich danych zegarka" (D-084). Mark a moment: P16 / P18 show the tension chart, the part after the moment fills
+  in with the next 5-minute bundles.
 - Pass: P06 / P29 show "Połączono: <model>"; batches arrive every ~5 min (W-006 / W-007). Fail: "Szukamy zegarka…"
   stays: check S-1, W-002 (`check-signing.sh` MATCH) and that only one phone app with `pl.thelpy.app` is installed.
 

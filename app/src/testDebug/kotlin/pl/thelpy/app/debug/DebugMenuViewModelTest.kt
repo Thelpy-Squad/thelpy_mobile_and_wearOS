@@ -19,6 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import pl.thelpy.app.R
 import pl.thelpy.core.common.WARSAW_ZONE
+import pl.thelpy.core.data.repository.BaselineShortcut
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.NotesRepository
 import pl.thelpy.core.data.repository.RatingRepository
@@ -67,8 +68,18 @@ internal class DebugMenuViewModelTest {
 
     @Inject lateinit var sessionRepository: SessionRepository
 
+    @Inject lateinit var baselineShortcut: BaselineShortcut
+
     private val viewModel by lazy {
-        DebugMenuViewModel(apiControls, sensorControls, debugClock, sampleData, momentRepository, sessionRepository)
+        DebugMenuViewModel(
+            apiControls,
+            sensorControls,
+            debugClock,
+            sampleData,
+            momentRepository,
+            sessionRepository,
+            baselineShortcut,
+        )
     }
 
     /** Thursday 2026-03-05 12:00 Europe/Warsaw. */
@@ -149,6 +160,16 @@ internal class DebugMenuViewModelTest {
             assertEquals(MomentSource.WATCH, moment.source)
             assertEquals(MomentStatus.TO_DESCRIBE, moment.status)
             assertTrue(Duration.between(thursdayNoon, moment.startedAt).abs() < Duration.ofMinutes(1))
+        }
+
+    @Test
+    fun baselineFromRecentDataWithoutWatchDataSaysSo() =
+        runTest {
+            // D-084: the success path is covered in :core:data (BaselineShortcutTest).
+            viewModel.effect.test(timeout = EFFECT_TIMEOUT) {
+                viewModel.onEvent(DebugMenuEvent.BaselineFromRecentData)
+                assertEquals(DebugMenuEffect.Message(R.string.debug_menu_baseline_not_enough), awaitItem())
+            }
         }
 
     @Test

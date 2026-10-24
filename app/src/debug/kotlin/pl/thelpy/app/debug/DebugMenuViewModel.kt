@@ -16,6 +16,8 @@ import kotlinx.coroutines.launch
 import pl.thelpy.app.R
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.nowInWarsaw
+import pl.thelpy.core.data.repository.BaselineShortcut
+import pl.thelpy.core.data.repository.BaselineShortcutResult
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.SessionRepository
 import pl.thelpy.core.model.MomentSource
@@ -96,6 +98,9 @@ internal sealed interface DebugMenuEvent {
 
     data object SeedSampleData : DebugMenuEvent
 
+    /** Baseline from the last 24 h of watch data, learning period ended (D-084): the moment chart shows at once. */
+    data object BaselineFromRecentData : DebugMenuEvent
+
     data object ClearData : DebugMenuEvent
 }
 
@@ -110,7 +115,7 @@ internal sealed interface DebugMenuEffect {
  * data goes through the `:core:data` repositories, so "Symuluj moment" and the seed behave like real app data.
  */
 @HiltViewModel
-@Suppress("TooManyFunctions") // One handler per debug action.
+@Suppress("TooManyFunctions", "LongParameterList") // One handler and one dependency per debug action.
 internal class DebugMenuViewModel
     @Inject
     constructor(
@@ -120,6 +125,7 @@ internal class DebugMenuViewModel
         private val sampleData: DebugSampleData,
         private val momentRepository: MomentRepository,
         private val sessionRepository: SessionRepository,
+        private val baselineShortcut: BaselineShortcut,
     ) : ViewModel() {
         private val busy = MutableStateFlow(false)
         private val effects = Channel<DebugMenuEffect>(Channel.BUFFERED)
@@ -171,6 +177,7 @@ internal class DebugMenuViewModel
                 DebugMenuEvent.ResetClock -> clock.reset()
                 DebugMenuEvent.SimulateMoment -> simulateMoment()
                 DebugMenuEvent.SeedSampleData -> runBusy(R.string.debug_menu_seeded) { sampleData.seed() }
+                DebugMenuEvent.BaselineFromRecentData -> baselineFromRecentData()
                 DebugMenuEvent.ClearData -> runBusy(R.string.debug_menu_cleared) { sessionRepository.deleteLocalData() }
             }
         }
@@ -182,15 +189,31 @@ internal class DebugMenuViewModel
             }
         }
 
+        private fun baselineFromRecentData() {
+            runBusy {
+                when (baselineShortcut.fromRecentData()) {
+                    is BaselineShortcutResult.Computed -> R.string.debug_menu_baseline_set
+                    BaselineShortcutResult.NotEnoughData -> R.string.debug_menu_baseline_not_enough
+                }
+            }
+        }
+
         private fun runBusy(
             @StringRes done: Int,
             block: suspend () -> Unit,
         ) {
+            runBusy {
+                block()
+                done
+            }
+        }
+
+        /** Runs [block] with the menu disabled and shows the message it returns. */
+        private fun runBusy(block: suspend () -> Int) {
             viewModelScope.launch {
                 busy.value = true
                 try {
-                    block()
-                    effects.send(DebugMenuEffect.Message(done))
+                    effects.send(DebugMenuEffect.Message(block()))
                 } finally {
                     busy.value = false
                 }

@@ -187,6 +187,7 @@ internal fun DataSection(
         listOf(
             R.string.debug_menu_simulate_moment to DebugMenuEvent.SimulateMoment,
             R.string.debug_menu_seed to DebugMenuEvent.SeedSampleData,
+            R.string.debug_menu_baseline to DebugMenuEvent.BaselineFromRecentData,
             R.string.debug_menu_clear to DebugMenuEvent.ClearData,
         ).forEach { (text, event) ->
             ThelpyButton(

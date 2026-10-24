@@ -4,6 +4,8 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import pl.thelpy.core.data.repository.BaselineShortcut
+import pl.thelpy.core.data.repository.DefaultBaselineShortcut
 import pl.thelpy.core.data.repository.DefaultLearningPeriodRepository
 import pl.thelpy.core.data.repository.LearningPeriodRepository
 
@@ -13,4 +15,7 @@ import pl.thelpy.core.data.repository.LearningPeriodRepository
 internal interface SensingModule {
     @Binds
     fun learningPeriodRepository(impl: DefaultLearningPeriodRepository): LearningPeriodRepository
+
+    @Binds
+    fun baselineShortcut(impl: DefaultBaselineShortcut): BaselineShortcut
 }
