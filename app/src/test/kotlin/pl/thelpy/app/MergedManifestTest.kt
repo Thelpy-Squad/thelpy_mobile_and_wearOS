@@ -75,8 +75,8 @@ class MergedManifestTest {
     @Test
     fun wearListenerAcceptsOnlyThelpyMessages() {
         val service = application.children("service").singleOrNull { it.android("name") == WEAR_LISTENER }
-        if (BuildConfig.FLAVOR != "remote") {
-            // The mock flavor never receives watch data (SPEC §10.1).
+        if (!hasRealWatch()) {
+            // The mock flavor never receives watch data (SPEC §10.1), unless built with -Pthelpy.realWatch (D-082).
             assertEquals(null, service)
             return
         }
@@ -127,10 +127,12 @@ class MergedManifestTest {
         assertTrue(fullBackup.children("include").isEmpty() && extraction.getElementsByTagName("include").length == 0)
     }
 
+    private fun hasRealWatch(): Boolean = BuildConfig.FLAVOR == "remote" || BuildConfig.REAL_WATCH
+
     private fun allowedExported(): Set<String> =
         buildSet {
             add(MAIN_ACTIVITY)
-            if (BuildConfig.FLAVOR == "remote") add(WEAR_LISTENER)
+            if (hasRealWatch()) add(WEAR_LISTENER)
             if (BuildConfig.DEBUG) addAll(DEBUG_ONLY_EXPORTED)
         }
 

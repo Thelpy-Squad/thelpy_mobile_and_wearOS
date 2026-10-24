@@ -19,6 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import pl.thelpy.app.debug.DebugSensorControls
 import pl.thelpy.app.debug.SensorSimulationState
+import pl.thelpy.app.mock.assumeSimulatedWatch
 import pl.thelpy.core.data.repository.SensorRepository
 import pl.thelpy.core.data.repository.WatchRepository
 import pl.thelpy.core.model.WatchConnection
@@ -41,6 +42,7 @@ internal class MockSensorControlsTest {
 
     @Before
     fun inject() {
+        assumeSimulatedWatch()
         hiltRule.inject()
     }
 

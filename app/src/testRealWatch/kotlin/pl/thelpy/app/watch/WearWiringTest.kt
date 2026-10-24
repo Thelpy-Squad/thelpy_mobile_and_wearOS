@@ -1,4 +1,4 @@
-package pl.thelpy.app.remote
+package pl.thelpy.app.watch
 
 import android.content.Context
 import android.content.Intent
@@ -26,7 +26,10 @@ import pl.thelpy.core.sensors.wear.WearSensorSource
 import pl.thelpy.core.sensors.wear.WearSensorSourceEntryPoint
 import javax.inject.Inject
 
-/** Remote flavor: watch data comes from the Data Layer listener (T-062, SPEC §10.1). */
+/**
+ * Real watch wiring (`src/realWatch`): watch data comes from the Data Layer listener (T-062, SPEC §10.1). Runs in the
+ * remote flavor and in mockDebug built with `-Pthelpy.realWatch=true` (D-082).
+ */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
 @Config(application = HiltTestApplication::class)

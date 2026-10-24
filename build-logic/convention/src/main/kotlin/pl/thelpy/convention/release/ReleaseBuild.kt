@@ -96,11 +96,22 @@ internal fun Project.configureReleaseBuild(android: ApplicationExtension) {
                     !set.startsWith("test") && !set.startsWith("androidTest") &&
                         (set == "debug" || set.endsWith("Debug") || otherFlavors.any(set::startsWith))
                 }
+            // Extra source dirs of another flavor (src/mockSimWatch, D-082) are not source set roots.
+            val otherFlavorDirs =
+                layout.projectDirectory
+                    .dir("src")
+                    .asFile
+                    .listFiles()
+                    .orEmpty()
+                    .filter { dir -> dir.isDirectory && otherFlavors.any(dir.name::startsWith) }
+                    .map { it.name }
             tasks.register<CheckR8OutputTask>("check${name}R8Output") {
                 group = "verification"
                 description = "Checks the classes R8 shipped in ${variant.name} (T-083)."
                 mappingFile.set(variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE))
-                forbiddenSources.from(forbiddenSourceSets.map { layout.projectDirectory.dir("src/$it") })
+                forbiddenSources.from(
+                    (forbiddenSourceSets + otherFlavorDirs).distinct().map { layout.projectDirectory.dir("src/$it") },
+                )
                 forbiddenClasses.set(FORBIDDEN_LIBRARY_CLASSES)
                 keptNamePatterns.set(KEPT_NAME_PATTERNS)
                 serializablePackagePrefix.set("pl.thelpy.")

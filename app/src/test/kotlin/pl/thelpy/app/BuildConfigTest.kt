@@ -1,6 +1,7 @@
 package pl.thelpy.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,7 +42,28 @@ class BuildConfigTest {
         assertTrue(BuildConfig.VERSION_CODE > 0)
     }
 
+    @Test
+    fun realWatchSwitchIsOffUnlessRequestedAndOnlyInMockDebug() {
+        // D-082: the Gradle build passes the parsed -Pthelpy.realWatch to unit tests; the gate runs without it, so this
+        // asserts REAL_WATCH == false in every variant the gate tests (mockDebug, remoteDebug, remoteReleaseCheck).
+        val requested = System.getProperty("thelpy.realWatch") == "true"
+        val mockDebug = BuildConfig.FLAVOR == "mock" && BuildConfig.BUILD_TYPE == "debug"
+        assertEquals(requested && mockDebug, BuildConfig.REAL_WATCH)
+        if (!mockDebug) assertFalse(BuildConfig.REAL_WATCH)
+    }
+
+    @Test
+    fun mockApplicationIdHasTheMockSuffixUnlessTheRealWatchIsOn() {
+        // The Data Layer pairs only apps with the same package: the real watch needs the watch app's pl.thelpy.app.
+        when {
+            BuildConfig.REAL_WATCH -> assertEquals(PHONE_APPLICATION_ID, BuildConfig.APPLICATION_ID)
+            BuildConfig.FLAVOR == "mock" -> assertEquals("$PHONE_APPLICATION_ID.mock", BuildConfig.APPLICATION_ID)
+            else -> assertEquals(PHONE_APPLICATION_ID, BuildConfig.APPLICATION_ID)
+        }
+    }
+
     private companion object {
+        const val PHONE_APPLICATION_ID = "pl.thelpy.app"
         const val MOCK_BASE_URL = "https://mock.thelpy.local/"
         const val RELEASE_CHECK = "releaseCheck"
         const val RELEASE_CHECK_BASE_URL = "https://example.invalid/"

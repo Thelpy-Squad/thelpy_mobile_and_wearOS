@@ -33,6 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import pl.thelpy.app.MainActivity
+import pl.thelpy.app.mock.assumeSimulatedWatch
 import pl.thelpy.core.data.repository.SessionRepository
 import pl.thelpy.core.data.repository.SettingsRepository
 import pl.thelpy.core.model.Consents
@@ -71,6 +72,7 @@ internal class OnboardingFlowTest {
 
     @Test
     fun personaCodeLinksAndShowsTherapistWithFourWidgets() {
+        assumeSimulatedWatch() // the watch step needs the simulator
         launch().use {
             await(hasText("Zaczynamy") and hasClickAction())
             composeRule.onNode(hasText("Zaczynamy") and hasClickAction()).performClick()
@@ -124,6 +126,7 @@ internal class OnboardingFlowTest {
 
     @Test
     fun linkedWithoutCompletedOnboardingResumesAtTheWatchStep() {
+        assumeSimulatedWatch() // the watch step needs the simulator
         runBlocking { sessionRepository.link("K7M4QX").getOrThrow() }
 
         launch().use {

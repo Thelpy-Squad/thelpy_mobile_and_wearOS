@@ -53,7 +53,8 @@ internal sealed interface SensorSimulationState {
 
 /**
  * The debug menu's view of the simulated watch (SPEC §10.2, T-035a). Implemented in the mock flavor over
- * `SimulatedSensorSource`; the remote flavor has a real watch and a no-op ([available] = `false`).
+ * `SimulatedSensorSource`; the real watch (remote flavor, mockDebug with `-Pthelpy.realWatch=true`, D-082) has a
+ * no-op ([available] = `false`).
  */
 internal interface DebugSensorControls {
     val available: Boolean

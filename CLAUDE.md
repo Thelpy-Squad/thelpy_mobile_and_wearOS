@@ -56,6 +56,7 @@ If SPEC and PLAN disagree, SPEC wins and you log the conflict in DECISIONS.md.
 ./scripts/verify.sh --fast     # inner loop: spotless + unit tests of changed modules
 ./gradlew assembleMockDebug    # app on mock data (default dev target)
 ./gradlew assembleRemoteDebug  # app against BASE_URL (Prism or backend)
+./gradlew :app:installMockDebug -Pthelpy.realWatch=true   # mock backend + real watch (debug only, D-082)
 ./gradlew recordRoborazziDebug recordRoborazziMockDebug   # re-record screenshots after an intended UI change
 ./gradlew :core:network:openApiGenerate   # regenerate DTOs from the contract
 ./gradlew :wear:assembleSimDebug       # watch app on synthetic sensors (the gate's watch variant)

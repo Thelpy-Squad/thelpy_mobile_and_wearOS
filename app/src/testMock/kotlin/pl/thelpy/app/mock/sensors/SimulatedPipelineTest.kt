@@ -15,6 +15,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import pl.thelpy.app.mock.assumeSimulatedWatch
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.SensorRepository
@@ -72,6 +73,7 @@ internal class SimulatedPipelineTest {
 
     @Before
     fun inject() {
+        assumeSimulatedWatch()
         hiltRule.inject()
         // P07 "Dane z czujników": ingestion needs it (T-072); the test without it turns it off again.
         runBlocking { settingsRepository.update { it.copy(consents = it.consents.copy(sensorData = true)) } }

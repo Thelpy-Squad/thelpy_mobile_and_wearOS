@@ -41,6 +41,7 @@ import pl.thelpy.app.MainActivity
 import pl.thelpy.app.debug.ForcedError
 import pl.thelpy.app.mock.MockScenario
 import pl.thelpy.app.mock.MockSettings
+import pl.thelpy.app.mock.assumeSimulatedWatch
 import pl.thelpy.app.mock.sensors.SensorScenario
 import pl.thelpy.app.mock.sensors.SimulatedSensorSource
 import pl.thelpy.app.mock.sensors.SimulationPace
@@ -117,6 +118,7 @@ internal class PocFlowsTest {
 
     @Test
     fun linkingWithThePersonaCodeOpensDzisDrivenByTheConfig() {
+        assumeSimulatedWatch() // the watch step needs the simulator
         launch().use {
             linkThroughOnboarding()
 
@@ -132,6 +134,7 @@ internal class PocFlowsTest {
 
     @Test
     fun singleWidgetScenarioLinksToDzisWithoutTabs() {
+        assumeSimulatedWatch() // the watch step needs the simulator
         mockSettings.setScenario(MockScenario.SINGLE_WIDGET.id)
         launch().use {
             linkThroughOnboarding()

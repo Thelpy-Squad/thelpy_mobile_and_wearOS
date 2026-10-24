@@ -38,7 +38,8 @@ private const val ACCELERATED_BATCH_DELAY_MS = 50L
 /**
  * The mock flavor's watch (SPEC §10.2): plays a [SensorScenario] and hands every batch to [SensorBatchSink], exactly
  * like `WearSensorSource` does with real watch messages, so the whole pipeline (windows → `StressDetector` → moment)
- * runs on simulated data. The mock flavor never receives real watch data (different applicationId, SPEC §10.1).
+ * runs on simulated data. The default mock flavor never receives real watch data (different applicationId, SPEC §10.1);
+ * only mockDebug built with `-Pthelpy.realWatch=true` binds the real watch instead (D-082).
  */
 @Singleton
 internal class SimulatedSensorSource

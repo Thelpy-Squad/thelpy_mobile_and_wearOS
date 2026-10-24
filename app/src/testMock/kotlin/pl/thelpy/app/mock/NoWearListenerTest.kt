@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.HiltTestApplication
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -14,10 +15,16 @@ import org.robolectric.annotation.Config
 /**
  * The mock flavor (`pl.thelpy.app.mock`) can never pair with the watch app (SPEC §10.1), so it declares no Data Layer
  * listener (T-062) and no Data Layer capability (W-004): no exported component beyond `MainActivity` (SPEC §12).
+ * Skipped only in mockDebug built with `-Pthelpy.realWatch=true` (D-082), where `WearWiringTest` runs instead.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = HiltTestApplication::class)
 internal class NoWearListenerTest {
+    @Before
+    fun simulatedWatchOnly() {
+        assumeSimulatedWatch()
+    }
+
     @Test
     fun noServiceReceivesWatchMessages() {
         val context: Context = ApplicationProvider.getApplicationContext()
