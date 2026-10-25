@@ -181,7 +181,7 @@ private class SignalGenerator(
         const val STRESS_EDA_RISE = 0.6
 
         const val REST_MOTION_VARIANCE = 0.01
-        const val ACTIVE_MOTION_VARIANCE = 10.0 // walking on a real watch (D-087), above the rest threshold
+        const val ACTIVE_MOTION_VARIANCE = 30.0 // sport (D-088), above the motion threshold 10
         const val MOTION_NOISE = 0.005
 
         val RAMP: Duration = Duration.ofSeconds(30)

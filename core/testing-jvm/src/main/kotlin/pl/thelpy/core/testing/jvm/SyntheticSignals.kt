@@ -267,8 +267,8 @@ public class SyntheticSignalBuilder internal constructor() {
         public const val DEFAULT_STRESS_JITTER_FACTOR: Double = 0.3
         public const val DEFAULT_EDA_RISE: Float = 1.0f
 
-        /** Walking on the first Galaxy Watch 8 recording (median ≈ 10 (m/s²)², D-087), above the rest threshold. */
-        public const val DEFAULT_ACTIVE_VARIANCE: Float = 10f
+        /** Sport (D-088): well above the motion threshold 10, which an ordinary walk stays under. */
+        public const val DEFAULT_ACTIVE_VARIANCE: Float = 30f
         private const val MAX_IBI_DROP = 0.5
         private const val MIN_BASE_IBI_MS = 300
         private const val MAX_BASE_IBI_MS = 2000
