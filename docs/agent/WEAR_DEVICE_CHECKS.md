@@ -198,6 +198,11 @@ Watch side of the same check: `./scripts/wear-device.sh logs 'PhoneLink|Outbox|A
 **5-minute seated test.** Collection on, sit still for 5 minutes, phone nearby.
 - Pass: about 75 IBIs, about 60 EDA values and about 60 motion samples per 60 s batch; at rest the accelerometer magnitude is about 9.8 m/s² and motion variance below 0.05 (check the conversion factor, D-068); 5 batches reach the phone at the 5-minute mark.
 
+**Screen-off delivery (D-085).** Collection on, `adb -s <watch> logcat -c`, `adb -s <watch> shell input keyevent
+KEYCODE_SLEEP`, wait 3 min, `adb -s <watch> logcat -d | grep "Data received from Tracker"`.
+- Pass: every ~12 s one accelerometer list plus heart rate and EDA lists of ~12 points each. Fail: only accelerometer
+  lists until the screen turns on (then one ~35-point list): the flush is not working and data is lost.
+
 **1 h with the screen off.** Collection on, screen off, phone nearby.
 - Pass: batches keep arriving every 5 minutes with no gap longer than 2 minutes in the IBI timestamps; if there are gaps, note whether the watchdog restarted the tracker (debug status / logs).
 

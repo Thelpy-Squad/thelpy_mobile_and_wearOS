@@ -1,6 +1,7 @@
 package pl.thelpy.wear.sensing
 
 import android.content.Context
+import android.os.SystemClock
 import com.samsung.android.service.health.tracking.ConnectionListener
 import com.samsung.android.service.health.tracking.HealthTracker
 import com.samsung.android.service.health.tracking.HealthTrackerException
@@ -9,6 +10,7 @@ import com.samsung.android.service.health.tracking.data.DataPoint
 import com.samsung.android.service.health.tracking.data.HealthTrackerType
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlin.coroutines.resume
 
@@ -20,6 +22,10 @@ import kotlin.coroutines.resume
  * [TrackerProblem.DEVELOPER_MODE]. Called on the main thread ([ManagedTrackers]' backend context). Verified only by
  * compilation on the JVM: WEAR_DEVICE_CHECKS has the on-watch checks. Logs nothing; problems show in
  * [SensorTrackers.health].
+ *
+ * With the screen off the SDK buffers heart rate and EDA and keeps only ~35 points (D-085): every accelerometer
+ * delivery (~12 s, also in deep sleep) flushes the other trackers, at most once per
+ * [TrackerFlushThrottle.FLUSH_INTERVAL].
  */
 internal class SamsungTrackerBackend
     @Inject
@@ -28,7 +34,8 @@ internal class SamsungTrackerBackend
     ) : TrackerBackend {
         private val appContext = context.applicationContext
         private var service: HealthTrackingService? = null
-        private val trackers = mutableMapOf<TrackerKind, HealthTracker>()
+        private val trackers = ConcurrentHashMap<TrackerKind, HealthTracker>()
+        private val flushThrottle = TrackerFlushThrottle()
 
         override suspend fun connect(onConnectionLost: () -> Unit): BackendConnection =
             suspendCancellableCoroutine { continuation ->
@@ -88,6 +95,7 @@ internal class SamsungTrackerBackend
                 object : HealthTracker.TrackerEventListener {
                     override fun onDataReceived(points: List<DataPoint>) {
                         events.onReadings(SamsungDataPoints.readings(kind, points))
+                        if (kind == TrackerKind.ACCELEROMETER) flushBuffered()
                     }
 
                     override fun onFlushCompleted() = Unit
@@ -105,8 +113,25 @@ internal class SamsungTrackerBackend
 
         override fun disconnect() {
             trackers.clear()
+            flushThrottle.reset()
             service?.disconnectService()
             service = null
+        }
+
+        /** Heart rate and EDA deliver what they buffered while the screen is off (D-085). */
+        private fun flushBuffered() {
+            if (!flushThrottle.shouldFlush(SystemClock.elapsedRealtime())) return
+            trackers.forEach { (kind, tracker) ->
+                if (kind != TrackerKind.ACCELEROMETER) {
+                    try {
+                        tracker.flush()
+                    } catch (
+                        @Suppress("SwallowedException") e: IllegalStateException,
+                    ) {
+                        // Disconnected meanwhile; the watchdog reconnects.
+                    }
+                }
+            }
         }
 
         private fun supportedKinds(service: HealthTrackingService): Set<TrackerKind> {
