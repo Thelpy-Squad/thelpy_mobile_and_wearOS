@@ -24,11 +24,14 @@ public data class SignalPipelineParams(
     /** Minimum share of the window covered by accepted beats (sum of accepted intervals / window length). */
     val minAcceptedRatio: Double = 0.7,
     /**
-     * Maximum accelerometer variance (as sent by the watch, (m/s²)², the window's largest one-second value) for a
-     * window to count. 20.0 (D-091): ordinary activity including walks passes, only sport is excluded (per-second
-     * motion on the Galaxy Watch 8 by day: median 0.01, 99th percentile ≈ 17).
+     * Maximum window motion for a window to count: the [motionPercentile] of its one-second accelerometer variances
+     * (as sent by the watch, (m/s²)²). 10.0 with the 90th percentile (D-093): ordinary activity including walks passes,
+     * a window with more than ~6 s of strong movement (sport) does not (per-second motion on the Galaxy Watch 8 by day:
+     * median 0.01, 99th percentile ≈ 17).
      */
-    val motionThreshold: Double = 20.0,
+    val motionThreshold: Double = 10.0,
+    /** Percentile of the per-second motion values that stands for the window (0.9: robust to a few sharp seconds). */
+    val motionPercentile: Double = 0.9,
 ) {
     init {
         require(minIbiMs in 1..maxIbiMs) { "minIbiMs must be in 1..maxIbiMs" }
@@ -39,6 +42,7 @@ public data class SignalPipelineParams(
         require(windowLength >= windowStep) { "windowLength must be >= windowStep" }
         require(minAcceptedRatio in 0.0..1.0) { "minAcceptedRatio must be in 0..1" }
         require(motionThreshold >= 0.0) { "motionThreshold must be >= 0" }
+        require(motionPercentile > 0.0 && motionPercentile <= 1.0) { "motionPercentile must be in (0, 1]" }
     }
 
     public companion object {

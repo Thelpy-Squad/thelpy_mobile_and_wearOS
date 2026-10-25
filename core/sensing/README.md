@@ -94,7 +94,7 @@ the phone (CLAUDE.md); release builds contain no export code, activity or provid
 | `rmssd` | decimal (ms) or empty | RMSSD of the accepted inter-beat intervals |
 | `mean_hr` | decimal (bpm) or empty | mean heart rate of the accepted beats |
 | `eda_level` | decimal or empty | median EDA level; empty when the watch sent no EDA |
-| `motion` | decimal or empty | maximum accelerometer variance in the window |
+| `motion` | decimal or empty | 90th percentile of the per-second accelerometer variances in the window (D-093) |
 | `valid` | `true` / `false` | enough clean beats and no significant motion |
 
 Rows are sorted by `window_start` (oldest first), the decimal separator is always `.`, an empty cell means `null`.

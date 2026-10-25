@@ -132,6 +132,25 @@ class SignalPipelineTest {
     }
 
     @Test
+    fun windowMotion_is90thPercentile_soAFewSharpSecondsDoNotRejectTheMinute() {
+        // D-093: 60 one-second values; 6 sharp seconds (10 %) stay above the 90th percentile, 7 do not.
+        val beats = beatsFor(Duration.ofSeconds(60))
+
+        fun motionWithSharpSeconds(sharp: Int) =
+            (0L until 60L).map { MotionSample(start.plusSeconds(it), if (it < sharp) 50f else 0.01f) }
+
+        val sixSharp =
+            pipeline.windows(beats, emptyList(), motionWithSharpSeconds(6), start, start.plusSeconds(60)).single()
+        val sevenSharp =
+            pipeline.windows(beats, emptyList(), motionWithSharpSeconds(7), start, start.plusSeconds(60)).single()
+
+        assertEquals(0.01, checkNotNull(sixSharp.motion), 1e-6)
+        assertTrue(sixSharp.valid)
+        assertEquals(50.0, checkNotNull(sevenSharp.motion), 1e-6)
+        assertFalse(sevenSharp.valid)
+    }
+
+    @Test
     fun noMotionData_windowInvalid() {
         val beats = beatsFor(Duration.ofSeconds(60))
         val window = pipeline.windows(beats, emptyList(), emptyList(), start, start.plusSeconds(60)).single()

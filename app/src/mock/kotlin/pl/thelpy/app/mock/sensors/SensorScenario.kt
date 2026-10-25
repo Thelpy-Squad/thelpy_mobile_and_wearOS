@@ -181,7 +181,7 @@ private class SignalGenerator(
         const val STRESS_EDA_RISE = 0.6
 
         const val REST_MOTION_VARIANCE = 0.01
-        const val ACTIVE_MOTION_VARIANCE = 60.0 // sport (D-089), above the motion threshold 20
+        const val ACTIVE_MOTION_VARIANCE = 60.0 // sport (D-089, D-093), above the motion threshold 10
         const val MOTION_NOISE = 0.005
 
         val RAMP: Duration = Duration.ofSeconds(30)

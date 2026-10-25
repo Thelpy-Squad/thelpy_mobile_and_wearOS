@@ -18,7 +18,9 @@ import kotlin.math.sqrt
  * Per window:
  * - `rmssd`: RMS of successive differences of consecutive accepted beats in the window (`null` with < 2 beats),
  * - `meanHr`: `60 000 / mean accepted interval` in bpm (`null` without accepted beats),
- * - `motion`: maximum motion variance, `edaLevel`: median EDA (each `null` without samples),
+ * - `motion`: [SignalPipelineParams.motionPercentile] (90th) percentile of the per-second motion variances, so a few
+ *   seconds of a sharp movement do not reject the whole minute (D-093); `edaLevel`: median EDA (each `null` without
+ *   samples),
  * - `valid`: accepted beats cover ≥ `minAcceptedRatio` of the window, `rmssd` exists and
  *   `motion ≤ motionThreshold` (a window without motion data is not valid: rest cannot be confirmed).
  */
@@ -124,8 +126,13 @@ public class SignalPipeline(
 
         val motionLo = lowerBound(motionTs, start)
         val motionHi = lowerBound(motionTs, start + lengthMillis)
-        var motion: Double? = null
-        for (i in motionLo until motionHi) motion = maxOf(motion ?: motionValues[i], motionValues[i])
+        val motionCount = motionHi - motionLo
+        val motion =
+            if (motionCount == 0) {
+                null
+            } else {
+                Stats.percentileInPlace(motionValues.copyOfRange(motionLo, motionHi), params.motionPercentile)
+            }
 
         val edaLevel = if (edaCount > 0) Stats.medianInPlace(eda, edaCount) else null
         val valid =
