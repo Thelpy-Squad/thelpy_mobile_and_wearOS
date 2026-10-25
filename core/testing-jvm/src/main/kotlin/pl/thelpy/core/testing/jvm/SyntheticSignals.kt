@@ -267,7 +267,7 @@ public class SyntheticSignalBuilder internal constructor() {
         public const val DEFAULT_STRESS_JITTER_FACTOR: Double = 0.3
         public const val DEFAULT_EDA_RISE: Float = 1.0f
 
-        /** Sport (D-089): well above the motion threshold 30, which ordinary activity stays under. */
+        /** Sport (D-089, D-091): well above the motion threshold 20, which ordinary activity stays under. */
         public const val DEFAULT_ACTIVE_VARIANCE: Float = 60f
         private const val MAX_IBI_DROP = 0.5
         private const val MIN_BASE_IBI_MS = 300
