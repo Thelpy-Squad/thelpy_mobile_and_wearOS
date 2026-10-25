@@ -90,6 +90,11 @@ internal class MainActivityTest {
             .denyPermissions("android.permission.ACTIVITY_RECOGNITION")
 
         ActivityScenario.launch(MainActivity::class.java).use {
+            // Under a loaded gate the status screen may not be composed yet.
+            compose.waitUntil(timeoutMillis = WAIT_MILLIS) {
+                shadowOf(Looper.getMainLooper()).idle()
+                runCatching { compose.onNodeWithText("Zbieraj dane").assertExists() }.isSuccess
+            }
             compose.onNodeWithText("Zbieraj dane").performClick()
             compose.waitUntil(timeoutMillis = WAIT_MILLIS) {
                 shadowOf(Looper.getMainLooper()).idle()
