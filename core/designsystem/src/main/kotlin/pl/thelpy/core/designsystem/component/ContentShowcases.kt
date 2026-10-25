@@ -237,6 +237,14 @@ internal val TensionChartSamples: List<ShowcaseSample> =
         ShowcaseSample("tension_chart_axis", "Axis and marker") {
             TensionChart(series = SampleTensionSeries, markerIndex = 15, timeLabel = "14:32")
         },
+        ShowcaseSample("tension_chart_muted", "Muted minutes (wrist moved)") {
+            TensionChart(
+                series = SampleTensionSeries,
+                muted = SampleMutedTension,
+                markerIndex = 15,
+                timeLabel = "14:32",
+            )
+        },
         ShowcaseSample("tension_chart_compact", "Compact (no axis)") {
             TensionChart(series = SampleTensionSeries, markerIndex = 15, showAxis = false)
         },

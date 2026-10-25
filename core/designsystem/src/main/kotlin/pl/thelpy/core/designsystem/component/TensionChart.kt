@@ -38,6 +38,8 @@ import pl.thelpy.core.designsystem.theme.ThelpyTheme
  * Screen readers get one content description that summarises the data in words (before / at / after the moment).
  *
  * @param series tension values in `0..1` (values outside are clamped), oldest first; the window spans −15…+15 min.
+ * @param muted per value: `true` draws that bar in `outline` instead of the tension scale (a less certain reading, e.g.
+ *   the wrist moved; D-086). Shorter than [series] or empty = nothing muted.
  * @param markerIndex index of the moment in [series]; `null` draws no marker (the summary then uses the middle).
  * @param showAxis shows the "−15 min · moment · +15 min" axis and the taller chart; `false` = compact (cards).
  * @param timeLabel time of the moment (e.g. "14:32"), shown in the axis center and read in the description.
@@ -46,6 +48,7 @@ import pl.thelpy.core.designsystem.theme.ThelpyTheme
 public fun TensionChart(
     series: List<Float>,
     modifier: Modifier = Modifier,
+    muted: List<Boolean> = emptyList(),
     markerIndex: Int? = null,
     showAxis: Boolean = true,
     timeLabel: String? = null,
@@ -59,7 +62,7 @@ public fun TensionChart(
                     .fillMaxWidth()
                     .height(if (showAxis) ChartHeight else CompactChartHeight),
         ) {
-            drawTension(series = series, markerIndex = markerIndex, colors = colors)
+            drawTension(series = series, muted = muted, markerIndex = markerIndex, colors = colors)
         }
         if (showAxis) {
             TensionAxis(timeLabel = timeLabel)
@@ -178,6 +181,7 @@ private fun tensionLevelLabel(level: TensionLevel?): String =
 
 private fun DrawScope.drawTension(
     series: List<Float>,
+    muted: List<Boolean>,
     markerIndex: Int?,
     colors: ThelpyColors,
 ) {
@@ -204,7 +208,7 @@ private fun DrawScope.drawTension(
             val left = index * (barWidth + gap)
             val top = size.height - baselineWidth - barHeight
             drawRoundRect(
-                color = tensionColor(value, colors),
+                color = if (muted.getOrElse(index) { false }) colors.outline else tensionColor(value, colors),
                 topLeft = Offset(left, top),
                 size = Size(barWidth, barHeight),
                 cornerRadius = CornerRadius(radius, radius),
@@ -288,6 +292,9 @@ internal val SampleTensionSeries: List<Float> =
         0.22f,
     )
 
+/** The wrist moved for 8 minutes after the moment: those bars are muted. */
+internal val SampleMutedTension: List<Boolean> = List(SampleTensionSeries.size) { it in 16..23 }
+
 @Preview(name = "light")
 @Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Preview(name = "font 2x", fontScale = 2f)
@@ -296,5 +303,6 @@ private fun TensionChartPreview() {
     ThelpyPreviewBackdrop {
         TensionChart(series = SampleTensionSeries, markerIndex = 15, timeLabel = "14:32")
         TensionChart(series = SampleTensionSeries, markerIndex = 15, showAxis = false)
+        TensionChart(series = SampleTensionSeries, muted = SampleMutedTension, markerIndex = 15, timeLabel = "14:32")
     }
 }

@@ -46,6 +46,9 @@ class MomentsScreenshotTest {
     fun p18_detail_not_described() = detail("p18_detail_not_described", MomentDetailPreviewData.notDescribed)
 
     @Test
+    fun p18_detail_movement() = detail("p18_detail_movement", MomentDetailPreviewData.describedWithMovement)
+
+    @Test
     fun p16_describe_therapy_ended() = describe("p16_describe_therapy_ended", DescribeMomentPreviewData.readOnly)
 
     @Test

@@ -26,6 +26,7 @@ import pl.thelpy.core.data.repository.SensorRepository
 import pl.thelpy.core.data.repository.TakeToSession
 import pl.thelpy.core.model.Moment
 import pl.thelpy.core.model.TherapyStatus
+import pl.thelpy.feature.moments.common.MomentTension
 import pl.thelpy.feature.moments.common.observeTension
 import pl.thelpy.feature.moments.describe.DescribeMomentUiState.Content
 import java.time.Clock
@@ -58,7 +59,7 @@ internal class DescribeMomentViewModel
         private val moment: Flow<Moment?> =
             if (momentId.isEmpty()) flowOf(null) else momentRepository.observeMoment(momentId)
 
-        private val tension: Flow<List<Float>?> = sensorRepository.observeTension(moment.map { it?.startedAt })
+        private val tension: Flow<MomentTension?> = sensorRepository.observeTension(moment.map { it?.startedAt })
 
         /** P32: after the therapy ended the moment can only be read (T-074). */
         private val readOnly: Flow<Boolean> =

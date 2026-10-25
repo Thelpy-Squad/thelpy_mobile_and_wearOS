@@ -39,9 +39,10 @@ class TensionSeriesTest {
             calmMinutes().map {
                 if (it.windowStart == startedAt) it.copy(rmssd = 20.0, meanHr = 86.0) else it
             }
-        val series = TensionSeries.build(windows, baseline, startedAt)
-        requireNotNull(series)
+        val tension = requireNotNull(TensionSeries.build(windows, baseline, startedAt))
+        val series = tension.values
         assertEquals(TensionSeries.BUCKETS, series.size)
+        assertTrue(tension.muted.none { it })
         // Score 0 → (0 − (−1)) / 3.5.
         assertEquals(1f / 3.5f, series.first(), 0.001f)
         // rmssd 4 MAD below, HR 4 MAD above → clamped at 1.
@@ -50,17 +51,41 @@ class TensionSeriesTest {
     }
 
     @Test
-    fun invalidAndOutOfRangeWindows_areIgnored_andGapsTakeTheNearestValue() {
+    fun outOfRangeWindows_areIgnored_andGapsTakeTheNearestValue() {
         val windows =
             (5L until 20L).map { window(it, rmssd = 40.0 - it) } +
-                window(25, rmssd = 0.0, valid = false) +
                 window(-1, rmssd = 0.0) +
                 window(TensionSeries.BUCKETS.toLong(), rmssd = 0.0)
-        val series = requireNotNull(TensionSeries.build(windows, baseline, startedAt))
-        // Leading gap takes the first value, trailing gap the last one; the invalid window changes nothing.
+        val series = requireNotNull(TensionSeries.build(windows, baseline, startedAt)).values
+        // Leading gap takes the first value, trailing gap the last one.
         assertEquals(series[5], series[0], 0f)
         assertEquals(series[19], series[29], 0f)
         assertTrue(series[19] > series[5])
+    }
+
+    @Test
+    fun rejectedWindows_fillTheirMinutesMuted_butNeverOverrideValidOnes() {
+        // D-086: minutes 0..9 valid and calm; 10..19 only rejected (wrist moved) and tense; minute 5 also has a
+        // rejected tense window, which must not change the valid value.
+        val windows =
+            (0L until 10L).map { window(it) } +
+                (10L until 20L).map { window(it, rmssd = 20.0, meanHr = 86.0, valid = false) } +
+                window(5, rmssd = 20.0, meanHr = 86.0, valid = false)
+        val tension = requireNotNull(TensionSeries.build(windows, baseline, startedAt))
+
+        assertEquals(List(10) { false } + List(10) { true } + List(10) { true }, tension.muted)
+        assertEquals(tension.values[0], tension.values[5], 0f)
+        assertEquals(1f, tension.values[15], 0.001f)
+        // The trailing gap takes minute 19's value and mark.
+        assertEquals(tension.values[19], tension.values[29], 0f)
+        assertTrue(tension.anyMuted)
+    }
+
+    @Test
+    fun onlyRejectedWindows_stillGiveAChart_allMuted() {
+        val windows = (0L until TensionSeries.BUCKETS).map { window(it, valid = false) }
+        val tension = requireNotNull(TensionSeries.build(windows, baseline, startedAt))
+        assertTrue(tension.muted.all { it })
     }
 
     @Test
@@ -69,7 +94,7 @@ class TensionSeriesTest {
         val windows =
             calmMinutes() +
                 SensorWindow(start.plusSeconds(30), rmssd = 40.0, meanHr = 77.0, null, 0.1, valid = true)
-        val series = requireNotNull(TensionSeries.build(windows, baseline, startedAt))
+        val series = requireNotNull(TensionSeries.build(windows, baseline, startedAt)).values
         // Minute 0: scores 0 and (0 + 1.75) / 2 → mean 0.4375.
         assertEquals((0.4375f + 1f) / 3.5f, series[0], 0.001f)
     }

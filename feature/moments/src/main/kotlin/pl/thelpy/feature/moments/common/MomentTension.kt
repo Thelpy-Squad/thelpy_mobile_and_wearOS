@@ -14,7 +14,7 @@ import java.time.Instant
  * moment, without a baseline or with too little watch data ([TensionSeries.build]). Local data only.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal fun SensorRepository.observeTension(startedAt: Flow<Instant?>): Flow<List<Float>?> =
+internal fun SensorRepository.observeTension(startedAt: Flow<Instant?>): Flow<MomentTension?> =
     startedAt
         .distinctUntilChanged()
         .flatMapLatest { start ->

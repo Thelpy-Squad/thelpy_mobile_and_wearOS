@@ -132,7 +132,7 @@ class DescribeMomentViewModelTest {
             viewModel().uiState.test {
                 val tension = (awaitState() as Content).tension
                 assertNotNull(tension)
-                assertEquals(TensionSeries.BUCKETS, tension?.size)
+                assertEquals(TensionSeries.BUCKETS, tension?.values?.size)
             }
         }
 

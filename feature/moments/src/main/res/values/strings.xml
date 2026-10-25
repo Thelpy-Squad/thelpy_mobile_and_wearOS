@@ -32,6 +32,7 @@
 
     <!-- P16 Opis momentu -->
     <string name="moments_describe_no_data">Zegarek nie zapisał danych z tej chwili.</string>
+    <string name="moments_tension_muted_hint">Szare słupki: ręka była wtedy w ruchu, więc odczyt jest mniej pewny.</string>
     <string name="moments_describe_what_happened">Co się działo?</string>
     <string name="moments_describe_feelings">Co było obecne?</string>
     <string name="moments_describe_save">Zapisz</string>

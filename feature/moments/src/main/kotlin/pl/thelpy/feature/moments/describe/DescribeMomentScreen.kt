@@ -52,6 +52,8 @@ import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.core.model.Feelings
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.feature.moments.R
+import pl.thelpy.feature.moments.common.MomentTension
+import pl.thelpy.feature.moments.common.MomentTensionChart
 import pl.thelpy.feature.moments.common.TensionSeries
 import pl.thelpy.feature.moments.common.dayTimeLabel
 import pl.thelpy.feature.moments.common.feelingLabel
@@ -197,12 +199,7 @@ private fun DescribeMomentContent(
     ) {
         MomentHeader(state = state)
         if (state.tension != null) {
-            TensionChart(
-                series = state.tension,
-                markerIndex = TensionSeries.MARKER_INDEX,
-                showAxis = true,
-                timeLabel = formatTime(state.time),
-            )
+            MomentTensionChart(tension = state.tension, timeLabel = formatTime(state.time))
         } else {
             Text(
                 text = stringResource(R.string.moments_describe_no_data),
@@ -272,12 +269,7 @@ private fun ReadOnlyMomentContent(
         ThelpyBanner(text = stringResource(R.string.moments_therapy_ended), tone = BannerTone.Neutral)
         MomentHeader(state = state)
         if (state.tension != null) {
-            TensionChart(
-                series = state.tension,
-                markerIndex = TensionSeries.MARKER_INDEX,
-                showAxis = true,
-                timeLabel = formatTime(state.time),
-            )
+            MomentTensionChart(tension = state.tension, timeLabel = formatTime(state.time))
         }
         ReadOnlySection(
             title = stringResource(R.string.moments_describe_what_happened),
@@ -382,11 +374,15 @@ internal object DescribeMomentPreviewData {
     val today: LocalDate = LocalDate.of(2026, 3, 2)
 
     /** Rises before the moment, settles after it (30 minutes, one value per minute). */
-    val tension: List<Float> =
-        List(TensionSeries.BUCKETS) { index ->
-            val distance = kotlin.math.abs(index - TensionSeries.MARKER_INDEX)
-            (0.85f - distance * 0.05f).coerceIn(0.15f, 1f)
-        }
+    val tension: MomentTension =
+        MomentTension(
+            values =
+                List(TensionSeries.BUCKETS) { index ->
+                    val distance = kotlin.math.abs(index - TensionSeries.MARKER_INDEX)
+                    (0.85f - distance * 0.05f).coerceIn(0.15f, 1f)
+                },
+            muted = List(TensionSeries.BUCKETS) { false },
+        )
 
     val empty: Content =
         Content(

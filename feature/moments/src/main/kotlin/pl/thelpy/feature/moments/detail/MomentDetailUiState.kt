@@ -1,6 +1,7 @@
 package pl.thelpy.feature.moments.detail
 
 import pl.thelpy.core.model.MomentSource
+import pl.thelpy.feature.moments.common.MomentTension
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -24,7 +25,7 @@ internal sealed interface MomentDetailUiState {
         val time: LocalTime,
         val today: LocalDate,
         val source: MomentSource,
-        val tension: List<Float>?,
+        val tension: MomentTension?,
         val description: String?,
         val feelings: Set<String>,
         val takeToSession: Boolean,
