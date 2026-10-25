@@ -25,10 +25,11 @@ public data class SignalPipelineParams(
     val minAcceptedRatio: Double = 0.7,
     /**
      * Maximum accelerometer variance (as sent by the watch, (m/s²)², the window's largest one-second value) for a
-     * window to count. 10.0 (D-088): an ordinary walk passes (median ≈ 10 on the first Galaxy Watch 8 recording),
-     * only sport is excluded; between 4.3 and 10 some windows carry artefacts (D-087).
+     * window to count. 30.0 (D-089): the Galaxy Watch 8 motion value is very sensitive, ordinary activity including
+     * walks passes (awake median ≈ 6–10, 75th percentile ≈ 17–31 on the first recordings), only sport is excluded;
+     * windows above ≈ 4 sometimes carry artefacts (D-087).
      */
-    val motionThreshold: Double = 10.0,
+    val motionThreshold: Double = 30.0,
 ) {
     init {
         require(minIbiMs in 1..maxIbiMs) { "minIbiMs must be in 1..maxIbiMs" }
