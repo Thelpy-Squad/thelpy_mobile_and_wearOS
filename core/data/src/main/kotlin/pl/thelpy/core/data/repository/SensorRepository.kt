@@ -19,8 +19,11 @@ import pl.thelpy.core.database.dao.SensorSampleDao
 import pl.thelpy.core.database.dao.SensorWindowDao
 import pl.thelpy.core.database.model.SensorBatchReceiptEntity
 import pl.thelpy.core.model.Baseline
+import pl.thelpy.core.model.EdaSample
+import pl.thelpy.core.model.IbiSample
 import pl.thelpy.core.model.MomentMarkEvent
 import pl.thelpy.core.model.MomentSource
+import pl.thelpy.core.model.MotionSample
 import pl.thelpy.core.model.SensorBatch
 import pl.thelpy.core.model.SensorWindow
 import pl.thelpy.core.sensing.SignalPipeline
@@ -57,7 +60,20 @@ public interface SensorRepository {
 
     /** Retention (SPEC §7.3): deletes raw samples and batch receipts older than [cutoff]; returns deleted rows. */
     public suspend fun deleteRawDataBefore(cutoff: Instant): Int
+
+    /** Raw watch samples with `from <= ts < to` as stored, oldest first. Debug export only (D-090). */
+    public suspend fun rawSamplesBetween(
+        from: Instant,
+        to: Instant,
+    ): RawSensorSamples
 }
+
+/** Raw watch samples as the phone stores them (kept 7 days, SPEC §7.3): every beat interval, EDA, motion per second. */
+public data class RawSensorSamples(
+    val ibi: List<IbiSample>,
+    val eda: List<EdaSample>,
+    val motion: List<MotionSample>,
+)
 
 @Suppress("LongParameterList") // Storage, pipeline, moments, detection, the consent, the clock and the dispatcher.
 internal class LocalSensorRepository
@@ -136,6 +152,16 @@ internal class LocalSensorRepository
             to: Instant,
         ): Flow<List<SensorWindow>> =
             windowDao.observeWindowsBetween(from, to).map { list -> list.map { it.toModel() } }.distinctUntilChanged()
+
+        override suspend fun rawSamplesBetween(
+            from: Instant,
+            to: Instant,
+        ): RawSensorSamples =
+            RawSensorSamples(
+                ibi = sampleDao.ibiBetween(from, to).map { it.toModel() },
+                eda = sampleDao.edaBetween(from, to).map { it.toModel() },
+                motion = sampleDao.motionBetween(from, to).map { it.toModel() },
+            )
 
         override suspend fun windowsBetween(
             from: Instant,

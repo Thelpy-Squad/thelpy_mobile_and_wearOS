@@ -82,19 +82,26 @@ internal class SensorCsvExportFlowTest {
         composeRule.onNode(hasText("Rozumiem, eksportuj") and hasClickAction()).performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText("Wyeksportowano 2 okna.")).fetchSemanticsNodes().isNotEmpty()
+            composeRule
+                .onAllNodes(hasText("Wyeksportowano 2 okna.", substring = true))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
         }
 
         val chooser = requireNotNull(shadowOf(composeRule.activity).nextStartedActivity) { "no share sheet started" }
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
         val send = requireNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
-        assertEquals(Intent.ACTION_SEND, send.action)
+        // D-090: the windows file plus the raw IBI, EDA and motion files.
+        assertEquals(Intent.ACTION_SEND_MULTIPLE, send.action)
         assertEquals(SensorCsvExportActivity.CSV_MIME_TYPE, send.type)
         assertTrue(send.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
-        val uri = requireNotNull(IntentCompat.getParcelableExtra(send, Intent.EXTRA_STREAM, Uri::class.java))
+        val uris = requireNotNull(IntentCompat.getParcelableArrayListExtra(send, Intent.EXTRA_STREAM, Uri::class.java))
+        assertEquals(4, uris.size)
+        val uri = uris.first()
         assertEquals("content", uri.scheme)
         assertEquals(DebugExportFileProvider.authority(context), uri.authority)
-        assertEquals(uri, send.clipData?.getItemAt(0)?.uri)
+        val clip = requireNotNull(send.clipData)
+        assertEquals(uris, List(clip.itemCount) { clip.getItemAt(it).uri })
 
         val csv = requireNotNull(context.contentResolver.openInputStream(uri)).bufferedReader().use { it.readText() }
         assertEquals(
@@ -111,7 +118,14 @@ internal class SensorCsvExportFlowTest {
     fun deletingAllDataRemovesTheExportedCsv() {
         composeRule.onNodeWithText("Eksportuj CSV").performClick()
         composeRule.onNode(hasText("Rozumiem, eksportuj") and hasClickAction()).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { !exportDirectory.listFiles().isNullOrEmpty() }
+        // Wait for the whole export (several files, D-090), not only the first file.
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule
+                .onAllNodes(hasText("Wyeksportowano", substring = true))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        assertTrue(!exportDirectory.listFiles().isNullOrEmpty())
 
         runBlocking { sessionRepository.deleteLocalData() }
 

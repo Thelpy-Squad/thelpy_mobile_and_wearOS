@@ -21,8 +21,8 @@ If SPEC and PLAN disagree, SPEC wins and you log the conflict in DECISIONS.md.
   link/token calls, `GET /patient/config`, `GET /patient/tasks`, task completions, moment counters
   (date × part of day × source), a note the patient explicitly shares on session day, and `DELETE /patient`
   (delete-all). Adding any other outbound data path is forbidden. Single exception: the **debug-build-only**,
-  user-initiated CSV export of sensor windows via the share sheet (T-065) for the algorithm team; a test
-  guarantees it does not exist in release.
+  user-initiated CSV export of sensor windows and raw watch samples via the share sheet (T-065, D-090) for the
+  algorithm team; a test guarantees it does not exist in release.
 - **No analytics, crash reporting or tracking SDKs** (no Firebase, Crashlytics, Sentry, Amplitude, …).
   No Google Play Services dependencies, with one exception: `play-services-wearable` (Wearable Data Layer)
   in `:core:sensors` and `:wear`, needed to exchange data between watch and phone (its transitive `play-services-base`,

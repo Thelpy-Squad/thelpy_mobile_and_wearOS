@@ -73,7 +73,8 @@ private fun ExportResult(state: SensorCsvExportUiState) {
     val text =
         when (state) {
             is SensorCsvExportUiState.Exported -> {
-                pluralStringResource(R.plurals.debug_export_done, state.rows, state.rows)
+                pluralStringResource(R.plurals.debug_export_done, state.rows, state.rows) + " " +
+                    pluralStringResource(R.plurals.debug_export_done_raw, state.beats, state.beats)
             }
 
             SensorCsvExportUiState.Empty -> {
@@ -130,7 +131,11 @@ private fun ConsentDialog(onEvent: (SensorCsvExportEvent) -> Unit) {
 @Composable
 private fun SensorCsvExportScreenPreview() {
     ThelpyTheme {
-        SensorCsvExportScreen(state = SensorCsvExportUiState.Exported(rows = 2880), onEvent = {}, onBack = {})
+        SensorCsvExportScreen(
+            state = SensorCsvExportUiState.Exported(rows = 2880, beats = 104_000),
+            onEvent = {},
+            onBack = {},
+        )
     }
 }
 

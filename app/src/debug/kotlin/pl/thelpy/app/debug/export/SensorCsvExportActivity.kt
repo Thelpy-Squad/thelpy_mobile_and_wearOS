@@ -20,7 +20,8 @@ import pl.thelpy.core.designsystem.theme.ThelpyTheme
 
 /**
  * Debug builds only (T-065, declared in `src/debug/AndroidManifest.xml` with its own launcher entry
- * "Thelpy · eksport CSV"): user-initiated export of the sensor windows to the share sheet for the algorithm team.
+ * "Thelpy · eksport CSV"): user-initiated export of the sensor windows and the raw watch samples (D-090) to the share
+ * sheet for the algorithm team.
  * The release variant has no such activity, provider or class (`ReleaseHasNoDebugExportTest`).
  */
 @AndroidEntryPoint
@@ -43,15 +44,19 @@ internal class SensorCsvExportActivity : ComponentActivity() {
         }
     }
 
+    /** All files of the export at once: windows and raw samples (D-090). */
     private fun share(export: SensorCsvExport) {
+        val uris = ArrayList(export.files.map(ExportFile::uri))
         val send =
-            Intent(Intent.ACTION_SEND)
+            Intent(Intent.ACTION_SEND_MULTIPLE)
                 .setType(CSV_MIME_TYPE)
-                .putExtra(Intent.EXTRA_STREAM, export.uri)
-                .putExtra(Intent.EXTRA_SUBJECT, export.fileName)
+                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                .putExtra(Intent.EXTRA_SUBJECT, export.files.first().fileName)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         // The chooser and its target only get the read grant through ClipData.
-        send.clipData = ClipData.newRawUri(export.fileName, export.uri)
+        val clip = ClipData.newRawUri(export.files.first().fileName, uris.first())
+        uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+        send.clipData = clip
         startActivity(Intent.createChooser(send, getString(R.string.debug_export_share_title)))
     }
 

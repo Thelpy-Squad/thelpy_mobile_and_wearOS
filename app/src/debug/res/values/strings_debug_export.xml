@@ -3,14 +3,14 @@
 <resources>
     <string name="debug_export_launcher_label">Thelpy · eksport CSV</string>
     <string name="debug_export_title">Eksport danych z czujników</string>
-    <string name="debug_export_intro">Tylko w wersji deweloperskiej. Eksportuje wszystkie zapisane okna analizy z zegarka (RMSSD, tętno, EDA, ruch) do pliku CSV dla zespołu algorytmu.</string>
-    <string name="debug_export_columns">Kolumny: window_start, rmssd, mean_hr, eda_level, motion, valid. Opis formatu: core/sensing/README.md.</string>
+    <string name="debug_export_intro">Tylko w wersji deweloperskiej. Eksportuje okna analizy (RMSSD, tętno, EDA, ruch) i surowe dane z zegarka z ostatnich 7 dni (każde uderzenie serca ze statusem, EDA, ruch co sekundę) do plików CSV dla zespołu algorytmu.</string>
+    <string name="debug_export_columns">Pliki: windows (window_start, rmssd, mean_hr, eda_level, motion, valid), ibi (ts, ibi_ms, status), eda (ts, value), motion (ts, variance). Opis formatu: core/sensing/README.md.</string>
     <string name="debug_export_button">Eksportuj CSV</string>
     <string name="debug_export_consent_title">Te dane opuszczą telefon</string>
     <string name="debug_export_consent_text">Plik zawiera prywatne dane z czujników zegarka. Po udostępnieniu aplikacja nie ma nad nim kontroli. Udostępniaj go wyłącznie zespołowi algorytmu i tylko z nagrań osób z zespołu, które się na to zgodziły. Nigdy nie eksportuj danych pacjentów.</string>
     <string name="debug_export_consent_confirm">Rozumiem, eksportuj</string>
     <string name="debug_export_consent_cancel">Anuluj</string>
-    <string name="debug_export_share_title">Udostępnij plik CSV</string>
+    <string name="debug_export_share_title">Udostępnij pliki CSV</string>
     <string name="debug_export_empty">Brak okien do eksportu. Połącz zegarek i poczekaj na pierwsze dane.</string>
     <string name="debug_export_error">Nie udało się zapisać pliku. Spróbuj ponownie.</string>
     <plurals name="debug_export_done">
@@ -18,5 +18,11 @@
         <item quantity="few">Wyeksportowano %d okna.</item>
         <item quantity="many">Wyeksportowano %d okien.</item>
         <item quantity="other">Wyeksportowano %d okna.</item>
+    </plurals>
+    <plurals name="debug_export_done_raw">
+        <item quantity="one">Surowe dane: %d uderzenie serca.</item>
+        <item quantity="few">Surowe dane: %d uderzenia serca.</item>
+        <item quantity="many">Surowe dane: %d uderzeń serca.</item>
+        <item quantity="other">Surowe dane: %d uderzenia serca.</item>
     </plurals>
 </resources>

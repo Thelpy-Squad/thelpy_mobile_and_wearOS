@@ -12,6 +12,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import pl.thelpy.core.data.repository.RawSensorSamples
+import pl.thelpy.core.model.EdaSample
+import pl.thelpy.core.model.IbiSample
+import pl.thelpy.core.model.MotionSample
 import pl.thelpy.core.model.SensorWindow
 import pl.thelpy.core.testing.fakes.repository.FakeSensorRepository
 import pl.thelpy.core.testing.jvm.TestClock
@@ -45,13 +49,46 @@ internal class SensorCsvExporterTest {
             val second = requireNotNull(exporter().export())
 
             assertEquals(1, second.rows)
-            assertEquals("content", second.uri.scheme)
-            assertEquals(DebugExportFileProvider.authority(context), second.uri.authority)
-            val files = exportDirectory.listFiles().orEmpty().map { it.name }
-            assertEquals(listOf(second.fileName), files)
-            assertTrue(first.fileName != second.fileName)
-            val csv = File(exportDirectory, second.fileName).readText()
+            val windows = second.files.first()
+            assertEquals("content", windows.uri.scheme)
+            assertEquals(DebugExportFileProvider.authority(context), windows.uri.authority)
+            val files =
+                exportDirectory
+                    .listFiles()
+                    .orEmpty()
+                    .map { it.name }
+                    .sorted()
+            assertEquals(second.files.map { it.fileName }.sorted(), files)
+            assertTrue(first.files.first().fileName != windows.fileName)
+            val csv = File(exportDirectory, windows.fileName).readText()
             assertEquals(SensorWindowCsv.HEADER + "\n2026-03-02T08:00:00Z,37.269,74.932,2.008,0.023,true\n", csv)
+        }
+
+    @Test
+    fun exportWritesEveryRawSampleIntoItsOwnFile() =
+        runTest {
+            // D-090: raw beats with their status, EDA and motion of the last days, with or without windows.
+            val ts = clock.instant().minus(Duration.ofDays(2))
+            repository.rawSamples =
+                RawSensorSamples(
+                    ibi = listOf(IbiSample(ts, 812, 0), IbiSample(ts, 1500, 1)),
+                    eda = listOf(EdaSample(ts, 2.25f)),
+                    motion = listOf(MotionSample(ts, 0.5f)),
+                )
+
+            val export = requireNotNull(exporter().export())
+
+            assertEquals(0, export.rows)
+            assertEquals(2, export.ibiRows)
+            assertEquals(1, export.edaRows)
+            assertEquals(1, export.motionRows)
+            assertEquals(4, export.files.size)
+
+            fun file(stem: String) =
+                File(exportDirectory, export.files.single { "-$stem-" in it.fileName }.fileName).readText()
+            assertEquals("ts,ibi_ms,status\n$ts,812,0\n$ts,1500,1\n", file("ibi"))
+            assertEquals("ts,value\n$ts,2.25\n", file("eda"))
+            assertEquals("ts,variance\n$ts,0.5\n", file("motion"))
         }
 
     private fun TestScope.exporter() =

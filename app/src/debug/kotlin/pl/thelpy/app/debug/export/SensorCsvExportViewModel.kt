@@ -22,9 +22,10 @@ internal sealed interface SensorCsvExportUiState {
 
     data object Exporting : SensorCsvExportUiState
 
-    /** The share sheet was opened for a file with [rows] windows. */
+    /** The share sheet was opened for files with [rows] windows and [beats] raw beat intervals. */
     data class Exported(
         val rows: Int,
+        val beats: Int = 0,
     ) : SensorCsvExportUiState
 
     /** No window stored yet. */
@@ -96,7 +97,7 @@ internal class SensorCsvExportViewModel
 
                         else -> {
                             shareChannel.send(ShareCsv(export))
-                            SensorCsvExportUiState.Exported(export.rows)
+                            SensorCsvExportUiState.Exported(export.rows, export.ibiRows)
                         }
                     }
             }

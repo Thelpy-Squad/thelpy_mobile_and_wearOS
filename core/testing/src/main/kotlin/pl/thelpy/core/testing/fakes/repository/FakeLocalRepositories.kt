@@ -9,6 +9,7 @@ import pl.thelpy.core.common.partOfDay
 import pl.thelpy.core.common.warsawDate
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.RatingRepository
+import pl.thelpy.core.data.repository.RawSensorSamples
 import pl.thelpy.core.data.repository.SensorRepository
 import pl.thelpy.core.data.repository.TaskRepository
 import pl.thelpy.core.model.Baseline
@@ -172,6 +173,7 @@ public class FakeSensorRepository : SensorRepository {
     public val windowsFlow: MutableStateFlow<List<SensorWindow>> = MutableStateFlow(emptyList())
     public val baselineFlow: MutableStateFlow<Baseline?> = MutableStateFlow(null)
     public val retentionCalls: CallRecorder<Instant> = CallRecorder()
+    public var rawSamples: RawSensorSamples = RawSensorSamples(emptyList(), emptyList(), emptyList())
 
     override fun observeWindows(
         from: Instant,
@@ -192,6 +194,18 @@ public class FakeSensorRepository : SensorRepository {
     override suspend fun deleteRawDataBefore(cutoff: Instant): Int {
         retentionCalls.record(cutoff)
         return 0
+    }
+
+    override suspend fun rawSamplesBetween(
+        from: Instant,
+        to: Instant,
+    ): RawSensorSamples {
+        fun Instant.inRange() = !isBefore(from) && isBefore(to)
+        return RawSensorSamples(
+            ibi = rawSamples.ibi.filter { it.ts.inRange() },
+            eda = rawSamples.eda.filter { it.ts.inRange() },
+            motion = rawSamples.motion.filter { it.ts.inRange() },
+        )
     }
 
     private fun List<SensorWindow>.between(

@@ -98,8 +98,16 @@ the phone (CLAUDE.md); release builds contain no export code, activity or provid
 | `valid` | `true` / `false` | enough clean beats and no significant motion |
 
 Rows are sorted by `window_start` (oldest first), the decimal separator is always `.`, an empty cell means `null`.
-The file has exactly the golden-vector format above, so a cut of it can be saved as `golden/<name>.csv`. Raw IBI
-samples are not exported (optional in PLAN T-065; the windows are what the detector consumes).
+The file has exactly the golden-vector format above, so a cut of it can be saved as `golden/<name>.csv`.
+
+The same export also shares the raw watch samples still kept on the phone (7 days, D-090), one file each, `ts` as
+ISO-8601 UTC, oldest first:
+
+| File | Columns | Meaning |
+| --- | --- | --- |
+| `thelpy-sensor-ibi-*.csv` | `ts,ibi_ms,status` | every beat interval with the Samsung IBI status (0 = ok; `IbiCleaner` keeps only 0); beats of one data point share `ts` |
+| `thelpy-sensor-eda-*.csv` | `ts,value` | every EDA sample |
+| `thelpy-sensor-motion-*.csv` | `ts,variance` | variance of \|a\| in (m/s²)² per second, computed on the watch from the 25 Hz accelerometer |
 
 ## Known limitation of the naive rule
 
