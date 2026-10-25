@@ -141,12 +141,12 @@ class SensorRepositoryTest : DataTest() {
     @Test
     fun allIbisOfOneWatchDataPointAreStoredInOrderAndUsed() =
         runTest {
-            // The watch stamps the 0–4 IBIs of one heart-rate data point with the data point's time (M9 brief §3):
-            // here every data point carries 4 IBIs (790, 800, 810, 800 ms), 60 s in total.
+            // The watch stamps the IBIs of one heart-rate data point with the data point's time, which ends them (M9
+            // brief §3): here every data point carries 4 IBIs (790, 800, 810, 800 ms), 19 points, 60.8 s in total.
             val pattern = listOf(790, 800, 810, 800)
             val ibi =
                 (0 until 19).flatMap { point ->
-                    val ts = t0.plusMillis(point * pattern.sum().toLong())
+                    val ts = t0.plusMillis((point + 1) * pattern.sum().toLong())
                     pattern.map { ms -> IbiSample(ts, ms, 0) }
                 }
             val motion = (0L until 60L step 5).map { MotionSample(t0.plusSeconds(it), 0.01f) }
@@ -154,15 +154,18 @@ class SensorRepositoryTest : DataTest() {
 
             assertTrue(repository.ingest(batch))
 
-            val stored = db.sensorSampleDao().ibiBetween(t0, t0.plusSeconds(60))
+            // D-092: each beat is stored at its own end time, rebuilt from the intervals.
+            val stored = db.sensorSampleDao().ibiBetween(t0, t0.plusSeconds(61))
             assertEquals(76, stored.size)
-            assertEquals(ibi.map { it.ts to it.ms }, stored.map { it.ts to it.ibiMs })
-            assertEquals(listOf(0, 1, 2, 3), stored.take(4).map { it.seq })
-            // All 76 beats make up the window: complete coverage, 75 bpm and successive differences of 10 ms (one IBI
-            // per data point would be 19 equal beats of 790 ms: a quarter of the window, RMSSD 0).
+            val ends = ibi.runningFold(0L) { elapsed, beat -> elapsed + beat.ms }.drop(1)
+            assertEquals(ends.zip(ibi) { end, beat -> t0.plusMillis(end) to beat.ms }, stored.map { it.ts to it.ibiMs })
+            assertTrue(stored.all { it.seq == 0 })
+            // The beats of [t0, t0 + 60 s) make up the window: complete coverage, 75 bpm and successive differences of
+            // 10 ms (all 4 beats of a point on one instant would leave other windows empty).
             val window = repository.windowsBetween(t0, t0.plusSeconds(1)).single()
             assertTrue(window.valid)
-            assertEquals(75.0, checkNotNull(window.meanHr), 0.01)
+            // 75 of the 76 beats end inside the window (the last one at 60.8 s), so the mean is 75 bpm ± 0.02.
+            assertEquals(75.0, checkNotNull(window.meanHr), 0.05)
             assertEquals(10.0, checkNotNull(window.rmssd), 0.01)
         }
 

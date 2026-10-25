@@ -11,6 +11,7 @@ import pl.thelpy.core.common.appResultOf
 import pl.thelpy.core.data.mapper.toEntities
 import pl.thelpy.core.data.mapper.toEntity
 import pl.thelpy.core.data.mapper.toModel
+import pl.thelpy.core.data.sensing.BeatTimeline
 import pl.thelpy.core.data.sensing.DetectionRange
 import pl.thelpy.core.data.sensing.DetectionRequester
 import pl.thelpy.core.database.ThelpyDatabase
@@ -103,16 +104,18 @@ internal class LocalSensorRepository
                         .consents.sensorData
                 }.getOrNull()
             if (consented != true) return consented == false
+            // Beats of one watch data point share its time; spread them back over their own intervals (D-092).
+            val ibi = BeatTimeline.rebuild(batch.ibi)
             val stored =
                 appResultOf {
                     val inserted =
                         batchDao.ingest(
                             receipt = SensorBatchReceiptEntity(batch.batchId.toString(), receivedAt = clock.instant()),
-                            ibi = batch.ibi.toEntities(),
+                            ibi = ibi.toEntities(),
                             eda = batch.eda.map { it.toEntity() },
                             motion = batch.motion.map { it.toEntity() },
                         )
-                    if (inserted) updateWindows(batch) else null
+                    if (inserted) updateWindows(ibi) else null
                 }
             // A failed detection must not make the watch resend a batch that is already stored; the next batch
             // re-runs detection over the same range anyway (MomentDetection.LOOKBACK).
@@ -127,11 +130,11 @@ internal class LocalSensorRepository
          * windows spanning two batches are completed when the second one arrives, in either order. Windows are
          * upserted by start. Returns the updated range (`null` when the batch has no beats).
          */
-        private suspend fun updateWindows(batch: SensorBatch): DetectionRange? {
-            if (batch.ibi.isEmpty()) return null
+        private suspend fun updateWindows(batchIbi: List<IbiSample>): DetectionRange? {
+            if (batchIbi.isEmpty()) return null
             val length = pipeline.params.windowLength
-            val from = pipeline.alignDown(batch.ibi.minOf { it.ts }).minus(length)
-            val until = pipeline.alignDown(batch.ibi.maxOf { it.ts }).plus(length)
+            val from = pipeline.alignDown(batchIbi.minOf { it.ts }).minus(length)
+            val until = pipeline.alignDown(batchIbi.maxOf { it.ts }).plus(length)
             // One extra window of history: the IBI cleaner needs a reference beat.
             val readFrom = from.minus(length)
             val ibi = sampleDao.ibiBetween(readFrom, until).map { it.toModel() }
