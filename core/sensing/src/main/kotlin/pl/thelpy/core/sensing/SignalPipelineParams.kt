@@ -21,8 +21,12 @@ public data class SignalPipelineParams(
     val referenceTimeout: Duration = DEFAULT_REFERENCE_TIMEOUT,
     val windowLength: Duration = DEFAULT_WINDOW_LENGTH,
     val windowStep: Duration = DEFAULT_WINDOW_STEP,
-    /** Minimum share of the window covered by accepted beats (sum of accepted intervals / window length). */
-    val minAcceptedRatio: Double = 0.7,
+    /**
+     * Minimum share of the window covered by accepted beats (sum of accepted intervals / window length). 0.5 (D-094):
+     * at least 30 s of clean beats per minute, the usual minimum for ultra-short RMSSD; by day the Galaxy Watch 8 marks
+     * most beats unreliable, and 0.7 left about 5 % of daytime windows.
+     */
+    val minAcceptedRatio: Double = 0.5,
     /**
      * Maximum window motion for a window to count: the [motionPercentile] of its one-second accelerometer variances
      * (as sent by the watch, (m/s²)²). 10.0 with the 90th percentile (D-093): ordinary activity including walks passes,

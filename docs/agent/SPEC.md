@@ -516,7 +516,7 @@ interface SensorBatchSink {            // :core:sensors
 
 1. **IBI cleaning:** drop `ms` outside 300–2000; drop a value differing > 20% from the previous accepted value.
 2. **Windows:** 60 s, step 30 s → `rmssd`, `meanHr`, `motion` (max variance), `edaLevel` (median, nullable).
-   `valid = acceptedRatio ≥ 0.7 && motion ≤ motionThreshold`.
+   `valid = acceptedRatio ≥ 0.5 && motion ≤ motionThreshold` (0.5 and the motion rule per D-093/D-094; was 0.7).
 3. **Baseline:** from valid windows of the first `learningPeriodDays` (7), median and MAD of `rmssd` and
    `meanHr`; afterwards rolling 14 days, recomputed nightly.
 4. **Detection (`StressDetector`):** candidate when ≥ 2 consecutive valid windows have

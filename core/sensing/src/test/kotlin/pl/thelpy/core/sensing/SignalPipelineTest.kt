@@ -160,18 +160,15 @@ class SignalPipelineTest {
 
     @Test
     fun lowCoverage_windowInvalid() {
-        // 30 s gap: accepted beats cover about half of every window touching it.
+        // 40 s gap at 95–135 s: [90 s, 150 s) keeps about 20 s of beats (a third), below the 50 % minimum (D-094);
+        // [60 s, 120 s) keeps about 35 s and [120 s, 180 s) about 45 s, both above it.
         val signal =
             syntheticSignal(Duration.ofMinutes(5), seed = 9) {
-                gap(from = Duration.ofSeconds(120), length = Duration.ofSeconds(30))
+                gap(from = Duration.ofSeconds(95), length = Duration.ofSeconds(40))
             }
         val windows = windowsOf(signal)
-        val gapped =
-            windows.filter {
-                it.windowStart == start.plusSeconds(90) ||
-                    it.windowStart == start.plusSeconds(120)
-            }
-        assertEquals(2, gapped.size)
+        val gapped = windows.filter { it.windowStart == start.plusSeconds(90) }
+        assertEquals(1, gapped.size)
         gapped.forEach { assertFalse(it.valid) }
         assertTrue(windows.filter { it !in gapped }.all { it.valid })
     }
