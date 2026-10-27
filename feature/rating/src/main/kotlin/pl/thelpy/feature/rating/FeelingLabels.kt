@@ -9,15 +9,15 @@ import pl.thelpy.core.model.Feelings
 import java.time.DayOfWeek
 
 /**
- * Layout of the feelings step. Rows is the default (SPEC §4 C07); flip to `true` to compare with the wrapped layout
- * (PLAN T-033). Both are covered by screenshot tests.
+ * Layout of the feelings step. Wrap since D-095: 20 feelings in two sections fit the screen without horizontal
+ * scrolling; Rows (SPEC §4 C07) stays available. Both are covered by screenshot tests.
  */
-internal const val FEELINGS_LAYOUT_WRAP: Boolean = false
+internal const val FEELINGS_LAYOUT_WRAP: Boolean = true
 
 internal val DefaultFeelingsLayout: EmotionGroupLayout =
     if (FEELINGS_LAYOUT_WRAP) EmotionGroupLayout.Wrap else EmotionGroupLayout.Rows
 
-/** `feeling_<key>` label of a known feeling key (D-015); `null` for keys no longer in the list. */
+/** `feeling_<key>` label of a known feeling key (D-015, retired ones included, D-095); `null` for unknown keys. */
 @StringRes
 internal fun feelingLabelRes(key: String): Int? = FeelingLabels[key]
 
@@ -38,6 +38,12 @@ private val FeelingLabels: Map<String, Int> =
         Feelings.ANGER to R.string.feeling_anger,
         Feelings.FRUSTRATION to R.string.feeling_frustration,
         Feelings.OVERWHELM to R.string.feeling_overwhelm,
+        Feelings.ENERGY to R.string.feeling_energy,
+        Feelings.CONFIDENCE to R.string.feeling_confidence,
+        Feelings.PRIDE to R.string.feeling_pride,
+        Feelings.CLOSENESS to R.string.feeling_closeness,
+        Feelings.HOPE to R.string.feeling_hope,
+        Feelings.GUILT to R.string.feeling_guilt,
     )
 
 /** Label of [key]; an unknown key is shown as itself (it is never offered as a chip). */

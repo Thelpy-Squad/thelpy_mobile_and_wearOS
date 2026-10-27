@@ -21,4 +21,6 @@
     <string name="ds_note_from_therapist">Od terapeuty</string>
     <string name="ds_note_placeholder">Możesz tu zapisać kilka słów</string>
     <string name="ds_note_counter">%1$d / %2$d</string>
+    <string name="ds_feelings_pleasant">Przyjemne</string>
+    <string name="ds_feelings_difficult">Trudne</string>
 </resources>

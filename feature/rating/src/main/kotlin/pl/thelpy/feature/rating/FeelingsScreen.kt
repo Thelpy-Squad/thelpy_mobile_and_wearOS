@@ -13,11 +13,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.thelpy.core.designsystem.component.BannerTone
 import pl.thelpy.core.designsystem.component.EmotionGroup
 import pl.thelpy.core.designsystem.component.EmotionGroupLayout
+import pl.thelpy.core.designsystem.component.EmotionSection
+import pl.thelpy.core.designsystem.component.EmotionTone
 import pl.thelpy.core.designsystem.component.SecureScreen
 import pl.thelpy.core.designsystem.component.StepDots
 import pl.thelpy.core.designsystem.component.ThelpyBanner
 import pl.thelpy.core.designsystem.component.ThelpyButton
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
+import pl.thelpy.core.model.Feelings
 
 /** P11 bound to the flow's [viewModel]. */
 @Composable
@@ -81,10 +84,10 @@ internal fun FeelingsScreen(
             modifier = Modifier.semantics { heading() },
         )
         if (content != null) {
-            val rows = content.feelingRows.map { row -> row.map { key -> key to feelingLabel(key) } }
-            val keyByLabel = rows.flatten().associate { (key, label) -> label to key }
+            val labelled = content.feelingRows.flatten().associateWith { key -> feelingLabel(key) }
+            val keyByLabel = labelled.entries.associate { (key, label) -> label to key }
             EmotionGroup(
-                rows = rows.map { row -> row.map { it.second } },
+                sections = feelingSections(content.feelingRows) { key -> labelled.getValue(key) },
                 selected = content.visibleSelection.mapTo(mutableSetOf()) { feelingLabel(it) },
                 onToggle = { label -> keyByLabel[label]?.let { onEvent(RatingEvent.ToggleFeeling(it)) } },
                 layout = layout,
@@ -92,6 +95,20 @@ internal fun FeelingsScreen(
         }
     }
 }
+
+/** Pleasant rows, then difficult rows, as two toned sections (D-095); rows of one tone keep their order. */
+internal fun feelingSections(
+    rows: List<List<String>>,
+    label: (String) -> String,
+): List<EmotionSection> =
+    listOf(EmotionTone.Pleasant, EmotionTone.Difficult).mapNotNull { tone ->
+        val toneRows =
+            rows.filter { row ->
+                row.isNotEmpty() &&
+                    Feelings.isPleasant(row.first()) == (tone == EmotionTone.Pleasant)
+            }
+        toneRows.takeIf { it.isNotEmpty() }?.let { EmotionSection(tone, it.map { row -> row.map(label) }) }
+    }
 
 /** The flow has two input steps (P11, P12). */
 internal const val RATING_STEPS: Int = 2

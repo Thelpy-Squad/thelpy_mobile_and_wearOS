@@ -50,6 +50,12 @@ public data class ThelpyColors(
     val tensionNeutral: Color,
     /** Tension scale high (warm sand, not red). */
     val tensionHigh: Color,
+    /** Unselected pleasant feeling chip (light green tint, D-095). */
+    val feelingPleasant: Color,
+    /** Unselected difficult feeling chip (light sand tint, never red, D-095). */
+    val feelingDifficult: Color,
+    /** Selected difficult feeling chip, content [textPrimary] (selected pleasant uses [primaryContainer]). */
+    val feelingDifficultSelected: Color,
     /** Behind sheets/dialogs (alpha included). */
     val scrim: Color,
     /** Snackbar background (= [textPrimary]). */
@@ -80,6 +86,9 @@ public val LightThelpyColors: ThelpyColors =
         tensionCalm = Color(0xFFA8BFA9),
         tensionNeutral = Color(0xFFE6DCCB),
         tensionHigh = Color(0xFFD9A77E),
+        feelingPleasant = Color(0xFFEEF4EB),
+        feelingDifficult = Color(0xFFF8ECE0),
+        feelingDifficultSelected = Color(0xFFEBC9A8),
         scrim = Color(0x52161A18),
         inverseSurface = Color(0xFF1F2A24),
         onInverseSurface = Color(0xFFF7F4EE),
@@ -106,6 +115,9 @@ public val DarkThelpyColors: ThelpyColors =
         tensionCalm = Color(0xFF5E7D66),
         tensionNeutral = Color(0xFF4A463E),
         tensionHigh = Color(0xFF8A5C3C),
+        feelingPleasant = Color(0xFF222E26),
+        feelingDifficult = Color(0xFF30271F),
+        feelingDifficultSelected = Color(0xFF5A3E2B),
         scrim = Color(0x8F000000),
         inverseSurface = Color(0xFFECEAE4),
         onInverseSurface = Color(0xFF161A18),
