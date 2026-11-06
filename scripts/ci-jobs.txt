@@ -1,0 +1,7 @@
+# CI splits the gate (scripts/verify-tasks.txt) into parallel jobs: one line per job, "name: task task ...".
+# Every gate task must be in exactly one job and no other task may appear; scripts/ci-plan.sh checks this and the
+# CI "plan" job fails otherwise. When you append a task to verify-tasks.txt, add it to one job here.
+static: :build-logic:convention:check spotlessCheck :core:model:detektMain :core:common:detektMain :core:sensing:detektMain :core:testing-jvm:detektMain detektDebug :app:detektMockDebug :app:detektRemoteDebug lintMockDebug checkModuleBoundaries :core:network:openApiValidate
+phone-tests: testMockDebugUnitTest :app:testRemoteDebugUnitTest testDebugUnitTest :core:model:test :core:common:test :core:testing-jvm:test :core:sensing:test verifyRoborazziDebug verifyRoborazziMockDebug
+phone-build: assembleDebug assembleMockDebug assembleRemoteDebug :app:checkMockDebugSqlCipherLibs :app:checkReleaseBuild
+wear: :wear:assembleSimDebug :wear:testSimDebugUnitTest :wear:lintSimDebug :wear:detektSimDebug :wear:verifyRoborazziSimDebug :wear:assembleSimRelease :wear:checkSimReleaseR8Output :wear:testSimReleaseUnitTest

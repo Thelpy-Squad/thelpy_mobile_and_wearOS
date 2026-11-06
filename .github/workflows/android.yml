@@ -14,9 +14,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  plan:
+    # The gate (scripts/verify-tasks.txt, what ./scripts/verify.sh runs locally) split into parallel jobs by
+    # scripts/ci-jobs.txt. Fails without starting Gradle when a gate task is in no job, twice, or a job runs a
+    # task outside the gate.
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check the split covers the gate
+        id: plan
+        run: echo "matrix=$(bash ./scripts/ci-plan.sh)" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: plan
+    name: verify (${{ matrix.job }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -48,12 +69,12 @@ jobs:
           kotlin.daemon.jvmargs=-Xmx2g -XX:+UseParallelGC
           EOF
 
-      - name: Verify
-        # verify.sh is committed without the executable bit (protected file), so call it through bash.
-        run: bash ./scripts/verify.sh
+      - name: Verify (${{ matrix.job }})
+        # Same Gradle flags as ./scripts/verify.sh, on this job's share of its task list.
+        run: bash ./gradlew --console=plain --continue --build-cache ${{ matrix.tasks }}
 
       - name: Upload mockDebug APK
-        if: always()
+        if: always() && matrix.job == 'phone-build'
         uses: actions/upload-artifact@v4
         with:
           name: app-mock-debug-apk
@@ -63,7 +84,7 @@ jobs:
       - name: Upload R8 mapping and release size report
         # T-083: from the check-only remoteReleaseCheck variant (:app:checkReleaseBuild). A shipped remoteRelease
         # build must archive its own app/build/outputs/mapping/remoteRelease/ to deobfuscate crash stack traces.
-        if: always()
+        if: always() && matrix.job == 'phone-build'
         uses: actions/upload-artifact@v4
         with:
           name: release-check-r8-mapping-and-size
@@ -73,14 +94,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      - name: Upload Roborazzi diffs and test reports
+      - name: Upload Roborazzi diffs and reports
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: roborazzi-diffs-and-test-reports
+          name: roborazzi-diffs-and-reports-${{ matrix.job }}
           path: |
             **/build/outputs/roborazzi/**
             **/build/reports/roborazzi/**
             **/build/reports/tests/**
+            **/build/reports/lint-results-*.html
+            **/build/reports/detekt/**
             **/build/reports/module-boundaries.txt
           if-no-files-found: ignore
