@@ -71,7 +71,8 @@ The Samsung Health Sensor SDK `.aar` is never committed (`wear/libs/*.aar` is gi
 variants are disabled and the gate builds only `sim`.
 
 `scripts/verify-tasks.txt` lists the Gradle tasks of the gate. When a task adds a check (detekt, lint, tests,
-screenshots, boundaries), append it there. Never remove or weaken an entry. Check real task names with
+screenshots, boundaries), append it there and add it to one job in `scripts/ci-jobs.txt` (CI runs the gate as
+parallel jobs; `bash ./scripts/ci-plan.sh` checks the split). Never remove or weaken an entry. Check real task names with
 `./gradlew tasks --all` — flavored tasks (`testMockDebugUnitTest`) exist only in `:app` and `:wear` (`testSimDebugUnitTest`); libraries have
 `testDebugUnitTest`/`verifyRoborazziDebug`; JVM modules have `test`.
 
