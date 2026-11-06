@@ -37,6 +37,8 @@ import kotlinx.coroutines.launch
 import pl.thelpy.core.designsystem.component.BannerTone
 import pl.thelpy.core.designsystem.component.EmotionGroup
 import pl.thelpy.core.designsystem.component.EmotionGroupLayout
+import pl.thelpy.core.designsystem.component.EmotionSection
+import pl.thelpy.core.designsystem.component.EmotionTone
 import pl.thelpy.core.designsystem.component.EmptyState
 import pl.thelpy.core.designsystem.component.NoteSection
 import pl.thelpy.core.designsystem.component.SecureScreen
@@ -360,7 +362,17 @@ private fun FeelingsPicker(
             modifier = Modifier.semantics { heading() },
         )
         EmotionGroup(
-            rows = Feelings.rows.map { row -> row.mapNotNull { labelByKey[it] } },
+            sections =
+                listOf(
+                    EmotionSection(
+                        EmotionTone.Pleasant,
+                        Feelings.pleasant.chunked(ROW).map { it.mapNotNull(labelByKey::get) },
+                    ),
+                    EmotionSection(
+                        EmotionTone.Difficult,
+                        Feelings.difficult.chunked(ROW).map { it.mapNotNull(labelByKey::get) },
+                    ),
+                ),
             selected = selected.mapNotNull { labelByKey[it] }.toSet(),
             onToggle = { label -> keyByLabel[label]?.let(onToggle) },
             layout = EmotionGroupLayout.Wrap,
@@ -369,6 +381,9 @@ private fun FeelingsPicker(
 }
 
 private val SourceIconSize = 16.dp
+
+/** Chips per row of a feelings section (SPEC §9.3). */
+private const val ROW = 5
 
 internal object DescribeMomentPreviewData {
     val today: LocalDate = LocalDate.of(2026, 3, 2)

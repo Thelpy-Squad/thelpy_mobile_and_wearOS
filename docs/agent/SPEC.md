@@ -124,6 +124,9 @@ FontVariation.Settings(FontVariation.weight(400)))`, same for 500 and 600. If th
 | tensionCalm | #A8BFA9 | #5E7D66 | Tension scale low |
 | tensionNeutral | #E6DCCB | #4A463E | Tension scale mid |
 | tensionHigh | #D9A77E | #8A5C3C | Tension scale high (warm sand, not red) |
+| feelingPleasant | #EEF4EB | #222E26 | Unselected pleasant feeling chip (D-095) |
+| feelingDifficult | #F8ECE0 | #30271F | Unselected difficult feeling chip, never red (D-095) |
+| feelingDifficultSelected | #EBC9A8 | #5A3E2B | Selected difficult feeling chip, content textPrimary (selected pleasant = primaryContainer) |
 | scrim | #52161A18 (32%) | #8F000000 (56%) | Behind sheets/dialogs |
 | inverseSurface | = textPrimary | = textPrimary | Snackbar |
 | onInverseSurface | = background | = background | Snackbar text |
@@ -445,11 +448,16 @@ coerceInputValues = true; explicitNulls = false }` in production.
   "Telefon od szefa", niepokój + złość, take to session), Tue 14:32 (manual, "Spotkanie z mamą"), Wed 08:47
   (watch, to describe); ratings for the last 6 days with faces 3,2,0(none),4,4,5.
 
-### 9.3 Feelings (working list, 3 rows)
+### 9.3 Feelings (10 pleasant + 10 difficult, D-095)
 
-1. spokój, radość, ulga, wdzięczność, ciekawość
-2. zmęczenie, smutek, samotność, obojętność, wstyd
-3. niepokój, lęk, złość, frustracja, przytłoczenie
+Two sections, each two rows of five; plain selection (no intensity), at least one. Nouns (gender-neutral), inspired by
+PANAS with low-arousal states added; not a scored scale.
+
+- **Przyjemne:** radość, spokój, ulga, wdzięczność, ciekawość / energia, pewność siebie, duma, bliskość, nadzieja
+- **Trudne:** niepokój, lęk, złość, frustracja, przytłoczenie / smutek, samotność, wstyd, poczucie winy, zmęczenie
+
+Retired: obojętność (stored values are still shown). Pleasant chips have a light green tint, difficult chips a light
+sand tint (never red, CLAUDE.md "stress is information").
 
 Keep the list in one place (`:core:model` `Feelings.kt`) — it will change after therapist review.
 

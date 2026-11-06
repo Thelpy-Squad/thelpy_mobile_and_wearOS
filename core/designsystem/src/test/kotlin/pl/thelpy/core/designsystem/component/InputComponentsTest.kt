@@ -17,6 +17,8 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -44,7 +46,7 @@ class InputComponentsTest {
             var selected by remember { mutableStateOf(emptySet<String>()) }
             ThelpyTheme {
                 EmotionGroup(
-                    rows = SampleFeelingRows,
+                    sections = SampleFeelingSections,
                     selected = selected,
                     onToggle = { label -> selected = if (label in selected) selected - label else selected + label },
                 )
@@ -71,14 +73,17 @@ class InputComponentsTest {
             var selected by remember { mutableStateOf(setOf("Ulga")) }
             ThelpyTheme {
                 EmotionGroup(
-                    rows = SampleFeelingRows,
+                    sections = SampleFeelingSections,
                     selected = selected,
                     onToggle = { label -> selected = if (label in selected) selected - label else selected + label },
                     layout = EmotionGroupLayout.Wrap,
                 )
             }
         }
-        SampleFeelingRows.flatten().forEach { composeRule.onNodeWithText(it).assertExists() }
+        SampleFeelingSections.flatMap { it.rows.flatten() }.forEach { composeRule.onNodeWithText(it).assertExists() }
+        // D-095: one heading per section.
+        composeRule.onNode(hasText("Przyjemne") and isHeading()).assertExists()
+        composeRule.onNode(hasText("Trudne") and isHeading()).assertExists()
         composeRule.onNodeWithText("Wybrano: 1").assertExists()
         composeRule.onNodeWithText("Wstyd").performClick()
         composeRule.onNodeWithText("Wybrano: 2").assertExists()

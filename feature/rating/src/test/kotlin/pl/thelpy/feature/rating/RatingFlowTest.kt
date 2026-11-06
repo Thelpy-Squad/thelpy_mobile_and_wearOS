@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -94,7 +95,12 @@ class RatingFlowTest {
 
         composeRule.onNodeWithText("Co było dziś obecne?").assertExists()
         composeRule.onNodeWithText("Dalej").assertIsNotEnabled()
-        listOf("Spokój", "Zmęczenie", "Niepokój").forEach { composeRule.onNodeWithText(it).performClick() }
+        // 20 feelings in two sections (D-095): the difficult ones may sit below the fold.
+        listOf(
+            "Spokój",
+            "Zmęczenie",
+            "Niepokój",
+        ).forEach { composeRule.onNodeWithText(it).performScrollTo().performClick() }
         composeRule.onNodeWithText("Wybrano: 3").assertExists()
         composeRule.onNodeWithText("Dalej").assertIsEnabled().performClick()
 

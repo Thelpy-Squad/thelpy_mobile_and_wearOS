@@ -93,6 +93,12 @@
     <string name="moments_feeling_anger">złość</string>
     <string name="moments_feeling_frustration">frustracja</string>
     <string name="moments_feeling_overwhelm">przytłoczenie</string>
+    <string name="moments_feeling_energy">energia</string>
+    <string name="moments_feeling_confidence">pewność siebie</string>
+    <string name="moments_feeling_pride">duma</string>
+    <string name="moments_feeling_closeness">bliskość</string>
+    <string name="moments_feeling_hope">nadzieja</string>
+    <string name="moments_feeling_guilt">poczucie winy</string>
 
     <!-- P32: therapy ended (T-074) -->
     <string name="moments_therapy_ended">Terapia została zakończona. Twoje dane są tylko do odczytu.</string>

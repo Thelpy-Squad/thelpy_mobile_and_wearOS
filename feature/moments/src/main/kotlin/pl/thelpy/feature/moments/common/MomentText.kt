@@ -45,10 +45,10 @@ internal fun dayTimeLabel(
 @Composable
 internal fun feelingLabel(key: String): String? = feelingLabelRes(key)?.let { stringResource(it) }
 
-/** Labels of the known keys of [keys], in the display order of [Feelings.all]. */
+/** Labels of the known keys of [keys] (retired ones included, D-095), in the display order of [Feelings.known]. */
 @Composable
 internal fun feelingLabels(keys: Set<String>): List<String> =
-    Feelings.all.filter { it in keys }.mapNotNull { feelingLabel(it) }
+    Feelings.known.filter { it in keys }.mapNotNull { feelingLabel(it) }
 
 internal fun MomentSource.toCardSource(): MomentCardSource =
     when (this) {
@@ -76,4 +76,10 @@ private val FEELING_LABELS: Map<String, Int> =
         Feelings.ANGER to R.string.moments_feeling_anger,
         Feelings.FRUSTRATION to R.string.moments_feeling_frustration,
         Feelings.OVERWHELM to R.string.moments_feeling_overwhelm,
+        Feelings.ENERGY to R.string.moments_feeling_energy,
+        Feelings.CONFIDENCE to R.string.moments_feeling_confidence,
+        Feelings.PRIDE to R.string.moments_feeling_pride,
+        Feelings.CLOSENESS to R.string.moments_feeling_closeness,
+        Feelings.HOPE to R.string.moments_feeling_hope,
+        Feelings.GUILT to R.string.moments_feeling_guilt,
     )

@@ -17,24 +17,29 @@ class FeelingLabelsTest {
     fun everyFeelingHasAUniqueSpecLabel() {
         val labels = Feelings.all.map { key -> context.getString(checkNotNull(feelingLabelRes(key)) { key }) }
 
-        // SPEC §9.3, sentence case.
+        // SPEC §9.3 (D-095), sentence case: 10 pleasant, then 10 difficult.
         assertEquals(
             listOf(
-                "Spokój",
                 "Radość",
+                "Spokój",
                 "Ulga",
                 "Wdzięczność",
                 "Ciekawość",
-                "Zmęczenie",
-                "Smutek",
-                "Samotność",
-                "Obojętność",
-                "Wstyd",
+                "Energia",
+                "Pewność siebie",
+                "Duma",
+                "Bliskość",
+                "Nadzieja",
                 "Niepokój",
                 "Lęk",
                 "Złość",
                 "Frustracja",
                 "Przytłoczenie",
+                "Smutek",
+                "Samotność",
+                "Wstyd",
+                "Poczucie winy",
+                "Zmęczenie",
             ),
             labels,
         )

@@ -60,7 +60,7 @@ class RatingAccessibilityTest {
         ScreenSwitcher(composeRule, fontScale = 1f).show { Face(selected) }
 
         composeRule.onAllNodes(checkbox).assertCountEquals(0)
-        composeRule.onNode(hasContentDescription("Wybrane uczucia: Spokój, Zmęczenie, Niepokój")).assertExists()
+        composeRule.onNode(hasContentDescription("Wybrane uczucia: Spokój, Niepokój, Zmęczenie")).assertExists()
         composeRule.onNodeWithText("Zmień uczucia").assertHasClickAction()
         composeRule.onNode(hasText("Jak oceniasz cały dzień?") and isHeading).assertExists()
     }

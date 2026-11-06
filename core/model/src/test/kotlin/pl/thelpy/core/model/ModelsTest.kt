@@ -10,17 +10,26 @@ import java.time.LocalDate
 
 class ModelsTest {
     @Test
-    fun feelings_haveThreeRowsOfFiveUniqueKeys() {
-        assertEquals(3, Feelings.rows.size)
+    fun feelings_areTenPleasantAndTenDifficult_inRowsOfFive() {
+        // D-095: two pleasant rows, then two difficult rows.
+        assertEquals(10, Feelings.pleasant.toSet().size)
+        assertEquals(10, Feelings.difficult.toSet().size)
+        assertTrue(Feelings.pleasant.none { it in Feelings.difficult })
+        assertEquals(4, Feelings.rows.size)
         Feelings.rows.forEach { assertEquals(5, it.size) }
-        assertEquals(15, Feelings.all.toSet().size)
-        assertTrue(Feelings.all.all { key -> key.matches(Regex("[a-z]+")) })
+        assertEquals(Feelings.pleasant + Feelings.difficult, Feelings.rows.flatten())
+        assertEquals(20, Feelings.all.toSet().size)
+        assertTrue(Feelings.known.all { key -> key.matches(Regex("[a-z]+")) })
     }
 
     @Test
-    fun feelings_isKnown() {
+    fun feelings_isKnown_includesRetiredKeys() {
         assertTrue(Feelings.isKnown(Feelings.UNEASE))
+        assertTrue(Feelings.isKnown(Feelings.INDIFFERENCE))
+        assertFalse(Feelings.INDIFFERENCE in Feelings.all)
         assertFalse(Feelings.isKnown("niepokój"))
+        assertTrue(Feelings.isPleasant(Feelings.HOPE))
+        assertFalse(Feelings.isPleasant(Feelings.GUILT))
     }
 
     @Test

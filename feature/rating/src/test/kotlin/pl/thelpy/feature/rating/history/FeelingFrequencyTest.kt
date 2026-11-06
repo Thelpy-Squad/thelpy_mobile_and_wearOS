@@ -37,7 +37,7 @@ class FeelingFrequencyTest {
     @Test
     fun tiesKeepTheDisplayOrderOfTheFeelingList() {
         val result = mostFrequentFeelings(ratings(setOf(Feelings.OVERWHELM, Feelings.JOY, Feelings.SADNESS)))
-        assertEquals(listOf(Feelings.JOY, Feelings.SADNESS, Feelings.OVERWHELM), result.map { it.key })
+        assertEquals(listOf(Feelings.JOY, Feelings.OVERWHELM, Feelings.SADNESS), result.map { it.key })
     }
 
     @Test
@@ -46,7 +46,7 @@ class FeelingFrequencyTest {
         assertEquals(5, result.size)
         assertEquals(FeelingCount(Feelings.SHAME, 2), result.first())
         assertEquals(
-            listOf(Feelings.CALM, Feelings.JOY, Feelings.RELIEF, Feelings.GRATITUDE),
+            listOf(Feelings.JOY, Feelings.CALM, Feelings.RELIEF, Feelings.GRATITUDE),
             result.drop(1).map { it.key },
         )
         assertEquals(MAX_FREQUENT_FEELINGS, mostFrequentFeelings(ratings(Feelings.all.toSet())).size)

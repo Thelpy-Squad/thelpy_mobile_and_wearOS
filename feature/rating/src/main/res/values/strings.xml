@@ -67,6 +67,12 @@
     <string name="feeling_anger">Złość</string>
     <string name="feeling_frustration">Frustracja</string>
     <string name="feeling_overwhelm">Przytłoczenie</string>
+    <string name="feeling_energy">Energia</string>
+    <string name="feeling_confidence">Pewność siebie</string>
+    <string name="feeling_pride">Duma</string>
+    <string name="feeling_closeness">Bliskość</string>
+    <string name="feeling_hope">Nadzieja</string>
+    <string name="feeling_guilt">Poczucie winy</string>
 
     <!-- P32: therapy ended (T-074) -->
     <string name="rating_therapy_ended">Terapia została zakończona. Twoje dane są tylko do odczytu.</string>

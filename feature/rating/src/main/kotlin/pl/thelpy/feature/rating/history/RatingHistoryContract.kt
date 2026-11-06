@@ -52,7 +52,7 @@ internal const val MAX_FREQUENT_FEELINGS: Int = 5
 
 /**
  * The [limit] feelings chosen on the most rated days, most frequent first; ties keep the display order of
- * [Feelings.all]. Keys no longer in the list (D-015) are kept in storage but not shown.
+ * [Feelings.known]. Retired keys (D-095) still count; unknown keys (D-015) are kept in storage but not shown.
  */
 internal fun mostFrequentFeelings(
     ratings: List<Rating>,
@@ -64,7 +64,7 @@ internal fun mostFrequentFeelings(
             .filter(Feelings::isKnown)
             .groupingBy { it }
             .eachCount()
-    return Feelings.all
+    return Feelings.known
         .mapNotNull { key -> counts[key]?.let { FeelingCount(key, it) } }
         .sortedByDescending { it.days }
         .take(limit)
