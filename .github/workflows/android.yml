@@ -29,6 +29,10 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # The default "tools platform-tools" fails: sdkmanager no longer has a "tools" package.
+          # Platforms and build tools are installed by the Android Gradle Plugin on demand.
+          packages: "platform-tools"
 
       - name: Set up Gradle (wrapper validation + cache)
         uses: gradle/actions/setup-gradle@v4
