@@ -91,7 +91,7 @@ class WorkersTest : DataTest() {
                             appContext,
                             workerParameters,
                             sessionStore,
-                            OfflineFirstConfigRepository(api(), db.configCacheDao(), clock, io),
+                            OfflineFirstConfigRepository(api(), api(), api(), db.configCacheDao(), clock, io),
                             tasks,
                         )
                     }
@@ -177,16 +177,7 @@ class WorkersTest : DataTest() {
     @Test
     fun configRefreshStoresConfigAndTasks() =
         runTest {
-            respond = { request ->
-                if (request.url.encodedPath.endsWith(
-                        "config",
-                    )
-                ) {
-                    json(200, Fixtures.config())
-                } else {
-                    json(200, Fixtures.TASKS)
-                }
-            }
+            respond = { request -> Fixtures.configResponse(request) ?: json(200, Fixtures.TASKS) }
 
             assertEquals(ListenableWorker.Result.success(), worker<ConfigRefreshWorker>().doWork())
 

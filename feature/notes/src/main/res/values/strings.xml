@@ -36,6 +36,7 @@
     <string name="notes_session_at_session">Otworzę na sesji</string>
     <string name="notes_session_private">Zostaw dla siebie</string>
     <string name="notes_session_sheet_privacy">Terapeuta zobaczy notatkę tylko wtedy, gdy wybierzesz „Pokaż w widoku sesji”. Opisy momentów i oceny zostają na telefonie.</string>
+    <string name="notes_session_sheet_privacy_local">Notatka zostaje na telefonie, tak jak opisy momentów i oceny. Na sesji możesz otworzyć ją w aplikacji.</string>
     <string name="notes_shared">Notatka jest w widoku sesji</string>
     <string name="notes_share_not_session_day">Notatkę można pokazać tylko w dniu sesji.</string>
     <string name="notes_share_failed">Nie udało się połączyć. Spróbuj ponownie za chwilę.</string>
@@ -95,6 +96,7 @@
     <string name="notes_preview_task_unknown">Zadanie, którego nie ma już na liście</string>
     <string name="notes_preview_completion_note">%1$s: %2$s</string>
     <string name="notes_preview_note_title">Notatka</string>
+    <string name="notes_preview_note_local">Notatka zostaje na telefonie. Na sesji możesz otworzyć ją w aplikacji.</string>
     <string name="notes_preview_note_none">Notatka zostaje na telefonie. Terapeuta zobaczy ją tylko wtedy, gdy w dniu sesji wybierzesz „Pokaż w widoku sesji”.</string>
     <string name="notes_preview_note_at_session">Notatka zostaje na telefonie — otworzysz ją na sesji.</string>
     <string name="notes_preview_note_private">Notatka zostaje tylko dla Ciebie.</string>

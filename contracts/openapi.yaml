@@ -1,22 +1,24 @@
 openapi: 3.0.3
 info:
   title: Thelpy Patient API
-  version: 0.1.0
+  version: 1.1.0
   description: |
-    Contract v0 between the Thelpy patient app (Android) and the Thelpy backend.
-    Source: mobile SPEC §8. Owner: shared (mobile + backend), see `contracts/README.md`.
+    The patient app's (Android) part of the Thelpy backend API. Source of truth: `api-specification.yaml` of
+    Thelpy-Squad/thelpy_backend ("Thelpy Unified Backend API" 1.1.0); this file is its mobile subset (D-096):
+    the same paths, field names and wire values, with our own `operationId`s and tags (they name the generated
+    Kotlin APIs) and with inline enums extracted into named schemas. Therapist and web endpoints are left out.
 
     Conventions:
     - JSON, camelCase. Dates `YYYY-MM-DD`, date-times ISO-8601 with offset. IDs are UUID strings.
     - Errors are RFC 7807 `application/problem+json` with an extra `code`.
-    - Auth: `Authorization: Bearer <accessToken>` on every endpoint except link and token refresh.
+    - Auth: `Authorization: Bearer <accessToken>` on every endpoint except link, token refresh and helplines.
     - All optional fields are `nullable: true`. Enums are strings; clients tolerate unknown values.
     - Private data (ratings, notes, moment descriptions, sensor data) has no endpoint by design.
-      Only aggregated moment counts and an explicitly shared note leave the phone.
+      Only aggregated moment counts leave the phone.
 
     Examples use the fixture persona P-27 (no real personal data).
 servers:
-  - url: /api/v1
+  - url: /
 security:
   - bearerAuth: []
 tags:
@@ -28,8 +30,10 @@ tags:
     description: Homework tasks and their completions.
   - name: moments
     description: Aggregated stress-moment counts (no moment content).
-  - name: notes
-    description: Note shared by the patient on session day.
+  - name: sessions
+    description: The patient's upcoming therapy sessions.
+  - name: helplines
+    description: Public list of crisis helplines.
   - name: patient
     description: Patient account.
 paths:
@@ -44,7 +48,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/LinkRequest'
+              $ref: '#/components/schemas/LinkDeviceRequest'
             example:
               code: K7M4QX
       responses:
@@ -53,7 +57,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LinkResponse'
+                $ref: '#/components/schemas/TokenResponse'
               example:
                 accessToken: eyJhbGciOiJIUzI1NiJ9.example-access.signature
                 refreshToken: example-refresh-token-p27
@@ -65,7 +69,7 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: '#/components/schemas/ProblemDetail'
               example:
                 type: about:blank
                 title: Not Found
@@ -77,25 +81,13 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: '#/components/schemas/ProblemDetail'
               example:
                 type: about:blank
                 title: Gone
                 status: 410
                 detail: Link code has expired.
                 code: EXPIRED_CODE
-        '429':
-          description: Too many attempts (`RATE_LIMITED`).
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-              example:
-                type: about:blank
-                title: Too Many Requests
-                status: 429
-                detail: Too many link attempts. Try again later.
-                code: RATE_LIMITED
         default:
           $ref: '#/components/responses/UnexpectedError'
   /patient/token/refresh:
@@ -109,7 +101,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RefreshRequest'
+              $ref: '#/components/schemas/TokenRefreshRequest'
             example:
               refreshToken: example-refresh-token-p27
       responses:
@@ -118,17 +110,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TokenPair'
+                $ref: '#/components/schemas/TokenResponse'
               example:
                 accessToken: eyJhbGciOiJIUzI1NiJ9.example-access-2.signature
                 refreshToken: example-refresh-token-p27-2
                 expiresIn: 900
+                patientId: 6f1d3c2a-4b5e-4c7d-9a8b-1e2f3a4b5c6d
+                alias: P-27
         '401':
           description: Refresh token invalid, expired or revoked (`INVALID_REFRESH`).
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: '#/components/schemas/ProblemDetail'
               example:
                 type: about:blank
                 title: Unauthorized
@@ -141,95 +135,82 @@ paths:
     get:
       tags: [config]
       operationId: getPatientConfig
-      summary: Current configuration of the patient app.
+      summary: General configuration of the patient app (widgets, therapy status, moment defaults).
+      description: |
+        The backend also serves a legacy aggregated model with `?legacy=true`; this client never asks for it.
+        Note sections, emotions, tasks and sessions have their own endpoints.
       responses:
         '200':
-          description: Patient configuration.
+          description: The current configuration.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PatientConfig'
+                $ref: '#/components/schemas/GeneralConfig'
               example:
+                patientId: 6f1d3c2a-4b5e-4c7d-9a8b-1e2f3a4b5c6d
                 version: 3
                 alias: P-27
-                therapist:
-                  displayName: Marta Wiśniewska
                 therapyStatus: ACTIVE
-                widgets:
-                  - type: MOMENTS
-                    enabled: true
-                  - type: WELLBEING_RATING
-                    enabled: true
-                  - type: HOMEWORK
-                    enabled: true
-                  - type: NOTES
-                    enabled: true
-                  - type: INSIGHT
-                    enabled: false
-                  - type: MEDITATION_V2
-                    enabled: true
-                sessions:
-                  - id: 2b7e4f1a-8c3d-4e5f-a6b7-c8d9e0f1a2b3
-                    startsAt: '2026-02-26T17:00:00+01:00'
-                    durationMinutes: 50
-                  - id: 9c4a1b2d-3e5f-4a6b-8c7d-e9f0a1b2c3d4
-                    startsAt: '2026-03-05T17:00:00+01:00'
-                    durationMinutes: 50
-                noteSections:
-                  - key: week
-                    title: Co się wydarzyło w tym tygodniu
-                    custom: false
-                    order: 1
-                  - key: feelings
-                    title: Jakie uczucia były obecne
-                    custom: false
-                    order: 2
-                  - key: talk
-                    title: O czym chcę porozmawiać
-                    custom: false
-                    order: 3
-                  - key: breathing
-                    title: Jak poszło ćwiczenie oddechu
-                    custom: true
-                    order: 4
-                helplines:
-                  - id: 1a2b3c4d-0001-4000-8000-000000000001
-                    name: Numer alarmowy
-                    number: '112'
-                    availability: Gdy zagrożone jest zdrowie lub życie
-                    chatLabel: null
-                    chatUrl: null
-                    emphasized: true
-                    order: 1
-                  - id: 1a2b3c4d-0002-4000-8000-000000000002
-                    name: Kryzysowy Telefon Zaufania dla dorosłych
-                    number: 116 123
-                    availability: Bezpłatny i anonimowy
-                    chatLabel: 116sos.pl
-                    chatUrl: https://116sos.pl
-                    emphasized: false
-                    order: 2
-                  - id: 1a2b3c4d-0003-4000-8000-000000000003
-                    name: Centrum Wsparcia dla Osób Dorosłych w Kryzysie Psychicznym
-                    number: 800 70 22 22
-                    availability: Całodobowo
-                    chatLabel: centrumwsparcia.pl
-                    chatUrl: https://centrumwsparcia.pl
-                    emphasized: false
-                    order: 3
-                  - id: 1a2b3c4d-0004-4000-8000-000000000004
-                    name: Telefon Zaufania dla Dzieci i Młodzieży
-                    number: 116 111
-                    availability: Całodobowo
-                    chatLabel: 116111.pl
-                    chatUrl: https://116111.pl
-                    emphasized: false
-                    order: 4
+                therapistDisplayName: Marta Wiśniewska
+                widgetMoments: true
+                widgetWellbeingRating: true
+                widgetTasks: true
+                widgetNotes: true
                 learningPeriodDays: 7
-                momentDefaults:
-                  dailyPromptLimit: 3
-                  quietHoursStart: '22:00'
-                  quietHoursEnd: '07:00'
+                dailyPromptLimit: 3
+                quietHoursStart: '22:00'
+                quietHoursEnd: '07:00'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /patient/config/notes:
+    get:
+      tags: [config]
+      operationId: getPatientNoteSections
+      summary: Sections of the patient's note, defined by the therapist.
+      responses:
+        '200':
+          description: Note sections.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NoteSection'
+              example:
+                - key: week
+                  title: Co się wydarzyło w tym tygodniu
+                  prompt: null
+                  sortOrder: 0
+                  custom: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /patient/config/emotions:
+    get:
+      tags: [config]
+      operationId: getPatientEmotions
+      summary: Emotions the patient can choose, defined by the therapist.
+      responses:
+        '200':
+          description: Emotions in display order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PatientEmotion'
+              example:
+                - key: calm
+                  label: Spokój
+                  valence: POSITIVE
+                  sortOrder: 0
+                - key: unease
+                  label: Niepokój
+                  valence: NEGATIVE
+                  sortOrder: 1
         '401':
           $ref: '#/components/responses/Unauthorized'
         default:
@@ -238,39 +219,24 @@ paths:
     get:
       tags: [tasks]
       operationId: getPatientTasks
-      summary: Homework tasks assigned by the therapist.
+      summary: The patient's active homework tasks.
       responses:
         '200':
-          description: All tasks (active and inactive).
+          description: Active tasks.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TaskList'
+                $ref: '#/components/schemas/TaskListResponse'
               example:
                 tasks:
-                  - id: 5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e01
-                    title: Oddech 4-7-8
-                    description: Wieczorem, przed snem, 3 rundy.
-                    kind: RECURRING
-                    daysOfWeek: [MON, TUE, WED, THU, FRI, SAT, SUN]
-                    dueDate: null
-                    reminderTime: '21:00'
-                    active: true
-                  - id: 5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e02
-                    title: Zapisz jedną sytuację, w której udało się powiedzieć „nie”
-                    description: Wystarczy kilka zdań.
-                    kind: ONCE
-                    daysOfWeek: null
-                    dueDate: '2026-03-05'
-                    reminderTime: null
-                    active: true
-                  - id: 5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e03
-                    title: Spacer bez telefonu
-                    description: Co najmniej 20 minut.
+                  - id: 2b7c9d1e-3f4a-4b5c-8d6e-7f8a9b0c1d2e
+                    title: Spacer 15 minut
+                    description: Bez telefonu, w spokojnym tempie.
+                    icon: null
                     kind: RECURRING
                     daysOfWeek: [MON, WED, FRI]
                     dueDate: null
-                    reminderTime: null
+                    reminderTime: '18:00'
                     active: true
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -280,7 +246,7 @@ paths:
     post:
       tags: [tasks]
       operationId: postTaskCompletion
-      summary: Record that a task was done on a date. Idempotent by completion `id`.
+      summary: Record that a task was done on a day (idempotent per task and day, or by `id`).
       parameters:
         - name: taskId
           in: path
@@ -288,52 +254,45 @@ paths:
           schema:
             type: string
             format: uuid
-          example: 5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e01
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TaskCompletionRequest'
+              $ref: '#/components/schemas/TaskCompletion'
             example:
-              id: 0e1f2a3b-4c5d-4e6f-8a7b-9c0d1e2f3a4b
-              date: '2026-03-02'
+              id: 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+              completionDate: '2026-11-04'
               note: null
       responses:
         '201':
-          description: Completion created.
-        '200':
-          description: A completion with the same `id` already exists (idempotent retry).
+          # The backend echoes the stored TaskCompletion; the client needs only the status (an empty body must not
+          # fail the upload), so the body is not declared here (D-096).
+          description: Completion stored.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
-          description: Task does not exist for this patient (`TASK_NOT_FOUND`).
+          description: Unknown or inactive task (`NOT_FOUND`).
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
-              example:
-                type: about:blank
-                title: Not Found
-                status: 404
-                detail: Task not found.
-                code: TASK_NOT_FOUND
+                $ref: '#/components/schemas/ProblemDetail'
         default:
           $ref: '#/components/responses/UnexpectedError'
   /patient/moment-stats/{weekStart}:
     put:
       tags: [moments]
       operationId: putMomentStats
-      summary: Replace the moment bucket counts of one week (Monday-based, Europe/Warsaw).
+      summary: Replace the aggregated moment counts of one week (date × part of day × source).
       parameters:
         - name: weekStart
           in: path
           required: true
-          description: Monday of the week (`YYYY-MM-DD`).
+          description: Monday of the week; any other day is `422 INVALID_INPUT`.
           schema:
             type: string
             format: date
-          example: '2026-03-02'
+          example: '2026-11-02'
       requestBody:
         required: true
         content:
@@ -342,97 +301,93 @@ paths:
               $ref: '#/components/schemas/MomentStatsRequest'
             example:
               buckets:
-                - date: '2026-03-03'
-                  partOfDay: MORNING
-                  source: WATCH
-                  count: 1
-                - date: '2026-03-03'
+                - date: '2026-11-03'
                   partOfDay: AFTERNOON
-                  source: MANUAL
-                  count: 1
-                - date: '2026-03-04'
-                  partOfDay: MORNING
                   source: WATCH
-                  count: 1
+                  count: 2
       responses:
         '204':
-          description: Counts stored.
+          description: Week stored.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '422':
-          description: '`weekStart` is not a Monday, or a bucket date is outside the week (`INVALID_WEEK`).'
+          description: '`weekStart` is not a Monday or the buckets are invalid (`INVALID_INPUT`, `VALIDATION_ERROR`).'
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: '#/components/schemas/ProblemDetail'
               example:
                 type: about:blank
                 title: Unprocessable Entity
                 status: 422
                 detail: weekStart must be a Monday.
-                code: INVALID_WEEK
+                code: INVALID_INPUT
         default:
           $ref: '#/components/responses/UnexpectedError'
-  /patient/sessions/{sessionId}/shared-note:
-    put:
-      tags: [notes]
-      operationId: putSharedNote
-      summary: Share the patient's note with the therapist for one session (session day only).
+  /patient/sessions/upcoming:
+    get:
+      tags: [sessions]
+      operationId: getUpcomingSessions
+      summary: The patient's upcoming therapy sessions.
       parameters:
-        - name: sessionId
-          in: path
-          required: true
+        - name: limit
+          in: query
+          required: false
           schema:
-            type: string
-            format: uuid
-          example: 9c4a1b2d-3e5f-4a6b-8c7d-e9f0a1b2c3d4
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SharedNoteRequest'
-            example:
-              cycleId: 7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d
-              sections:
-                - key: week
-                  title: Co się wydarzyło w tym tygodniu
-                  text: Kilka trudniejszych rozmów w pracy.
-                - key: talk
-                  title: O czym chcę porozmawiać
-                  text: Jak reagować, gdy ktoś podnosi głos.
-              items:
-                - kind: MOMENT
-                  label: Wtorek 09:12 · Telefon od szefa
-                - kind: FEELING
-                  label: niepokój
+            type: integer
+            default: 5
       responses:
-        '204':
-          description: Note stored (replaces a previously shared note for this session).
+        '200':
+          description: Upcoming sessions, soonest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UpcomingSession'
+              example:
+                - id: 3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f
+                  scheduledAt: '2026-11-05T17:00:00+01:00'
+                  durationMinutes: 50
+                  status: SCHEDULED
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '409':
-          description: Today (Europe/Warsaw) is not the day of this session (`NOT_SESSION_DAY`).
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /helplines:
+    get:
+      tags: [helplines]
+      operationId: getHelplines
+      summary: Public list of crisis helplines.
+      security: []
+      responses:
+        '200':
+          description: Helplines in display order.
           content:
-            application/problem+json:
+            application/json:
               schema:
-                $ref: '#/components/schemas/Problem'
+                type: array
+                items:
+                  $ref: '#/components/schemas/Helpline'
               example:
-                type: about:blank
-                title: Conflict
-                status: 409
-                detail: Notes can be shared only on session day.
-                code: NOT_SESSION_DAY
+                - id: 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+                  name: Telefon zaufania dla dorosłych
+                  number: '116 123'
+                  availability: codziennie 14:00–22:00
+                  chatLabel: null
+                  chatUrl: null
+                  emphasized: false
+                  sortOrder: 1
         default:
           $ref: '#/components/responses/UnexpectedError'
   /patient:
     delete:
       tags: [patient]
       operationId: deletePatient
-      summary: Delete all server-side data of the patient and revoke all tokens.
+      summary: Delete the patient account and its server data (GDPR); the app then erases local data.
       responses:
         '204':
-          description: Deleted.
+          description: Account deleted.
         '401':
           $ref: '#/components/responses/Unauthorized'
         default:
@@ -442,13 +397,14 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
+      bearerFormat: JWT
   responses:
     Unauthorized:
       description: Missing, invalid or expired access token (`UNAUTHORIZED`). The client refreshes once and retries.
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/Problem'
+            $ref: '#/components/schemas/ProblemDetail'
           example:
             type: about:blank
             title: Unauthorized
@@ -460,46 +416,29 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/Problem'
+            $ref: '#/components/schemas/ProblemDetail'
           example:
             type: about:blank
             title: Internal Server Error
             status: 500
-            detail: null
+            detail: Unexpected error.
             code: INTERNAL_ERROR
   schemas:
-    LinkRequest:
+    LinkDeviceRequest:
       type: object
       required: [code]
       properties:
         code:
           type: string
-          description: Six-character link code without separators (displayed as `K7M-4QX`).
-          minLength: 6
-          maxLength: 6
-          example: K7M4QX
-    RefreshRequest:
+          description: 6-character link code.
+    TokenRefreshRequest:
       type: object
       required: [refreshToken]
       properties:
         refreshToken:
           type: string
-    TokenPair:
+    TokenResponse:
       type: object
-      required: [accessToken, refreshToken, expiresIn]
-      properties:
-        accessToken:
-          type: string
-        refreshToken:
-          type: string
-        expiresIn:
-          type: integer
-          format: int32
-          minimum: 1
-          description: Access token lifetime in seconds.
-    LinkResponse:
-      type: object
-      description: '`TokenPair` fields plus the patient identity (flat object on the wire).'
       required: [accessToken, refreshToken, expiresIn, patientId, alias]
       properties:
         accessToken:
@@ -508,177 +447,111 @@ components:
           type: string
         expiresIn:
           type: integer
-          format: int32
-          minimum: 1
           description: Access token lifetime in seconds.
         patientId:
           type: string
           format: uuid
         alias:
           type: string
-          description: Pseudonym given by the therapist.
-          example: P-27
     TherapyStatus:
       type: string
-      enum: [ACTIVE, ENDED]
-    PatientConfig:
+      enum: [PENDING, ACTIVE, ENDED]
+    GeneralConfig:
       type: object
-      required:
-        - version
-        - alias
-        - therapist
-        - therapyStatus
-        - widgets
-        - sessions
-        - noteSections
-        - helplines
-        - learningPeriodDays
-        - momentDefaults
+      required: [patientId, version]
       properties:
+        patientId:
+          type: string
+          format: uuid
         version:
           type: integer
-          format: int32
-          description: Increases whenever the therapist changes the configuration.
+          description: Incremented on any change of the configuration or its sub-resources.
         alias:
           type: string
-        therapist:
-          $ref: '#/components/schemas/Therapist'
+          nullable: true
         therapyStatus:
-          $ref: '#/components/schemas/TherapyStatus'
-        widgets:
-          type: array
-          items:
-            $ref: '#/components/schemas/WidgetConfig'
-        sessions:
-          type: array
-          description: Past and upcoming sessions, ordered by `startsAt`.
-          items:
-            $ref: '#/components/schemas/Session'
-        noteSections:
-          type: array
-          items:
-            $ref: '#/components/schemas/NoteSection'
-        helplines:
-          type: array
-          items:
-            $ref: '#/components/schemas/Helpline'
+          allOf:
+            - $ref: '#/components/schemas/TherapyStatus'
+          nullable: true
+        therapistDisplayName:
+          type: string
+          nullable: true
+        widgetMoments:
+          type: boolean
+          nullable: true
+        widgetWellbeingRating:
+          type: boolean
+          nullable: true
+        widgetTasks:
+          type: boolean
+          nullable: true
+        widgetNotes:
+          type: boolean
+          nullable: true
         learningPeriodDays:
           type: integer
-          format: int32
-          minimum: 0
-          description: Days of watch data collected before automatic detection starts.
-        momentDefaults:
-          $ref: '#/components/schemas/MomentDefaults'
-    Therapist:
-      type: object
-      required: [displayName]
-      properties:
-        displayName:
-          type: string
-    WidgetConfig:
-      type: object
-      required: [type, enabled]
-      properties:
-        type:
-          type: string
-          description: |
-            Widget type. Free string so new types do not break old clients; known values:
-            MOMENTS, WELLBEING_RATING, HOMEWORK, NOTES, INSIGHT, EXERCISES, QUESTIONNAIRES.
-            Clients ignore unknown types.
-          example: WELLBEING_RATING
-        enabled:
-          type: boolean
-    Session:
-      type: object
-      required: [id, startsAt, durationMinutes]
-      properties:
-        id:
-          type: string
-          format: uuid
-        startsAt:
-          type: string
-          format: date-time
-        durationMinutes:
-          type: integer
-          format: int32
-          minimum: 1
-    NoteSection:
-      type: object
-      required: [key, title, custom, order]
-      properties:
-        key:
-          type: string
-          description: Stable section key (e.g. `week`, `feelings`, `talk`, or a therapist-defined key).
-        title:
-          type: string
-        custom:
-          type: boolean
-          description: True when the section was added by the therapist.
-        order:
-          type: integer
-          format: int32
-    Helpline:
-      type: object
-      required: [id, name, number, emphasized, order]
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        number:
-          type: string
-          description: Phone number as displayed (digits and spaces).
-        availability:
-          type: string
           nullable: true
-        chatLabel:
-          type: string
-          nullable: true
-        chatUrl:
-          type: string
-          nullable: true
-          description: HTTPS URL opened in the browser.
-        emphasized:
-          type: boolean
-        order:
-          type: integer
-          format: int32
-    MomentDefaults:
-      type: object
-      required: [dailyPromptLimit, quietHoursStart, quietHoursEnd]
-      properties:
         dailyPromptLimit:
           type: integer
-          format: int32
-          minimum: 0
-          maximum: 5
+          nullable: true
         quietHoursStart:
-          $ref: '#/components/schemas/LocalTime'
+          type: string
+          description: '`HH:mm`.'
+          nullable: true
         quietHoursEnd:
-          $ref: '#/components/schemas/LocalTime'
-    LocalTime:
+          type: string
+          description: '`HH:mm`.'
+          nullable: true
+    NoteSection:
+      type: object
+      required: [key, title]
+      properties:
+        id:
+          type: string
+          format: uuid
+          nullable: true
+        key:
+          type: string
+        title:
+          type: string
+        prompt:
+          type: string
+          nullable: true
+        sortOrder:
+          type: integer
+          nullable: true
+        custom:
+          type: boolean
+          nullable: true
+    EmotionValence:
       type: string
-      description: Local time in Europe/Warsaw, `HH:mm`.
-      pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
-      example: '21:00'
+      enum: [POSITIVE, NEGATIVE]
+    PatientEmotion:
+      type: object
+      required: [key, label, valence]
+      properties:
+        id:
+          type: string
+          format: uuid
+          nullable: true
+        key:
+          type: string
+        label:
+          type: string
+        valence:
+          $ref: '#/components/schemas/EmotionValence'
+        sortOrder:
+          type: integer
+          nullable: true
     TaskKind:
       type: string
       enum: [ONCE, RECURRING]
     DayOfWeek:
       type: string
       enum: [MON, TUE, WED, THU, FRI, SAT, SUN]
-    TaskList:
+    TaskDefinition:
       type: object
-      required: [tasks]
-      properties:
-        tasks:
-          type: array
-          items:
-            $ref: '#/components/schemas/Task'
-    Task:
-      type: object
-      required: [id, title, description, kind, active]
+      required: [id, title, kind]
       properties:
         id:
           type: string
@@ -687,45 +560,65 @@ components:
           type: string
         description:
           type: string
+          nullable: true
+        icon:
+          type: string
+          nullable: true
         kind:
           $ref: '#/components/schemas/TaskKind'
         daysOfWeek:
           type: array
           nullable: true
-          description: Days on which a RECURRING task is due. Null for ONCE tasks.
           items:
             $ref: '#/components/schemas/DayOfWeek'
         dueDate:
           type: string
           format: date
           nullable: true
-          description: Due date of a ONCE task. Null for RECURRING tasks.
         reminderTime:
           type: string
+          description: '`HH:mm`.'
           nullable: true
-          description: Local reminder time in Europe/Warsaw, `HH:mm`. Null = no reminder.
-          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
         active:
           type: boolean
-    TaskCompletionRequest:
+          nullable: true
+    TaskListResponse:
       type: object
-      required: [id, date]
+      required: [tasks]
+      properties:
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskDefinition'
+    TaskCompletion:
+      type: object
+      required: [completionDate]
       properties:
         id:
           type: string
           format: uuid
-          description: Client-generated completion id; makes retries idempotent.
-        date:
+          nullable: true
+        taskId:
+          type: string
+          format: uuid
+          nullable: true
+        patientId:
+          type: string
+          format: uuid
+          nullable: true
+        completionDate:
           type: string
           format: date
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
         note:
           type: string
           nullable: true
-          description: Optional short note the patient chose to add to the completion.
     PartOfDay:
       type: string
-      description: 'NIGHT 22–06, MORNING 06–10, MIDDAY 10–14, AFTERNOON 14–18, EVENING 18–22 (Europe/Warsaw).'
-      enum: [NIGHT, MORNING, MIDDAY, AFTERNOON, EVENING]
+      enum: [MORNING, AFTERNOON, EVENING, NIGHT]
     MomentSource:
       type: string
       enum: [WATCH, MANUAL]
@@ -742,7 +635,6 @@ components:
           $ref: '#/components/schemas/MomentSource'
         count:
           type: integer
-          format: int32
           minimum: 0
     MomentStatsRequest:
       type: object
@@ -752,61 +644,62 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MomentBucket'
-    SharedNoteRequest:
+    SessionStatus:
+      type: string
+      enum: [SCHEDULED, CANCELLED, COMPLETED]
+    UpcomingSession:
       type: object
-      required: [cycleId, sections, items]
+      required: [id, scheduledAt, durationMinutes, status]
       properties:
-        cycleId:
+        id:
           type: string
           format: uuid
-        sections:
-          type: array
-          items:
-            $ref: '#/components/schemas/SharedNoteSection'
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/SharedNoteItem'
-    SharedNoteSection:
+        scheduledAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+        status:
+          $ref: '#/components/schemas/SessionStatus'
+    Helpline:
       type: object
-      required: [key, title, text]
+      required: [id, name, number]
       properties:
-        key:
+        id:
           type: string
-        title:
+          format: uuid
+        name:
           type: string
-        text:
+        number:
           type: string
-    SharedNoteItemKind:
-      type: string
-      enum: [MOMENT, FEELING]
-    SharedNoteItem:
+        availability:
+          type: string
+          nullable: true
+        chatLabel:
+          type: string
+          nullable: true
+        chatUrl:
+          type: string
+          nullable: true
+        emphasized:
+          type: boolean
+          nullable: true
+        sortOrder:
+          type: integer
+          nullable: true
+    ProblemDetail:
       type: object
-      required: [kind, label]
-      properties:
-        kind:
-          $ref: '#/components/schemas/SharedNoteItemKind'
-        label:
-          type: string
-    Problem:
-      type: object
-      description: RFC 7807 problem details with an application error `code`.
       required: [type, title, status, code]
       properties:
         type:
           type: string
-          description: Problem type URI (`about:blank` when not specific).
         title:
           type: string
         status:
           type: integer
-          format: int32
         detail:
           type: string
           nullable: true
         code:
           type: string
-          description: |
-            Application error code. Known values: INVALID_CODE, EXPIRED_CODE, RATE_LIMITED, INVALID_REFRESH,
-            UNAUTHORIZED, TASK_NOT_FOUND, INVALID_WEEK, NOT_SESSION_DAY, INTERNAL_ERROR, UNAVAILABLE.
-            Clients map unknown codes to a generic error.
+          description: Machine-readable error code.

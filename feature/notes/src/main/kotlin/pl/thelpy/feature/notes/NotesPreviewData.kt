@@ -86,4 +86,7 @@ internal object NotesPreviewData {
         withItems.copy(sessionDay = SessionDayUi("session-1", LocalTime.of(17, 0), NoteShareMode.NONE))
 
     val sessionSheet: SessionSheetUi = SessionSheetUi(startsAt = LocalTime.of(17, 0))
+
+    /** P25 while the backend has no shared-note endpoint (D-096). */
+    val sessionSheetLocal: SessionSheetUi = sessionSheet.copy(sharingAvailable = false)
 }

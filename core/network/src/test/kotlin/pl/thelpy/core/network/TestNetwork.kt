@@ -81,6 +81,10 @@ internal fun problem(
 internal fun tokenPair(
     access: String,
     refresh: String,
-): MockResponse = jsonResponse(200, """{"accessToken":"$access","refreshToken":"$refresh","expiresIn":900}""")
+): MockResponse =
+    jsonResponse(
+        200,
+        """{"accessToken":"$access","refreshToken":"$refresh","expiresIn":900,"patientId":"6f1d3c2a-4b5e-4c7d-9a8b-1e2f3a4b5c6d","alias":"P-27"}""",
+    )
 
 internal const val EMPTY_TASKS = """{"tasks":[]}"""

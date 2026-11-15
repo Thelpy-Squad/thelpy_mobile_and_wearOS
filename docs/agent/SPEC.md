@@ -368,45 +368,43 @@ enum class PartOfDay { NIGHT /*22–06*/, MORNING /*06–10*/, MIDDAY /*10–14*
 | `sensor_batch_receipt` | `batch_id` PK, `received_at` | idempotent batch ingestion |
 
 Retention: `RetentionWorker` daily deletes raw samples older than 7 days. "Usuń wszystkie moje dane"
-clears all tables, DataStore, scheduled work, notifications, then calls `DELETE /api/v1/patient`.
+clears all tables, DataStore, scheduled work, notifications, then calls `DELETE /patient`.
 
 ---
 
-## 8. API contract v0 (to be written to `contracts/openapi.yaml` in T-010)
+## 8. API contract (backend API 1.1.0, D-096)
 
-Base: `/api/v1`. JSON camelCase. Dates `YYYY-MM-DD`, date-times ISO-8601 with offset. IDs are UUID
-strings. Errors: RFC 7807 `application/problem+json` with extra `code`. Auth: `Authorization: Bearer <access>`.
+`contracts/openapi.yaml` is the mobile subset of the backend's `api-specification.yaml`
+(Thelpy-Squad/thelpy_backend), which owns the contract. No base path: the backend serves the paths from the root
+(`servers: - url: /`). JSON camelCase. Dates `YYYY-MM-DD`, date-times ISO-8601 with offset. IDs are UUID strings.
+Errors: RFC 7807 `application/problem+json` (`ProblemDetail`) with extra `code`. Auth: `Authorization: Bearer <access>`.
 
 | Method & path | Request | Response | Errors (`code`) |
 | --- | --- | --- | --- |
-| `POST /patient/link` (no auth) | `{ "code": "K7M4QX" }` | 200 `TokenPair & { patientId, alias }` | 404 `INVALID_CODE`, 410 `EXPIRED_CODE`, 429 `RATE_LIMITED` |
-| `POST /patient/token/refresh` (no auth) | `{ "refreshToken" }` | 200 `TokenPair` | 401 `INVALID_REFRESH` |
-| `GET /patient/config` | — | 200 `PatientConfig` | 401 |
-| `GET /patient/tasks` | — | 200 `{ "tasks": [Task] }` | 401 |
-| `POST /patient/tasks/{taskId}/completions` | `{ "id", "date", "note"? }` | 201 (also 200 if same id exists — idempotent) | 404 `TASK_NOT_FOUND` |
-| `PUT /patient/moment-stats/{weekStart}` | `{ "buckets": [ { "date", "partOfDay", "source", "count" } ] }` | 204 | 422 `INVALID_WEEK` |
-| `PUT /patient/sessions/{sessionId}/shared-note` | `{ "cycleId", "sections": [ {"key","title","text"} ], "items": [ {"kind": "MOMENT"/"FEELING", "label"} ] }` | 204 | 409 `NOT_SESSION_DAY` |
+| `POST /patient/link` (no auth) | `LinkDeviceRequest { code }` | 200 `TokenResponse` (tokens, `patientId`, `alias`) | 404 `INVALID_CODE`, 410 `EXPIRED_CODE`, 429 `RATE_LIMITED` |
+| `POST /patient/token/refresh` (no auth) | `TokenRefreshRequest { refreshToken }` | 200 `TokenResponse` | 401 `INVALID_REFRESH` |
+| `GET /patient/config` | — | 200 `GeneralConfig` | 401 |
+| `GET /patient/config/notes` | — | 200 `[NoteSection]` | 401 |
+| `GET /patient/config/emotions` | — | 200 `[PatientEmotion]` | 401 |
+| `GET /patient/sessions/upcoming?limit=` | — | 200 `[UpcomingSession]` | 401 |
+| `GET /helplines` (no auth) | — | 200 `[Helpline]` | — |
+| `GET /patient/tasks` | — | 200 `TaskListResponse { tasks: [TaskDefinition] }` | 401 |
+| `POST /patient/tasks/{taskId}/completions` | `TaskCompletion { id, completionDate, note? }` | 201 (body ignored by the client) | 404 `NOT_FOUND` |
+| `PUT /patient/moment-stats/{weekStart}` | `{ "buckets": [ { "date", "partOfDay", "source", "count" } ] }` | 204 | 422 `INVALID_INPUT` |
 | `DELETE /patient` | — | 204 | — |
 
-Schemas:
+The client assembles `PatientConfig` (`:core:model`) from the five GETs in one refresh; any failing part leaves the
+cache untouched. Mapping (`:core:data` `NetworkMappers.kt`):
 
-```yaml
-TokenPair: { accessToken: string, refreshToken: string, expiresIn: integer }   # seconds
-PatientConfig:
-  version: integer
-  alias: string
-  therapist: { displayName: string }
-  therapyStatus: [ACTIVE, ENDED]
-  widgets: [ { type: string, enabled: boolean } ]          # type is a free string; client maps unknown → UNKNOWN
-  sessions: [ { id: uuid, startsAt: date-time, durationMinutes: integer } ]
-  noteSections: [ { key: string, title: string, custom: boolean, order: integer } ]
-  helplines: [ { id, name, number, availability?, chatLabel?, chatUrl?, emphasized: boolean, order: integer } ]
-  learningPeriodDays: integer
-  momentDefaults: { dailyPromptLimit: integer, quietHoursStart: "HH:mm", quietHoursEnd: "HH:mm" }
-Task: { id: uuid, title, description, kind: [ONCE, RECURRING], daysOfWeek?: [MON..SUN], dueDate?: date,
-        reminderTime?: "HH:mm", active: boolean }
-Problem: { type, title, status, detail?, code }
-```
+- `GeneralConfig` widget flags (`widgetMoments`, `widgetWellbeingRating`, `widgetTasks`, `widgetNotes`; missing =
+  off) → widgets; `therapyStatus` ENDED → ENDED, PENDING and unknown → ACTIVE; missing `learningPeriodDays`,
+  `dailyPromptLimit`, quiet hours → SPEC P19 / §10.3 defaults.
+- Sessions: CANCELLED dropped; the endpoint lists upcoming ones only, so sessions that already started stay in the
+  cache (up to 366 days) for the session preview and the calendar.
+- Note sections, helplines, emotions: `sortOrder`, else list order. Emotions with an unknown valence are dropped.
+- `partOfDay` on the wire is MORNING / AFTERNOON / EVENING / NIGHT; the domain's MIDDAY is sent as AFTERNOON
+  (counts on the same key are summed).
+- The backend has no shared-note endpoint: P25 offers no "Pokaż w widoku sesji" until it returns (B-014).
 
 All optional fields are explicitly `nullable: true`. Enums are strings; the client tolerates unknown values:
 generate with `enumUnknownDefaultCase = true` and decode with `Json { ignoreUnknownKeys = true;

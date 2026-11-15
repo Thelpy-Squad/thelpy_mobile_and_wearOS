@@ -1,0 +1,8 @@
+[
+  {
+    "id": "2b7e4f1a-8c3d-4e5f-a6b7-c8d9e0f1a2b3",
+    "scheduledAt": "{{prevSessionAt}}",
+    "durationMinutes": 50,
+    "status": "COMPLETED"
+  }
+]

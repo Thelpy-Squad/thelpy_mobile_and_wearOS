@@ -247,7 +247,7 @@ internal class NotesViewModel
                 sessionDay = sessionDay,
                 sessionSheet =
                     if (sessionDay != null && local.sheet.visible) {
-                        SessionSheetUi(sessionDay.startsAt, local.sheet.sharing)
+                        SessionSheetUi(sessionDay.startsAt, local.sheet.sharing, notesRepository.sharingAvailable)
                     } else {
                         null
                     },

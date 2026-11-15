@@ -18,9 +18,9 @@ If SPEC and PLAN disagree, SPEC wins and you log the conflict in DECISIONS.md.
 
 - **Private data never leaves the phone.** Wellbeing ratings, notes, moment descriptions, raw sensor
   data, HRV windows and baselines have NO remote implementation. Only these go to the server:
-  link/token calls, `GET /patient/config`, `GET /patient/tasks`, task completions, moment counters
-  (date × part of day × source), a note the patient explicitly shares on session day, and `DELETE /patient`
-  (delete-all). Adding any other outbound data path is forbidden. Single exception: the **debug-build-only**,
+  link/token calls, `GET /patient/config` (+ `/notes`, `/emotions`), `GET /patient/sessions/upcoming`,
+  `GET /helplines`, `GET /patient/tasks`, task completions, moment counters (date × part of day × source), a note
+  the patient explicitly shares on session day (no backend endpoint yet, B-014), and `DELETE /patient` (delete-all). Adding any other outbound data path is forbidden. Single exception: the **debug-build-only**,
   user-initiated CSV export of sensor windows and raw watch samples via the share sheet (T-065, D-090) for the
   algorithm team; a test guarantees it does not exist in release.
 - **No analytics, crash reporting or tracking SDKs** (no Firebase, Crashlytics, Sentry, Amplitude, …).
@@ -37,9 +37,9 @@ If SPEC and PLAN disagree, SPEC wins and you log the conflict in DECISIONS.md.
   pushes if configured.
 - **Protected files:** never edit `scripts/agent-loop.sh`, `scripts/verify.sh`, `.claude/**`, `gradle/wrapper/**`.
   `scripts/verify-tasks*.txt` are append-only.
-- **Contract:** until T-023 is `done`, fix `contracts/openapi.yaml` whenever generation or strict fixture decoding
-  exposes a bug in it, and log a D-0xx decision. After T-023, do not edit it; contract changes go to BLOCKERS.md
-  as a proposal for the team (B-001).
+- **Contract:** `contracts/openapi.yaml` is the mobile subset of the backend's `api-specification.yaml`
+  (Thelpy-Squad/thelpy_backend, D-096). Change it only to follow the backend spec, and log a D-0xx decision;
+  anything the app needs that the backend lacks goes to BLOCKERS.md as a proposal for the team.
 - **Watch privacy (`:wear`, M9):** the watch sends data only to the paired phone node with `isNearby == true`
   over the Wear Data Layer, never to any server or the cloud relay; `:wear` has no INTERNET permission (removed
   with `tools:node="remove"`, guarded by its `MergedManifestTest`). The watch never shows stress information.

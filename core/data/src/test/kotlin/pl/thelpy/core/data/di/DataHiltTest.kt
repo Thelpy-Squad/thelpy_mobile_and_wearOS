@@ -150,9 +150,8 @@ class DataHiltTest {
         runTest {
             respond = { request ->
                 when (request.path) {
-                    "/api/v1/patient/link" -> json(200, Fixtures.LINK_OK)
-                    "/api/v1/patient/config" -> json(200, Fixtures.config())
-                    else -> problem(404, "NOT_FOUND")
+                    "/patient/link" -> json(200, Fixtures.LINK_OK)
+                    else -> Fixtures.configResponse(request) ?: problem(404, "NOT_FOUND")
                 }
             }
 
@@ -171,7 +170,8 @@ class DataHiltTest {
             assertEquals(TestClock.DEFAULT_INSTANT.plusSeconds(900), tokens.accessTokenExpiresAt)
 
             configRepository.refresh().getOrThrow()
-            assertEquals("Bearer access-1", requests.last().headers["Authorization"])
+            assertEquals("Bearer access-1", requests.last { it.path == "/patient/config" }.headers["Authorization"])
+            assertNull(requests.last { it.path == "/helplines" }.headers["Authorization"])
             assertEquals("Marta Wiśniewska", configRepository.config.first()?.therapistName)
         }
 
@@ -194,8 +194,13 @@ class DataHiltTest {
         runTest {
             respond = { request ->
                 when (request.path) {
-                    "/api/v1/patient/link" -> json(200, Fixtures.LINK_OK)
-                    "/api/v1/patient/token/refresh" -> problem(401, "INVALID_REFRESH")
+                    "/patient/link" -> json(200, Fixtures.LINK_OK)
+
+                    "/patient/token/refresh" -> problem(401, "INVALID_REFRESH")
+
+                    // Public endpoint (`security: []`): sent without a token, never 401.
+                    "/helplines" -> json(200, Fixtures.DEFAULT_HELPLINES)
+
                     else -> problem(401, "UNAUTHORIZED")
                 }
             }
@@ -222,8 +227,13 @@ class DataHiltTest {
         runTest {
             respond = { request ->
                 when (request.path) {
-                    "/api/v1/patient/link" -> json(200, Fixtures.LINK_OK)
-                    "/api/v1/patient/token/refresh" -> problem(401, "INVALID_REFRESH")
+                    "/patient/link" -> json(200, Fixtures.LINK_OK)
+
+                    "/patient/token/refresh" -> problem(401, "INVALID_REFRESH")
+
+                    // Public endpoint (`security: []`): sent without a token, never 401.
+                    "/helplines" -> json(200, Fixtures.DEFAULT_HELPLINES)
+
                     else -> problem(401, "UNAUTHORIZED")
                 }
             }
@@ -248,7 +258,7 @@ class DataHiltTest {
 
             // Linking again with a new code ends the expired state.
             respond = { request ->
-                if (request.path == "/api/v1/patient/link") json(200, Fixtures.LINK_OK) else problem(404, "NOT_FOUND")
+                if (request.path == "/patient/link") json(200, Fixtures.LINK_OK) else problem(404, "NOT_FOUND")
             }
             sessionRepository.link("K7M4QX").getOrThrow()
             assertTrue(sessionRepository.state.first() is SessionState.Linked)
@@ -268,24 +278,23 @@ class DataHiltTest {
         runTest {
             respond = { request ->
                 when (request.path) {
-                    "/api/v1/patient/link" -> {
+                    "/patient/link" -> {
                         json(200, Fixtures.LINK_OK)
                     }
 
-                    "/api/v1/patient/token/refresh" -> {
-                        json(200, """{"accessToken":"access-2","refreshToken":"refresh-2","expiresIn":600}""")
-                    }
-
-                    "/api/v1/patient/config" -> {
-                        if (request.headers["Authorization"] == "Bearer access-2") {
-                            json(200, Fixtures.config())
-                        } else {
-                            problem(401, "UNAUTHORIZED")
-                        }
+                    "/patient/token/refresh" -> {
+                        json(
+                            200,
+                            """{"accessToken":"access-2","refreshToken":"refresh-2","expiresIn":600,"patientId":"7f3e2d1c-0b9a-4c8d-9e7f-6a5b4c3d2e1f","alias":"P-27"}""",
+                        )
                     }
 
                     else -> {
-                        problem(404, "NOT_FOUND")
+                        if (request.path == "/helplines" || request.headers["Authorization"] == "Bearer access-2") {
+                            Fixtures.configResponse(request) ?: problem(404, "NOT_FOUND")
+                        } else {
+                            problem(401, "UNAUTHORIZED")
+                        }
                     }
                 }
             }
@@ -304,7 +313,7 @@ class DataHiltTest {
         runTest {
             respond = { request ->
                 when {
-                    request.path == "/api/v1/patient/link" -> json(200, Fixtures.LINK_OK)
+                    request.path == "/patient/link" -> json(200, Fixtures.LINK_OK)
                     request.method == "DELETE" -> json(204)
                     else -> problem(404, "NOT_FOUND")
                 }
@@ -316,7 +325,7 @@ class DataHiltTest {
             sessionRepository.deleteAllData().getOrThrow()
 
             assertEquals("DELETE", requests.last().method)
-            assertEquals("/api/v1/patient", requests.last().path)
+            assertEquals("/patient", requests.last().path)
             assertEquals(SessionState.SignedOut, sessionRepository.state.first())
             assertNull(ratingRepository.observeRating(LocalDate.of(2026, 3, 2)).first())
             assertEquals(false, settingsRepository.settings.first().onboardingCompleted)
@@ -326,7 +335,7 @@ class DataHiltTest {
     fun deleteAllDataKeepsEverythingWhenTheServerCannotBeReached() =
         runTest {
             respond = { request ->
-                if (request.path == "/api/v1/patient/link") json(200, Fixtures.LINK_OK) else problem(503, "UNAVAILABLE")
+                if (request.path == "/patient/link") json(200, Fixtures.LINK_OK) else problem(503, "UNAVAILABLE")
             }
             sessionRepository.link("K7M4QX").getOrThrow()
             ratingRepository.save(Rating(LocalDate.of(2026, 3, 2), face = 4, feelings = emptySet()))

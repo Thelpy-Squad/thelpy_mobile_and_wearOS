@@ -159,7 +159,7 @@ class MomentRepositoryTest : DataTest() {
 
             val request = requests.single()
             assertEquals("PUT", request.method)
-            assertEquals("/api/v1/patient/moment-stats/2026-03-02", request.path)
+            assertEquals("/patient/moment-stats/2026-03-02", request.path)
             val body = Json.parseToJsonElement(request.bodyText).jsonObject
             assertEquals(setOf("buckets"), body.keys)
             val buckets = body.getValue("buckets").jsonArray.map { it.jsonObject }
@@ -209,7 +209,7 @@ class MomentRepositoryTest : DataTest() {
             uploader.upload().getOrThrow()
 
             assertEquals(
-                listOf("/api/v1/patient/moment-stats/2026-03-02", "/api/v1/patient/moment-stats/2026-03-09"),
+                listOf("/patient/moment-stats/2026-03-02", "/patient/moment-stats/2026-03-09"),
                 requests.map { it.path },
             )
         }
@@ -251,8 +251,24 @@ class MomentRepositoryTest : DataTest() {
                         .jsonPrimitive.content.length == ISO_DATE_LENGTH
                 },
             )
+            // The backend has four parts of day: MIDDAY is sent as AFTERNOON, counts on the same key are summed.
+            val expectedOnWire =
+                expected.entries
+                    .groupBy { (key, _) ->
+                        Triple(
+                            key.first,
+                            if (key.second ==
+                                PartOfDay.MIDDAY
+                            ) {
+                                PartOfDay.AFTERNOON
+                            } else {
+                                key.second
+                            },
+                            key.third,
+                        )
+                    }.mapValues { (_, entries) -> entries.sumOf { it.value } }
             assertEquals(
-                expected,
+                expectedOnWire,
                 sent
                     .filter { it.getValue("count").jsonPrimitive.int > 0 }
                     .associate {

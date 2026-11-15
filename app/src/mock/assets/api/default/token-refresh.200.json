@@ -1,5 +1,7 @@
 {
   "accessToken": "mock-access-token-p27-refreshed",
   "refreshToken": "mock-refresh-token-p27-refreshed",
-  "expiresIn": 900
+  "expiresIn": 900,
+  "patientId": "6f1d3c2a-4b5e-4c7d-9a8b-1e2f3a4b5c6d",
+  "alias": "P-27"
 }

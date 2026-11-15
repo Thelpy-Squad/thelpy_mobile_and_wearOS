@@ -6,7 +6,7 @@ import okhttp3.Request
 import okhttp3.Response
 import pl.thelpy.core.network.di.RefreshApi
 import pl.thelpy.core.network.generated.api.AuthApi
-import pl.thelpy.core.network.generated.model.RefreshRequest
+import pl.thelpy.core.network.generated.model.TokenRefreshRequest
 import java.io.IOException
 import javax.inject.Inject
 
@@ -82,7 +82,7 @@ internal class TokenAuthenticator
         private suspend fun refresh(current: AuthTokens): AuthTokens? {
             val response =
                 try {
-                    refreshApi.refreshToken(RefreshRequest(refreshToken = current.refreshToken))
+                    refreshApi.refreshToken(TokenRefreshRequest(refreshToken = current.refreshToken))
                 } catch (e: IllegalArgumentException) {
                     // Malformed body (SerializationException). OkHttp crashes its dispatcher on non-IO exceptions.
                     throw IOException("Token refresh returned an unreadable body", e)

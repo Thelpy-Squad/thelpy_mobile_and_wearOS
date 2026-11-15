@@ -34,7 +34,7 @@ import pl.thelpy.core.data.repository.SharedNoteSender
 import pl.thelpy.core.data.repository.StoredDatabaseKeyProvider
 import pl.thelpy.core.data.repository.TaskRepository
 import pl.thelpy.core.data.repository.WatchRepository
-import pl.thelpy.core.data.sync.RemoteSharedNoteSender
+import pl.thelpy.core.data.sync.UnavailableSharedNoteSender
 import pl.thelpy.core.database.DatabaseKeyProvider
 import pl.thelpy.core.network.auth.AuthTokenStore
 import pl.thelpy.core.sensing.NaiveStressDetector
@@ -84,7 +84,7 @@ internal interface DataBindingsModule {
     fun notesRepository(impl: LocalNotesRepository): NotesRepository
 
     @Binds
-    fun sharedNoteSender(impl: RemoteSharedNoteSender): SharedNoteSender
+    fun sharedNoteSender(impl: UnavailableSharedNoteSender): SharedNoteSender
 
     @Binds
     fun momentRepository(impl: LocalMomentRepository): MomentRepository

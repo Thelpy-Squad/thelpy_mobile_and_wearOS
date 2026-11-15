@@ -43,6 +43,12 @@ public data class SharedNotePayload(
  */
 @Suppress("TooManyFunctions") // One operation per note action (P24–P27, TakeToSession, NoteCycleSync).
 public interface NotesRepository {
+    /**
+     * Whether the note can be sent to the therapist on session day ([share]). `false` while the backend has no
+     * shared-note endpoint (API 1.1.0, D-096): session day then offers only "at session" and "private".
+     */
+    public val sharingAvailable: Boolean
+
     /** The active cycle with its content, `null` before the first cycle exists. */
     public val activeNote: Flow<Note?>
 
@@ -123,6 +129,9 @@ internal class LocalNotesRepository
         private val sender: SharedNoteSender,
         private val clock: Clock,
     ) : NotesRepository {
+        // No shared-note endpoint in backend API 1.1.0 (D-096, B-014); flip with the sender when it returns.
+        override val sharingAvailable: Boolean = false
+
         @OptIn(ExperimentalCoroutinesApi::class)
         override val activeNote: Flow<Note?> =
             cycleDao

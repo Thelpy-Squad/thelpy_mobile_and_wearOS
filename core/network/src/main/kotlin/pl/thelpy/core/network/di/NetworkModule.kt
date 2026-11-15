@@ -11,9 +11,10 @@ import pl.thelpy.core.network.auth.AuthInterceptor
 import pl.thelpy.core.network.auth.TokenAuthenticator
 import pl.thelpy.core.network.generated.api.AuthApi
 import pl.thelpy.core.network.generated.api.ConfigApi
+import pl.thelpy.core.network.generated.api.HelplinesApi
 import pl.thelpy.core.network.generated.api.MomentsApi
-import pl.thelpy.core.network.generated.api.NotesApi
 import pl.thelpy.core.network.generated.api.PatientApi
+import pl.thelpy.core.network.generated.api.SessionsApi
 import pl.thelpy.core.network.generated.api.TasksApi
 import retrofit2.Retrofit
 import javax.inject.Singleton
@@ -63,7 +64,12 @@ internal object NetworkModule {
         @BaseUrl origin: String,
         @AuthlessClient authless: OkHttpClient,
     ): AuthApi = NetworkFactory.retrofit(origin, NetworkFactory.refreshClient(authless)).create(AuthApi::class.java)
+}
 
+/** One generated Retrofit service per contract tag. */
+@Module
+@InstallIn(SingletonComponent::class)
+internal object ApiServicesModule {
     @Provides
     @Singleton
     fun authApi(retrofit: Retrofit): AuthApi = retrofit.create(AuthApi::class.java)
@@ -82,7 +88,11 @@ internal object NetworkModule {
 
     @Provides
     @Singleton
-    fun notesApi(retrofit: Retrofit): NotesApi = retrofit.create(NotesApi::class.java)
+    fun sessionsApi(retrofit: Retrofit): SessionsApi = retrofit.create(SessionsApi::class.java)
+
+    @Provides
+    @Singleton
+    fun helplinesApi(retrofit: Retrofit): HelplinesApi = retrofit.create(HelplinesApi::class.java)
 
     @Provides
     @Singleton

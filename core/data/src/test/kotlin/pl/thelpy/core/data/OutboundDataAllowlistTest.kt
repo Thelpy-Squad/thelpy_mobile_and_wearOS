@@ -29,9 +29,22 @@ class OutboundDataAllowlistTest {
             "POST patient/link" to setOf("body:code"),
             "POST patient/token/refresh" to setOf("body:refreshToken"),
             "GET patient/config" to emptySet(),
+            "GET patient/config/notes" to emptySet(),
+            "GET patient/config/emotions" to emptySet(),
+            "GET patient/sessions/upcoming" to setOf("query:limit"),
+            "GET helplines" to emptySet(),
             "GET patient/tasks" to emptySet(),
             // Completion of a homework task; the optional note goes to the therapist (D-038, SPEC §7.1).
-            "POST patient/tasks/{taskId}/completions" to setOf("path:taskId", "body:id", "body:date", "body:note"),
+            "POST patient/tasks/{taskId}/completions" to
+                setOf(
+                    "path:taskId",
+                    "body:id",
+                    "body:taskId",
+                    "body:patientId",
+                    "body:completionDate",
+                    "body:completedAt",
+                    "body:note",
+                ),
             // Moment counters only: date × part of day × source × count (consent "Liczniki momentów").
             "PUT patient/moment-stats/{weekStart}" to
                 setOf(
@@ -40,17 +53,6 @@ class OutboundDataAllowlistTest {
                     "body:buckets[].partOfDay",
                     "body:buckets[].source",
                     "body:buckets[].count",
-                ),
-            // The note the patient explicitly shares on session day; items carry generic labels only (D-039).
-            "PUT patient/sessions/{sessionId}/shared-note" to
-                setOf(
-                    "path:sessionId",
-                    "body:cycleId",
-                    "body:sections[].key",
-                    "body:sections[].title",
-                    "body:sections[].text",
-                    "body:items[].kind",
-                    "body:items[].label",
                 ),
             // Delete-all (P31).
             "DELETE patient" to emptySet(),

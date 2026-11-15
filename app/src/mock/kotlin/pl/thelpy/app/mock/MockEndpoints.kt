@@ -10,12 +10,14 @@ internal object FixtureName {
     const val LINK_INVALID = "link-invalid"
     const val TOKEN_REFRESH = "token-refresh"
     const val CONFIG = "config"
+    const val CONFIG_NOTES = "config-notes"
+    const val CONFIG_EMOTIONS = "config-emotions"
+    const val SESSIONS_UPCOMING = "sessions-upcoming"
+    const val HELPLINES = "helplines"
     const val TASKS = "tasks"
     const val TASK_COMPLETION = "task-completion"
     const val MOMENT_STATS = "moment-stats"
     const val MOMENT_STATS_INVALID_WEEK = "moment-stats-invalid-week"
-    const val SHARED_NOTE = "shared-note"
-    const val SHARED_NOTE_NOT_SESSION_DAY = "shared-note-not-session-day"
     const val DELETE_PATIENT = "delete-patient"
     const val SERVER_ERROR = "server-error"
     const val NOT_FOUND = "not-found"
@@ -40,7 +42,7 @@ internal data class MockEndpoint(
 /** Request facts the routing needs (decoupled from OkHttp for tests). */
 internal data class MockRequest(
     val method: String,
-    /** Path segments below `api/v1/`, e.g. `["patient", "config"]`. */
+    /** Path segments (below a legacy `api/v1/` prefix if present), e.g. `["patient", "config"]`. */
     val segments: List<String>,
     /** `code` of a link request, `null` if absent or unreadable. */
     val linkCode: String?,
@@ -48,7 +50,7 @@ internal data class MockRequest(
     val scenario: MockScenario,
 )
 
-/** `METHOD path` → fixture (SPEC §8 endpoints, SPEC §9.2 behavior). */
+/** `METHOD path` → fixture (backend API 1.1.0 mobile endpoints, D-096; SPEC §9.2 behavior). */
 internal object MockEndpoints {
     private const val HTTP_CREATED = 201
     private const val HTTP_NO_CONTENT = 204
@@ -65,12 +67,15 @@ internal object MockEndpoints {
             Route("POST", listOf("patient", "link")) { MockEndpoint(linkFixture(it.linkCode)) },
             Route("POST", listOf("patient", "token", "refresh")) { MockEndpoint(FixtureName.TOKEN_REFRESH) },
             Route("GET", listOf("patient", "config")) { MockEndpoint(FixtureName.CONFIG) },
+            Route("GET", listOf("patient", "config", "notes")) { MockEndpoint(FixtureName.CONFIG_NOTES) },
+            Route("GET", listOf("patient", "config", "emotions")) { MockEndpoint(FixtureName.CONFIG_EMOTIONS) },
+            Route("GET", listOf("patient", "sessions", "upcoming")) { MockEndpoint(FixtureName.SESSIONS_UPCOMING) },
+            Route("GET", listOf("helplines")) { MockEndpoint(FixtureName.HELPLINES) },
             Route("GET", listOf("patient", "tasks")) { MockEndpoint(FixtureName.TASKS) },
             Route("POST", listOf("patient", "tasks", null, "completions")) {
                 MockEndpoint(FixtureName.TASK_COMPLETION, HTTP_CREATED)
             },
             Route("PUT", listOf("patient", "moment-stats", null)) { momentStats(it.segments[2]) },
-            Route("PUT", listOf("patient", "sessions", null, "shared-note"), ::sharedNote),
             Route("DELETE", listOf("patient")) { MockEndpoint(FixtureName.DELETE_PATIENT, HTTP_NO_CONTENT) },
         )
 
@@ -102,17 +107,6 @@ internal object MockEndpoints {
             MockEndpoint(FixtureName.MOMENT_STATS, HTTP_NO_CONTENT)
         } else {
             MockEndpoint(FixtureName.MOMENT_STATS_INVALID_WEEK)
-        }
-    }
-
-    /** Persona sessions are on Thursdays; the `session-day` scenario makes today a session day. */
-    private fun sharedNote(request: MockRequest): MockEndpoint {
-        val sessionDay =
-            request.scenario == MockScenario.SESSION_DAY || request.today.dayOfWeek == DayOfWeek.THURSDAY
-        return if (sessionDay) {
-            MockEndpoint(FixtureName.SHARED_NOTE, HTTP_NO_CONTENT)
-        } else {
-            MockEndpoint(FixtureName.SHARED_NOTE_NOT_SESSION_DAY)
         }
     }
 
