@@ -40,6 +40,7 @@ import pl.thelpy.core.model.TaskCompletion
 import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.core.model.WidgetType
 import java.time.Clock
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
@@ -92,7 +93,7 @@ internal class TodayViewModel
 
                 // Navigation is handled by the route.
                 TodayEvent.OpenHelp, TodayEvent.OpenProfile, TodayEvent.OpenRating, TodayEvent.OpenMoments,
-                TodayEvent.OpenTherapy, TodayEvent.OpenNotes,
+                TodayEvent.OpenTherapy, TodayEvent.OpenNotes, TodayEvent.OpenCalendar,
                 -> Unit
             }
         }
@@ -126,20 +127,21 @@ internal class TodayViewModel
 
         private fun content(config: PatientConfig): Flow<TodayUiState> {
             val today = clock.today()
+            val monday = today.with(DayOfWeek.MONDAY)
             val tasks =
                 combine(
                     taskRepository.tasks,
                     taskRepository.observeCompletions(today.minusDays(ONCE_TASK_LOOKBACK_DAYS), today),
                 ) { tasks, completions -> todayTaskProgress(tasks, completions, today) }
             return combine(
-                ratingRepository.observeRating(today),
+                ratingRepository.observeRatings(monday, monday.plusDays(DAYS_PER_WEEK - 1)),
                 momentRepository.observeMoments(MomentStatus.TO_DESCRIBE).map { it.size },
                 tasks,
                 notesRepository.activeNote,
                 settingsRepository.settings,
-            ) { rating, toDescribe, taskProgress, note, settings ->
+            ) { weekRatings, toDescribe, taskProgress, note, settings ->
                 buildContent(
-                    TodayInputs(config, rating, toDescribe, taskProgress, note, settings),
+                    TodayInputs(config, weekRatings, toDescribe, taskProgress, note, settings),
                 )
             }
         }
@@ -149,10 +151,11 @@ internal class TodayViewModel
             val today = clock.today()
             val ended = config.therapyStatus == TherapyStatus.ENDED
             val learning = !ended && WidgetType.MOMENTS in config.widgets && isLearning(inputs.settings, config, today)
+            val rating = inputs.weekRatings.firstOrNull { it.date == today }
             val cards =
                 CARD_ORDER.filter { it in config.widgets }.map { widget ->
                     when (widget) {
-                        WidgetType.WELLBEING_RATING -> TodayCard.Rating(face = inputs.rating?.face)
+                        WidgetType.WELLBEING_RATING -> TodayCard.Rating(face = rating?.face)
                         WidgetType.MOMENTS -> TodayCard.Moments(toDescribe = inputs.toDescribe, learning = learning)
                         WidgetType.HOMEWORK -> inputs.tasks
                         else -> TodayCard.Notes(snippet = noteSnippet(inputs.note, config))
@@ -165,7 +168,25 @@ internal class TodayViewModel
                 learning = learning,
                 cards = cards,
                 canMarkMoment = !ended && WidgetType.MOMENTS in config.widgets,
+                week = if (WidgetType.WELLBEING_RATING in config.widgets) week(inputs, today) else emptyList(),
             )
+        }
+
+        /** Monday to Sunday of this week for the calendar card (D-097). */
+        private fun week(
+            inputs: TodayInputs,
+            today: LocalDate,
+        ): List<TodayWeekDay> {
+            val faces = inputs.weekRatings.associate { it.date to it.face }
+            val monday = today.with(DayOfWeek.MONDAY)
+            return (0 until DAYS_PER_WEEK).map { offset ->
+                val date = monday.plusDays(offset)
+                TodayWeekDay(
+                    date = date,
+                    face = faces[date],
+                    session = sessionCalendar.isSessionDay(inputs.config.sessions, date),
+                )
+            }
         }
 
         private fun greeting(): TodayGreeting {
@@ -214,7 +235,8 @@ internal class TodayViewModel
 
         private data class TodayInputs(
             val config: PatientConfig,
-            val rating: Rating?,
+            /** Ratings of this week (Monday to Sunday), today's included. */
+            val weekRatings: List<Rating>,
             val toDescribe: Int,
             val tasks: TodayCard.Tasks,
             val note: Note?,
@@ -224,6 +246,7 @@ internal class TodayViewModel
         private companion object {
             const val STOP_TIMEOUT_MS = 5_000L
             const val SNIPPET_MAX_LENGTH = 160
+            const val DAYS_PER_WEEK = 7L
             val DAY_GREETING_HOURS = 5..17
             val WHITESPACE = Regex("\\s+")
             val CARD_ORDER =

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,7 +37,9 @@ class RatingHistoryScreenTest {
         }
         val viewModel = RatingHistoryViewModel(repository, TestClock())
         composeRule.setContent {
-            ThelpyTheme { HistoryRoute(onBack = {}, onHelp = {}, onProfile = {}, viewModel = viewModel) }
+            ThelpyTheme {
+                HistoryRoute(onBack = {}, onOpenCalendar = {}, onHelp = {}, onProfile = {}, viewModel = viewModel)
+            }
         }
 
         composeRule.onNodeWithText("7 dni").assertIsSelected()
@@ -52,5 +55,27 @@ class RatingHistoryScreenTest {
         composeRule.onNodeWithText("Spokój").assertExists()
         composeRule.onNodeWithText("Zmęczenie").assertExists()
         composeRule.onNodeWithText("Nic tu jeszcze nie ma").assertDoesNotExist()
+    }
+
+    /** D-097: P14 leads to the calendar. */
+    @Test
+    fun seeCalendarOpensTheCalendar() {
+        var opened = 0
+        val viewModel = RatingHistoryViewModel(repository, TestClock())
+        composeRule.setContent {
+            ThelpyTheme {
+                HistoryRoute(
+                    onBack = {},
+                    onOpenCalendar = { opened++ },
+                    onHelp = {},
+                    onProfile = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Zobacz kalendarz").performScrollTo().performClick()
+
+        assertEquals(1, opened)
     }
 }

@@ -17,6 +17,7 @@ this file) enforces the dependency rules on production configurations
 | `:feature:notes` | Android lib | `pl.thelpy.feature.notes` | `thelpy.android.feature` | same as above |
 | `:feature:help` | Android lib | `pl.thelpy.feature.help` | `thelpy.android.feature` | same as above |
 | `:feature:settings` | Android lib | `pl.thelpy.feature.settings` | `thelpy.android.feature` | same as above |
+| `:feature:calendar` | Android lib | `pl.thelpy.feature.calendar` | `thelpy.android.feature` | same as above |
 | `:core:data` | Android lib | `pl.thelpy.core.data` | `thelpy.android.library`, `.hilt`, `.test` | `:core:network`, `:core:database`, `:core:datastore`, `:core:sensors`, `:core:sensing`, `:core:notifications`, `:core:model`, `:core:common` |
 | `:core:notifications` | Android lib | `pl.thelpy.core.notifications` | `thelpy.android.library`, `.hilt` | `:core:model`, `:core:common`, `:core:designsystem` |
 | `:core:sensors` | Android lib | `pl.thelpy.core.sensors` | `thelpy.android.library`, `.hilt` | `:core:model`, `:core:common` (+ `play-services-wearable`, the only allowed Play Services artifact) |

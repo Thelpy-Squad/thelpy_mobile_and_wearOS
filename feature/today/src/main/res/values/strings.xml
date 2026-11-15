@@ -28,6 +28,18 @@
     <string name="today_face_4">Dość dobry</string>
     <string name="today_face_5">Dobry</string>
 
+    <!-- Calendar card (D-097): this week's ratings and visits, opens Kalendarz. -->
+    <string name="today_calendar_title">Kalendarz</string>
+    <string name="today_calendar_meta">Oceny dnia i wizyty w tym tygodniu</string>
+    <string name="today_calendar_action">Zobacz kalendarz</string>
+    <string name="today_day_mon">pn</string>
+    <string name="today_day_tue">wt</string>
+    <string name="today_day_wed">śr</string>
+    <string name="today_day_thu">czw</string>
+    <string name="today_day_fri">pt</string>
+    <string name="today_day_sat">sob</string>
+    <string name="today_day_sun">nd</string>
+
     <!-- Moments card. -->
     <string name="today_moments_title">Momenty</string>
     <plurals name="today_moments_to_describe">

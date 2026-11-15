@@ -3,9 +3,12 @@ package pl.thelpy.core.designsystem.icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -87,4 +90,13 @@ public object ThelpyIcons {
 
     /** Screen settings (e.g. the moments gear → P19). */
     public val Settings: ImageVector get() = Icons.Rounded.Settings
+
+    /** Calendar of ratings and visits (D-097). */
+    public val Calendar: ImageVector get() = Icons.Rounded.CalendarMonth
+
+    /** Previous month / period (mirrored in RTL). */
+    public val Previous: ImageVector get() = Icons.AutoMirrored.Rounded.KeyboardArrowLeft
+
+    /** Next month / period (mirrored in RTL). */
+    public val Next: ImageVector get() = Icons.AutoMirrored.Rounded.KeyboardArrowRight
 }

@@ -14,6 +14,8 @@ internal sealed interface TodayUiState {
     /**
      * Dziś from the config: [cards] for the enabled widgets only (fixed SPEC order: rating, moments, tasks, notes).
      * When [therapyEnded] the screen shows the P32 banner, the cards have no actions and [canMarkMoment] is `false`.
+     * [week] (Monday to Sunday of this week, with the rating widget only) is the strip of the calendar card under the
+     * rating card (D-097); it opens the read-only calendar, also after the therapy ended.
      */
     data class Content(
         val greeting: TodayGreeting,
@@ -22,6 +24,7 @@ internal sealed interface TodayUiState {
         val learning: Boolean,
         val cards: List<TodayCard>,
         val canMarkMoment: Boolean,
+        val week: List<TodayWeekDay> = emptyList(),
     ) : TodayUiState
 }
 
@@ -37,6 +40,13 @@ internal data class TodaySession(
     /** Session day: the therapist sees the session view today. */
     val viewToday: Boolean,
     val therapistName: String,
+)
+
+/** A day of the calendar card's week strip: the rating face (`null` = none) and whether a session is on it. */
+internal data class TodayWeekDay(
+    val date: LocalDate,
+    val face: Int?,
+    val session: Boolean,
 )
 
 /** One widget card of Dziś with its live data. */
@@ -76,6 +86,8 @@ internal sealed interface TodayEvent {
     data object OpenTherapy : TodayEvent
 
     data object OpenNotes : TodayEvent
+
+    data object OpenCalendar : TodayEvent
 
     data object MarkMoment : TodayEvent
 

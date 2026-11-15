@@ -3,8 +3,12 @@ package pl.thelpy.feature.today
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +44,22 @@ class TodayAccessibilityTest {
 
         composeRule.onNode(hasText("Dzień dobry") and isHeading).assertExists()
         composeRule.onNodeWithText("Oznacz moment").assertHasClickAction()
+    }
+
+    /** D-097: the calendar card describes the week in words and its action opens the calendar. */
+    @Test
+    fun calendarCardDescribesTheWeekAndOpensTheCalendar() {
+        val events = mutableListOf<TodayEvent>()
+        ScreenSwitcher(composeRule, fontScale = 1f).show {
+            TodayScreen(TodayPreviewData.rated, onEvent = { events += it })
+        }
+
+        composeRule
+            .onNodeWithContentDescription("czwartek 5 marca: bez oceny, wizyta", substring = true)
+            .assertExists()
+        composeRule.onNodeWithText("Zobacz kalendarz").performScrollTo().performClick()
+
+        assertEquals(listOf<TodayEvent>(TodayEvent.OpenCalendar), events)
     }
 
     @Test

@@ -42,13 +42,15 @@ public data object RatingHistoryRoute
 public const val RATING_DEEP_LINK: String = "thelpy://rating"
 
 /**
- * P11–P14. [onFinished] ("Wróć do Dziś" on P13) is wired in `:app` and pops the whole flow back to Dziś.
+ * P11–P14. [onFinished] ("Wróć do Dziś" on P13) is wired in `:app` and pops the whole flow back to Dziś;
+ * [onOpenCalendar] ("Zobacz kalendarz" on P14) opens the calendar of `:feature:calendar` (D-097).
  */
 public fun NavGraphBuilder.ratingGraph(
     navController: NavController,
     onOpenHelp: () -> Unit,
     onOpenProfile: () -> Unit,
     onFinished: () -> Unit,
+    onOpenCalendar: () -> Unit,
 ) {
     navigation<RatingGraph>(startDestination = RatingFeelingsRoute) {
         composable<RatingFeelingsRoute>(
@@ -84,6 +86,7 @@ public fun NavGraphBuilder.ratingGraph(
     composable<RatingHistoryRoute> {
         HistoryRoute(
             onBack = { navController.popBackStack() },
+            onOpenCalendar = onOpenCalendar,
             onHelp = onOpenHelp,
             onProfile = onOpenProfile,
         )

@@ -3,7 +3,10 @@ package pl.thelpy.core.designsystem.component
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -113,6 +116,49 @@ class DataVizTest {
     fun moodHistory_withoutRatings_saysSo() {
         composeRule.setContent { ThelpyTheme { MoodHistory(days = listOf(DayMood("pn", null))) } }
         assertSingleDescription("Brak ocen w tym okresie.")
+    }
+
+    @Test
+    fun moodHistory_week_namesTheVisitDay() {
+        val days = listOf(DayMood("pn", 4, "poniedziałek"), DayMood("wt", null, "wtorek", session = true))
+        composeRule.setContent { ThelpyTheme { MoodHistory(days = days) } }
+        assertSingleDescription("Ocenione dni: 1 z 2. poniedziałek: Dość dobry, wtorek: bez oceny, wizyta.")
+    }
+
+    @Test
+    fun moodHistory_visitWithoutRatings_isStillDescribed() {
+        val days = listOf(DayMood("pn", null, "poniedziałek", session = true))
+        composeRule.setContent { ThelpyTheme { MoodHistory(days = days) } }
+        assertSingleDescription("Ocenione dni: 0 z 1. poniedziałek: bez oceny, wizyta.")
+    }
+
+    @Test
+    fun moodCalendarDay_isOneSelectableStopWithItsDescription() {
+        var clicks = 0
+        composeRule.setContent {
+            ThelpyTheme {
+                MoodCalendarDay(
+                    day = "5",
+                    face = 4,
+                    session = true,
+                    today = false,
+                    selected = true,
+                    contentDescription = "czwartek 5 marca, Dość dobry, wizyta o 17:00",
+                    onClick = { clicks++ },
+                )
+            }
+        }
+        composeRule
+            .onNode(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.ContentDescription,
+                    listOf("czwartek 5 marca, Dość dobry, wizyta o 17:00"),
+                ),
+            ).assertIsSelected()
+            .performClick()
+        assertEquals(1, clicks)
+        // The day number is part of the description, not a separate stop.
+        composeRule.onNodeWithText("5").assertDoesNotExist()
     }
 
     @Test(expected = IllegalArgumentException::class)

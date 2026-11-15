@@ -12,6 +12,7 @@ ThelpyNavHost (:app, pl.thelpy.app.navigation)
 ├─ MainGraph (:app)                                                   start when linked and onboarding completed
 │   ├─ TodayRoute             todayGraph()        :feature:today      start of MainGraph, tab "Dziś"
 │   ├─ RatingGraph + P14      ratingGraph()       :feature:rating
+│   ├─ CalendarRoute          calendarGraph()     :feature:calendar   from Dziś and P14 (D-097)
 │   ├─ Moments P16–P19        momentsGraph()      :feature:moments
 │   ├─ TherapyRoute, P22      tasksGraph()        :feature:tasks      tab "Terapia"
 │   ├─ NotesRoute, P26, P27   notesGraph()        :feature:notes      tab "Notes"
@@ -68,6 +69,7 @@ ThelpyNavHost (:app, pl.thelpy.app.navigation)
 | P06 from P29 | `WatchPairingRoute` | onboarding (D-083) | in `MainGraph`; P06 with a back arrow, "Gotowe" when connected, no skip; back/"Gotowe" pop to P29; P07–P09 and `onboardingCompleted` untouched |
 | P30 | `DataSentRoute` | settings (T-073) | also from P07; P29–P31 show Help but no Profile icon |
 | P31 | `DeleteDataRoute` | settings (T-073) | full-screen step (not a window dialog); success → session `SignedOut` → onboarding |
+| Kalendarz | `CalendarRoute` | calendar (D-097) | Dziś calendar card `onOpenCalendar` and P14 "Zobacz kalendarz" (`ratingGraph(onOpenCalendar)`); "Oceń dzień" → `onRateToday` (`RatingGraph`); back pops |
 | P15, P23 | — | notifications (T-042, T-063) | system notifications; they open deep links |
 
 `:app` routes: `MainGraph`. Tabs: `TopLevelTab` (`TODAY` → `TodayRoute`, `NOTES` → `NotesRoute`, `THERAPY` →

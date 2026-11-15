@@ -8,7 +8,8 @@ import pl.thelpy.feature.today.TodayRoute as TodayRouteScreen
 /**
  * P10 (with the P20 snackbar and the P32 banner as states). Every exit leaves the feature, so all of them are
  * callbacks wired in `:app`: top bar ([onOpenHelp], [onOpenProfile]), widget cards ([onOpenRating], [onOpenMoments],
- * [onOpenTherapy], [onOpenNotes]) and the "Opisz" action of the P20 snackbar ([onDescribeMoment], P16).
+ * [onOpenTherapy], [onOpenNotes]), the calendar card ([onOpenCalendar], D-097) and the "Opisz" action of the P20
+ * snackbar ([onDescribeMoment], P16).
  */
 @Suppress("LongParameterList") // One callback per exit to another feature, wired in :app.
 public fun NavGraphBuilder.todayGraph(
@@ -18,6 +19,7 @@ public fun NavGraphBuilder.todayGraph(
     onOpenMoments: () -> Unit,
     onOpenTherapy: () -> Unit,
     onOpenNotes: () -> Unit,
+    onOpenCalendar: () -> Unit,
     onDescribeMoment: (momentId: String) -> Unit,
 ) {
     composable<TodayRoute> {
@@ -28,6 +30,7 @@ public fun NavGraphBuilder.todayGraph(
             onOpenMoments = onOpenMoments,
             onOpenTherapy = onOpenTherapy,
             onOpenNotes = onOpenNotes,
+            onOpenCalendar = onOpenCalendar,
             onDescribeMoment = onDescribeMoment,
         )
     }

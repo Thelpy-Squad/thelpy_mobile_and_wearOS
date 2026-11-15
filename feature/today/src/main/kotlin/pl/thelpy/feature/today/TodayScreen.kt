@@ -46,6 +46,7 @@ import pl.thelpy.core.designsystem.component.WidgetCard
 import pl.thelpy.core.designsystem.component.WidgetCardState
 import pl.thelpy.core.designsystem.icon.ThelpyIcons
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -62,6 +63,7 @@ internal fun TodayRoute(
     onOpenMoments: () -> Unit,
     onOpenTherapy: () -> Unit,
     onOpenNotes: () -> Unit,
+    onOpenCalendar: () -> Unit,
     onDescribeMoment: (momentId: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TodayViewModel = hiltViewModel(),
@@ -102,6 +104,7 @@ internal fun TodayRoute(
                 TodayEvent.OpenMoments -> onOpenMoments()
                 TodayEvent.OpenTherapy -> onOpenTherapy()
                 TodayEvent.OpenNotes -> onOpenNotes()
+                TodayEvent.OpenCalendar -> onOpenCalendar()
                 TodayEvent.MarkMoment, TodayEvent.Retry -> viewModel.onEvent(event)
             }
         },
@@ -212,10 +215,23 @@ private fun TodayContent(
         val actions = !content.therapyEnded
         content.cards.forEach { card ->
             when (card) {
-                is TodayCard.Rating -> RatingCard(card, onEvent.takeIf { actions })
-                is TodayCard.Moments -> MomentsCard(card, onEvent.takeIf { actions })
-                is TodayCard.Tasks -> TasksCard(card, onEvent.takeIf { actions })
-                is TodayCard.Notes -> NotesCard(card, onEvent.takeIf { actions })
+                is TodayCard.Rating -> {
+                    RatingCard(card, onEvent.takeIf { actions })
+                    // Read-only calendar (D-097): it stays reachable after the therapy ended.
+                    if (content.week.isNotEmpty()) CalendarCard(content.week, onEvent)
+                }
+
+                is TodayCard.Moments -> {
+                    MomentsCard(card, onEvent.takeIf { actions })
+                }
+
+                is TodayCard.Tasks -> {
+                    TasksCard(card, onEvent.takeIf { actions })
+                }
+
+                is TodayCard.Notes -> {
+                    NotesCard(card, onEvent.takeIf { actions })
+                }
             }
         }
         if (content.canMarkMoment) {
@@ -417,6 +433,18 @@ internal object TodayPreviewData {
             therapistName = "Marta Wiśniewska",
         )
 
+    private val monday: LocalDate = LocalDate.of(2026, 3, 2)
+
+    /** Monday 2 March 2026 … Sunday 8 March; the session on Thursday; [todayFace] on Monday (today). */
+    private fun week(todayFace: Int?): List<TodayWeekDay> =
+        DayOfWeek.entries.map { day ->
+            TodayWeekDay(
+                date = monday.with(day),
+                face = todayFace.takeIf { day == DayOfWeek.MONDAY },
+                session = day == DayOfWeek.THURSDAY,
+            )
+        }
+
     val noRating: TodayUiState.Content =
         TodayUiState.Content(
             greeting = TodayGreeting.Day,
@@ -431,11 +459,13 @@ internal object TodayPreviewData {
                     TodayCard.Notes(snippet = "Trudna rozmowa w pracy, ale udało się powiedzieć, czego potrzebuję."),
                 ),
             canMarkMoment = true,
+            week = week(todayFace = null),
         )
 
     val rated: TodayUiState.Content =
         noRating.copy(
             greeting = TodayGreeting.Evening,
+            week = week(todayFace = 4),
             cards =
                 listOf(
                     TodayCard.Rating(face = 4),
@@ -468,6 +498,7 @@ internal object TodayPreviewData {
             session = null,
             therapyEnded = true,
             canMarkMoment = false,
+            week = week(todayFace = 3).map { it.copy(session = false) },
             cards =
                 listOf(
                     TodayCard.Rating(face = 3),

@@ -34,6 +34,7 @@
     <string name="rating_history_frequent_title">Najczęstsze uczucia</string>
     <string name="rating_history_no_feelings">W tych dniach nie wybrano uczuć.</string>
     <string name="rating_history_empty_title">Nic tu jeszcze nie ma</string>
+    <string name="rating_history_open_calendar">Zobacz kalendarz</string>
     <string name="rating_history_empty_body">Po kilku ocenach zobaczysz tu, jakie uczucia były obecne najczęściej.</string>
     <plurals name="rating_history_feeling_days">
         <item quantity="one">%d dzień</item>

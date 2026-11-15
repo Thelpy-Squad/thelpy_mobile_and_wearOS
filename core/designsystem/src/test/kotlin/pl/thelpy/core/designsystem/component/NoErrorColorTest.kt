@@ -132,6 +132,7 @@ class NoErrorColorTest {
                 "ContentSupport.kt",
                 "TensionChart.kt",
                 "MoodHistory.kt",
+                "MoodCalendar.kt",
                 "ContentShowcases.kt",
             )
     }
