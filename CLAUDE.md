@@ -33,8 +33,9 @@ If SPEC and PLAN disagree, SPEC wins and you log the conflict in DECISIONS.md.
 - **Polish UI only** (all user-facing text in `strings.xml`, gender-neutral wording, see SPEC §6).
 - **Stress is information, not an alarm:** never use `error` color, red, or alarm wording for stress data.
 - **HEAD stays green.** Commit only after `./scripts/verify.sh` passes.
-- **Never push**, never rewrite history (`--amend` included), never delete branches or stashes. The harness
-  pushes if configured.
+- **Never push to `main` or `master`** and never force-push: every change goes on its own branch off `main`, is
+  pushed and lands through a pull request (short description; UI changes carry before/after screenshots). Never
+  rewrite history (`--amend` included), never delete branches or stashes.
 - **Protected files:** never edit `scripts/agent-loop.sh`, `scripts/verify.sh`, `.claude/**`, `gradle/wrapper/**`.
   `scripts/verify-tasks*.txt` are append-only.
 - **Contract:** until T-023 is `done`, fix `contracts/openapi.yaml` whenever generation or strict fixture decoding
