@@ -244,6 +244,7 @@ dependencies {
     implementation(project(":feature:notes"))
     implementation(project(":feature:help"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:calendar"))
 
     implementation(project(":core:designsystem"))
     implementation(project(":core:data"))

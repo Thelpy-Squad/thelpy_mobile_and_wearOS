@@ -54,6 +54,7 @@ two sessions (one note per cycle); *alias* = pseudonym given by the therapist (e
 | `:feature:notes` | Android lib | `pl.thelpy.feature.notes` | P24–P27 |
 | `:feature:help` | Android lib | `pl.thelpy.feature.help` | P28 |
 | `:feature:settings` | Android lib | `pl.thelpy.feature.settings` | P29–P32 |
+| `:feature:calendar` | Android lib | `pl.thelpy.feature.calendar` | Kalendarz: ratings + sessions by month (D-097) |
 | `:wear` | Wear OS app | `pl.thelpy.wear` | Galaxy Watch app, built in this repo since M9 (PLAN W-001…W-014; D-051). Was reserved for the team before M9. |
 
 ### 2.2 Build setup
@@ -184,7 +185,7 @@ All take `modifier: Modifier = Modifier` and have previews (light, dark, fontSca
 | C06 | `EmotionChip` | `label`, `selected`, `enabled`, `onClick` | Selected = primaryContainer + check icon (not color only) |
 | C07 | `EmotionGroup` | `rows: List<List<String>>`, `selected: Set<String>`, `onToggle`, `layout: Rows/Wrap` | Rows layout: 3 rows scroll horizontally together; counter "Wybrano: n" |
 | C08 | `FaceScale` | `value: Int?` (1–5), `onSelect`, `small` | One color (primary) for all faces; caption with label; radio semantics |
-| C09 | `MoodHistory` | `days: List<DayMood>`, `mode: Week/Month` | Empty day = small dot |
+| C09 | `MoodHistory` | `days: List<DayMood>`, `mode: Week/Month` | Empty day = small dot; `DayMood.session` = visit pill under the label. Family (D-097): `MoodGlyph`, `MoodCalendarDay` (day number, glyph, visit pill; today ring, selected primaryContainer; one selectable stop ≥ 48 dp), `MoodCalendarLegend` |
 | C10 | `MomentCard` | `time`, `source: Watch/Manual`, `status: ToDescribe/Described/ForSession`, `series?`, `note?`, `feelings` | Accent dot = to describe; no HR/HRV numbers |
 | C11 | `TensionChart` | `series: List<Float>` (0..1), `markerIndex`, `showAxis`, `timeLabel` | Canvas bars in tension scale + textSecondary line + accent marker; axis "−15 min · moment · +15 min" |
 | C12 | `TaskItem` | `title`, `recurrenceLabel`, `reminderLabel`, `state: Todo/Done/Waiting`, `onToggle`, `onOpen?` | Overdue = "Czeka", never red |
@@ -217,6 +218,7 @@ Root ─┬─ Onboarding graph (no session token): P01 → P02 → P03 (↔ P04
            ├─ Bottom tabs (from config): Dziś [always] · Notes [NOTES or MOMENTS enabled] · Terapia [HOMEWORK enabled]
            │     (Wgląd / Ćwiczenia reserved for later widget types INSIGHT / EXERCISES — hidden in MVP)
            ├─ Rating flow: P11 → P12 → P13 ; history P14
+           ├─ Kalendarz (D-097)   ← Dziś calendar card, P14 "Zobacz kalendarz"
            ├─ Moments: P16 (sheet) · P17 (tab inside Notes) · P18 · P19
            ├─ Tasks: P21 (Terapia tab) · P22
            ├─ Notes: P24 (Notes tab) · P25 (sheet on session day) · P26 · P27
@@ -242,11 +244,12 @@ Disabling a widget hides UI but never deletes local data. Unknown types are igno
 | P07 | Zgody | ToggleRows: Powiadomienia (requests POST_NOTIFICATIONS), Dane z czujników (processed on phone), Liczniki momentów na serwerze ("tylko liczba i pora dnia, bez treści; terapeuta widzi je w dniu sesji"); link "Co jest wysyłane" (→ P30) | default |
 | P08 | Blokada aplikacji | Choose device lock/biometrics (default on) | choose, set |
 | P09 | Pierwszy tydzień | Learning banner "Przez 7 dni zegarek poznaje Twój spokój", explanation that moments are manual meanwhile, "Przejdź do aplikacji" | default |
-| P10 | Dziś | Top bar large "Dziś" (Help, Profile); display greeting by time of day ("Dzień dobry"/"Dobry wieczór") — no name; SessionCard; WidgetCards for enabled widgets (rating, moments to describe, today's tasks, notes); Tonal "Oznacz moment" (if MOMENTS); bottom bar | no rating yet, rated, learning period, single widget, therapy ended (→ P32 banner), dark, fontScale 2 |
+| P10 | Dziś | Top bar large "Dziś" (Help, Profile); display greeting by time of day ("Dzień dobry"/"Dobry wieczór") — no name; SessionCard; WidgetCards for enabled widgets (rating + calendar card with this week's MoodHistory and "Zobacz kalendarz" (D-097), moments to describe, today's tasks, notes); Tonal "Oznacz moment" (if MOMENTS); bottom bar | no rating yet, rated, learning period, single widget, therapy ended (→ P32 banner), dark, fontScale 2 |
 | P11 | Ocena — uczucia | Back, StepDots 1/2, headline "Co było dziś obecne?", EmotionGroup (§9.3), "Dalej" (enabled ≥1) | none, 3 selected, wrap layout variant |
 | P12 | Ocena — buźka | StepDots 2/2, selected chips, headline "Jak oceniasz cały dzień?", FaceScale, "Zapisz" | none, selected |
 | P13 | Zapisano | Calm check, "Zapisano ocenę na dziś", MoodHistory week, Tonal "Wróć do Dziś" | default |
-| P14 | Historia samopoczucia | Segmented 7 / 30 dni, MoodHistory, "Najczęstsze uczucia" chips; no trends | week, month, little data (EmptyState) |
+| P14 | Historia samopoczucia | Segmented 7 / 30 dni, MoodHistory, "Najczęstsze uczucia" chips, Tonal "Zobacz kalendarz" (D-097); no trends | week, month, little data (EmptyState) |
+| — | Kalendarz (D-097) | Back; month header (arrows, "Marzec 2026"), weekday row pn–nd, month grid of `MoodCalendarDay` (face, visit pill, today ring), legend; selected day in a WidgetCard: visits "Wizyta o 17:00, 50 min", "Ocena dnia: …" + feelings, "Oceń dzień" for today unrated | today rated, rate today, past visit selected, empty, loading |
 | P15 | Powiadomienie o momencie | System notification (§11) | lock screen public, expanded |
 | P16 | Opis momentu (sheet) | Time, TensionChart, field "Co się działo?", EmotionGroup, TakeToSession toggle, "Zapisz", Text "Opiszę później" | empty, filled |
 | P17 | Momenty (tab in Notes) | Filter "Do opisu / Wszystkie", MomentCards grouped by day, gear → P19 | list, empty, learning banner |

@@ -35,7 +35,10 @@ import pl.thelpy.core.designsystem.component.EmptyState
 import pl.thelpy.core.designsystem.component.MoodHistory
 import pl.thelpy.core.designsystem.component.MoodHistoryMode
 import pl.thelpy.core.designsystem.component.SecureScreen
+import pl.thelpy.core.designsystem.component.ThelpyButton
+import pl.thelpy.core.designsystem.component.ThelpyButtonVariant
 import pl.thelpy.core.designsystem.component.ThelpyTopBar
+import pl.thelpy.core.designsystem.icon.ThelpyIcons
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.feature.rating.R
 import pl.thelpy.feature.rating.RatingDay
@@ -49,6 +52,7 @@ import java.util.Locale
 @Composable
 internal fun HistoryRoute(
     onBack: () -> Unit,
+    onOpenCalendar: () -> Unit,
     onHelp: () -> Unit,
     onProfile: () -> Unit,
     modifier: Modifier = Modifier,
@@ -60,13 +64,17 @@ internal fun HistoryRoute(
         state = state,
         onEvent = viewModel::onEvent,
         onBack = onBack,
+        onOpenCalendar = onOpenCalendar,
         onHelp = onHelp,
         onProfile = onProfile,
         modifier = modifier,
     )
 }
 
-/** P14 Historia samopoczucia: segmented 7 / 30 dni, MoodHistory, "Najczęstsze uczucia"; no trends. */
+/**
+ * P14 Historia samopoczucia: segmented 7 / 30 dni, MoodHistory, "Najczęstsze uczucia"; no trends. "Zobacz kalendarz"
+ * ([onOpenCalendar], D-097) opens the month calendar with ratings and visits.
+ */
 @Composable
 internal fun RatingHistoryScreen(
     state: RatingHistoryUiState,
@@ -75,6 +83,7 @@ internal fun RatingHistoryScreen(
     onHelp: () -> Unit,
     onProfile: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenCalendar: () -> Unit = {},
 ) {
     val spacing = ThelpyTheme.spacing
     Column(modifier = modifier.fillMaxSize().background(ThelpyTheme.colors.background)) {
@@ -113,6 +122,15 @@ internal fun RatingHistoryScreen(
                         body = stringResource(R.string.rating_history_empty_body),
                     )
                 }
+            }
+            if (state != RatingHistoryUiState.Loading) {
+                ThelpyButton(
+                    text = stringResource(R.string.rating_history_open_calendar),
+                    onClick = onOpenCalendar,
+                    variant = ThelpyButtonVariant.Tonal,
+                    icon = ThelpyIcons.Calendar,
+                    fullWidth = true,
+                )
             }
         }
     }

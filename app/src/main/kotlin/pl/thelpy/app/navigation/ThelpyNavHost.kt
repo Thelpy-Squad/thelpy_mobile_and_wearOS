@@ -8,6 +8,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.navigation
 import kotlinx.serialization.Serializable
 import pl.thelpy.app.AppStart
+import pl.thelpy.feature.calendar.navigation.CalendarRoute
+import pl.thelpy.feature.calendar.navigation.calendarGraph
 import pl.thelpy.feature.help.navigation.HelpRoute
 import pl.thelpy.feature.help.navigation.helpGraph
 import pl.thelpy.feature.moments.list.MomentsTabContent
@@ -47,6 +49,7 @@ internal fun ThelpyNavHost(
 ) {
     val openHelp = { navController.navigate(HelpRoute) { launchSingleTop = true } }
     val openProfile = { navController.navigate(ProfileRoute) { launchSingleTop = true } }
+    val openCalendar = { navController.navigate(CalendarRoute) { launchSingleTop = true } }
     NavHost(
         navController = navController,
         startDestination =
@@ -71,6 +74,7 @@ internal fun ThelpyNavHost(
                 onOpenMoments = { navController.navigateToNotesTab(NotesTab.MOMENTS) },
                 onOpenTherapy = { navController.navigateToTab(TopLevelTab.THERAPY) },
                 onOpenNotes = { navController.navigateToNotesTab(NotesTab.NOTE) },
+                onOpenCalendar = openCalendar,
                 onDescribeMoment = { momentId -> navController.navigate(MomentDescribeRoute(momentId)) },
             )
             ratingGraph(
@@ -78,6 +82,13 @@ internal fun ThelpyNavHost(
                 onOpenHelp = openHelp,
                 onOpenProfile = openProfile,
                 onFinished = { navController.popBackStack(TodayRoute, inclusive = false) },
+                onOpenCalendar = openCalendar,
+            )
+            calendarGraph(
+                navController = navController,
+                onOpenHelp = openHelp,
+                onOpenProfile = openProfile,
+                onRateToday = { navController.navigate(RatingGraph) },
             )
             momentsGraph(navController = navController, onOpenHelp = openHelp, onOpenProfile = openProfile)
             tasksGraph(

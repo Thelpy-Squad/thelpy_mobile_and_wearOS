@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Kalendarz (D-097): daily ratings and therapy sessions (visits) in one month view. -->
+    <string name="calendar_title">Kalendarz</string>
+    <string name="calendar_previous_month">Poprzedni miesiąc</string>
+    <string name="calendar_next_month">Następny miesiąc</string>
+    <!-- Month heading, e.g. "Marzec 2026". -->
+    <string name="calendar_month_title">%1$s %2$d</string>
+    <string name="calendar_month_1">Styczeń</string>
+    <string name="calendar_month_2">Luty</string>
+    <string name="calendar_month_3">Marzec</string>
+    <string name="calendar_month_4">Kwiecień</string>
+    <string name="calendar_month_5">Maj</string>
+    <string name="calendar_month_6">Czerwiec</string>
+    <string name="calendar_month_7">Lipiec</string>
+    <string name="calendar_month_8">Sierpień</string>
+    <string name="calendar_month_9">Wrzesień</string>
+    <string name="calendar_month_10">Październik</string>
+    <string name="calendar_month_11">Listopad</string>
+    <string name="calendar_month_12">Grudzień</string>
+
+    <!-- Weekday headers of the grid, Monday first. -->
+    <string name="calendar_day_mon">pn</string>
+    <string name="calendar_day_tue">wt</string>
+    <string name="calendar_day_wed">śr</string>
+    <string name="calendar_day_thu">czw</string>
+    <string name="calendar_day_fri">pt</string>
+    <string name="calendar_day_sat">sob</string>
+    <string name="calendar_day_sun">nd</string>
+
+    <!-- Spoken description of a day cell, parts joined with ", ": "czwartek 5 marca, dziś, Dość dobry, wizyta o 17:00". -->
+    <string name="calendar_cd_today">dziś</string>
+    <string name="calendar_cd_no_rating">bez oceny</string>
+    <string name="calendar_cd_visit">wizyta o %1$s</string>
+
+    <!-- Details of the selected day. -->
+    <string name="calendar_details_today">Dziś</string>
+    <string name="calendar_details_hint">Wybierz dzień, aby zobaczyć szczegóły.</string>
+    <string name="calendar_visit">Wizyta o %1$s, %2$d min</string>
+    <string name="calendar_rating">Ocena dnia: %1$s</string>
+    <string name="calendar_feelings">Uczucia</string>
+    <string name="calendar_no_rating_today">Jeszcze bez oceny na dziś</string>
+    <string name="calendar_no_rating_past">Bez oceny tego dnia</string>
+    <string name="calendar_future_day">Ten dzień jest jeszcze przed Tobą</string>
+    <string name="calendar_rate_today">Oceń dzień</string>
+
+    <!-- Empty state: no ratings and no visits yet. -->
+    <string name="calendar_empty_title">Nic tu jeszcze nie ma</string>
+    <string name="calendar_empty_body">Tu zobaczysz swoje oceny dnia i terminy wizyt.</string>
+
+    <!-- Face labels 1 (Bardzo trudny) … 5 (Dobry), SPEC §6 face_1…face_5. -->
+    <string name="calendar_face_1">Bardzo trudny</string>
+    <string name="calendar_face_2">Trudny</string>
+    <string name="calendar_face_3">Różnie</string>
+    <string name="calendar_face_4">Dość dobry</string>
+    <string name="calendar_face_5">Dobry</string>
+
+    <!-- Feelings (SPEC §9.3, D-095; keys in pl.thelpy.core.model.Feelings), retired ones included. -->
+    <string name="feeling_calm">Spokój</string>
+    <string name="feeling_joy">Radość</string>
+    <string name="feeling_relief">Ulga</string>
+    <string name="feeling_gratitude">Wdzięczność</string>
+    <string name="feeling_curiosity">Ciekawość</string>
+    <string name="feeling_tiredness">Zmęczenie</string>
+    <string name="feeling_sadness">Smutek</string>
+    <string name="feeling_loneliness">Samotność</string>
+    <string name="feeling_indifference">Obojętność</string>
+    <string name="feeling_shame">Wstyd</string>
+    <string name="feeling_unease">Niepokój</string>
+    <string name="feeling_fear">Lęk</string>
+    <string name="feeling_anger">Złość</string>
+    <string name="feeling_frustration">Frustracja</string>
+    <string name="feeling_overwhelm">Przytłoczenie</string>
+    <string name="feeling_energy">Energia</string>
+    <string name="feeling_confidence">Pewność siebie</string>
+    <string name="feeling_pride">Duma</string>
+    <string name="feeling_closeness">Bliskość</string>
+    <string name="feeling_hope">Nadzieja</string>
+    <string name="feeling_guilt">Poczucie winy</string>
+</resources>

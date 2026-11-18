@@ -263,6 +263,10 @@ internal val MoodHistorySamples: List<ShowcaseSample> =
         ShowcaseSample("mood_history_faces", "All faces") {
             MoodHistory(days = (1..5).map { DayMood(label = it.toString(), face = it) } + DayMood("–", null))
         },
+        ShowcaseSample("mood_history_sessions", "Week with a visit (D-097)") {
+            MoodHistory(days = SampleWeekMoodsWithSession)
+        },
+        ShowcaseSample("mood_calendar_days", "Calendar days and legend (D-097)") { MoodCalendarShowcase() },
     )
 
 /** Every T-016 data viz sample; one Roborazzi baseline per entry. */

@@ -53,6 +53,7 @@ include(":feature:tasks")
 include(":feature:notes")
 include(":feature:help")
 include(":feature:settings")
+include(":feature:calendar")
 
 // Galaxy Watch app (M9, W-001): applicationId pl.thelpy.app like the phone (Wear Data Layer, B-002).
 include(":wear")

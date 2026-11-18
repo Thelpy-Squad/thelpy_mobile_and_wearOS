@@ -35,12 +35,14 @@ import pl.thelpy.core.designsystem.theme.ThelpyTheme
  * @param label short label under the day ("pn", "12").
  * @param face rating 1–5 (FaceScale value), `null` = no rating that day.
  * @param accessibilityLabel how a screen reader names the day ("poniedziałek 2 marca"); defaults to [label].
+ * @param session a therapy session (visit) is on that day: a small [SessionMarker] under the label (D-097).
  */
 @Immutable
 public data class DayMood(
     val label: String,
     val face: Int?,
     val accessibilityLabel: String = label,
+    val session: Boolean = false,
 ) {
     init {
         require(face == null || face in FACE_RANGE) { "face must be in $FACE_RANGE or null, was $face" }
@@ -52,8 +54,9 @@ public enum class MoodHistoryMode { Week, Month }
 
 /**
  * C09 mood history (SPEC §4): one small face per rated day (single `primary` color, the shape carries the value), a
- * small dot for a day without rating. No trends, no scores. Screen readers get one content description that
- * summarises the data in words.
+ * small dot for a day without rating. No trends, no scores. Session days ([DayMood.session]) get a [SessionMarker]
+ * under the label; the marker row is reserved only when some day has a session. Screen readers get one content
+ * description that summarises the data in words.
  */
 @Composable
 public fun MoodHistory(
@@ -63,6 +66,7 @@ public fun MoodHistory(
 ) {
     val description = moodHistoryDescription(days, mode)
     val glyphSize = if (mode == MoodHistoryMode.Week) WeekGlyphSize else MonthGlyphSize
+    val markerRow = days.any { it.session }
     Column(
         modifier = modifier.clearAndSetSemantics { contentDescription = description },
         verticalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.m),
@@ -70,7 +74,7 @@ public fun MoodHistory(
         days.chunked(DAYS_PER_ROW).forEach { week ->
             Row(modifier = Modifier.fillMaxWidth()) {
                 week.forEach { day ->
-                    MoodDay(day = day, glyphSize = glyphSize, modifier = Modifier.weight(1f))
+                    MoodDay(day = day, glyphSize = glyphSize, markerRow = markerRow, modifier = Modifier.weight(1f))
                 }
                 repeat(DAYS_PER_ROW - week.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -82,6 +86,7 @@ public fun MoodHistory(
 private fun MoodDay(
     day: DayMood,
     glyphSize: Dp,
+    markerRow: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = ThelpyTheme.colors
@@ -97,11 +102,12 @@ private fun MoodDay(
             color = colors.textSecondary,
             textAlign = TextAlign.Center,
         )
+        if (markerRow) SessionMarker(visible = day.session)
     }
 }
 
 /** Face for a rating (mouth curves from frown at 1 to smile at 5) or a small dot for "no rating". */
-private fun DrawScope.drawMoodGlyph(
+internal fun DrawScope.drawMoodGlyph(
     face: Int?,
     colors: ThelpyColors,
 ) {
@@ -132,7 +138,8 @@ private fun moodHistoryDescription(
     mode: MoodHistoryMode,
 ): String {
     val rated = days.count { it.face != null }
-    if (rated == 0) return stringResource(R.string.ds_mood_history_cd_empty)
+    val sessions = mode == MoodHistoryMode.Week && days.any { it.session }
+    if (rated == 0 && !sessions) return stringResource(R.string.ds_mood_history_cd_empty)
     val faceLabels = FACE_RANGE.associateWith { stringResource(faceLabel(it)) }
     val noRating = stringResource(R.string.ds_mood_no_rating)
     val details =
@@ -140,11 +147,13 @@ private fun moodHistoryDescription(
             MoodHistoryMode.Week -> {
                 days
                     .map { day ->
-                        stringResource(
-                            R.string.ds_mood_history_cd_day,
-                            day.accessibilityLabel,
-                            day.face?.let { faceLabels.getValue(it) } ?: noRating,
-                        )
+                        val text =
+                            stringResource(
+                                R.string.ds_mood_history_cd_day,
+                                day.accessibilityLabel,
+                                day.face?.let { faceLabels.getValue(it) } ?: noRating,
+                            )
+                        if (day.session) stringResource(R.string.ds_mood_history_cd_session, text) else text
                     }.joinToString(separator = ", ")
             }
 
@@ -195,6 +204,10 @@ internal val SampleWeekMoods: List<DayMood> =
         DayMood("wt", 5, "wtorek"),
         DayMood("śr", null, "środa"),
     )
+
+/** [SampleWeekMoods] with the visit of Thursday (the persona's session day, SPEC §9.2). */
+internal val SampleWeekMoodsWithSession: List<DayMood> =
+    SampleWeekMoods.mapIndexed { index, day -> if (index == 0) day.copy(session = true) else day }
 
 /** 30 days with a few gaps. */
 internal val SampleMonthMoods: List<DayMood> =

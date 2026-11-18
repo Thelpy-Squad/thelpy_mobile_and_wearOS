@@ -138,6 +138,41 @@ class TodayViewModelTest {
             )
         }
 
+    /** D-097: the calendar card shows Monday to Sunday of this week with the faces and the session day. */
+    @Test
+    fun weekStripShowsThisWeeksRatingsAndTheSessionDay() =
+        runTest {
+            ratings.save(Rating(today, face = 4, feelings = setOf("calm")))
+            ratings.save(Rating(today.minusDays(1), face = 1, feelings = emptySet()))
+
+            val week = content(viewModel()).week
+
+            assertEquals((0L until 7L).map { today.plusDays(it) }, week.map { it.date })
+            assertEquals(listOf(4, null, null, null, null, null, null), week.map { it.face })
+            assertEquals(listOf(false, false, false, true, false, false, false), week.map { it.session })
+        }
+
+    @Test
+    fun weekStripStartsOnMondayMidWeek() =
+        runTest {
+            clock.setTo(LocalDateTime.of(2026, 3, 8, 20, 0))
+            ratings.save(Rating(LocalDate.of(2026, 3, 8), face = 5, feelings = setOf("joy")))
+
+            val content = content(viewModel())
+
+            assertEquals(today, content.week.first().date)
+            assertEquals(5, content.week.last().face)
+            assertEquals(TodayCard.Rating(face = 5), content.cards.first())
+        }
+
+    @Test
+    fun noWeekStripWithoutTheRatingWidget() =
+        runTest {
+            config.configFlow.value = TestData.config.copy(widgets = setOf(WidgetType.NOTES))
+
+            assertTrue(content(viewModel()).week.isEmpty())
+        }
+
     @Test
     fun learningPeriodMarksTheMomentsCard() =
         runTest {
