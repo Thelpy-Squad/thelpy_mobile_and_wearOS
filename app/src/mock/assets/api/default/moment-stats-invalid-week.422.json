@@ -3,5 +3,5 @@
   "title": "Unprocessable Entity",
   "status": 422,
   "detail": "weekStart must be a Monday.",
-  "code": "INVALID_WEEK"
+  "code": "INVALID_INPUT"
 }

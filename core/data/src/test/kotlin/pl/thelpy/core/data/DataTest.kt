@@ -50,7 +50,7 @@ abstract class DataTest {
         retrofit =
             Retrofit
                 .Builder()
-                .baseUrl(server.url("/api/v1/"))
+                .baseUrl(server.url("/"))
                 .addConverterFactory(NetworkJson.production.asConverterFactory("application/json".toMediaType()))
                 .build()
     }

@@ -104,11 +104,11 @@ class TaskRepositoryTest : DataTest() {
 
             val request = requests.single()
             assertEquals("POST", request.method)
-            assertEquals("/api/v1/patient/tasks/${Fixtures.TASK_BREATHING_ID}/completions", request.path)
+            assertEquals("/patient/tasks/${Fixtures.TASK_BREATHING_ID}/completions", request.path)
             val body = Json.parseToJsonElement(request.bodyText).jsonObject
-            assertEquals(setOf("id", "date", "note"), body.keys)
+            assertEquals(setOf("completionDate", "id", "note"), body.keys)
             assertEquals(completion.id, body.getValue("id").jsonPrimitive.content)
-            assertEquals("2026-03-02", body.getValue("date").jsonPrimitive.content)
+            assertEquals("2026-03-02", body.getValue("completionDate").jsonPrimitive.content)
             assertEquals(emptyList<Any>(), db.taskCompletionDao().pending())
         }
 
@@ -152,6 +152,6 @@ class TaskRepositoryTest : DataTest() {
             uploader.upload().getOrThrow()
 
             val body = Json.parseToJsonElement(requests.single().bodyText) as JsonObject
-            assertEquals(setOf("id", "date"), body.keys)
+            assertEquals(setOf("completionDate", "id"), body.keys)
         }
 }

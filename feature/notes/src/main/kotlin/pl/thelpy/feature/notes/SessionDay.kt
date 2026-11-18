@@ -103,9 +103,9 @@ internal fun SessionDaySheet(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.notes_session_sheet_title, formatTime(sheet.startsAt)),
         modifier = modifier,
-        actions = { SessionDayActions(sharing = sheet.sharing, onChoose = onChoose) },
+        actions = { SessionDayActions(sheet = sheet, onChoose = onChoose) },
     ) {
-        SessionDayPrivacy()
+        SessionDayPrivacy(sharingAvailable = sheet.sharingAvailable)
     }
 }
 
@@ -119,36 +119,50 @@ internal fun SessionDaySheetContent(
     ThelpyBottomSheetContent(
         title = stringResource(R.string.notes_session_sheet_title, formatTime(sheet.startsAt)),
         modifier = modifier,
-        actions = { SessionDayActions(sharing = sheet.sharing, onChoose = onChoose) },
+        actions = { SessionDayActions(sheet = sheet, onChoose = onChoose) },
     ) {
-        SessionDayPrivacy()
+        SessionDayPrivacy(sharingAvailable = sheet.sharingAvailable)
     }
 }
 
 @Composable
-private fun SessionDayPrivacy(modifier: Modifier = Modifier) {
+private fun SessionDayPrivacy(
+    sharingAvailable: Boolean,
+    modifier: Modifier = Modifier,
+) {
     ThelpyBanner(
-        text = stringResource(R.string.notes_session_sheet_privacy),
+        text =
+            stringResource(
+                if (sharingAvailable) {
+                    R.string.notes_session_sheet_privacy
+                } else {
+                    R.string.notes_session_sheet_privacy_local
+                },
+            ),
         tone = BannerTone.Privacy,
         modifier = modifier,
     )
 }
 
+/** Without sharing (D-096) "at session" becomes the main action. */
 @Composable
 private fun SessionDayActions(
-    sharing: Boolean,
+    sheet: SessionSheetUi,
     onChoose: (NoteShareMode) -> Unit,
 ) {
-    ThelpyButton(
-        text = stringResource(R.string.notes_session_share),
-        onClick = { onChoose(NoteShareMode.SHARED) },
-        loading = sharing,
-        fullWidth = true,
-    )
+    val sharing = sheet.sharing
+    if (sheet.sharingAvailable) {
+        ThelpyButton(
+            text = stringResource(R.string.notes_session_share),
+            onClick = { onChoose(NoteShareMode.SHARED) },
+            loading = sharing,
+            fullWidth = true,
+        )
+    }
     ThelpyButton(
         text = stringResource(R.string.notes_session_at_session),
         onClick = { onChoose(NoteShareMode.AT_SESSION) },
-        variant = ThelpyButtonVariant.Tonal,
+        variant = if (sheet.sharingAvailable) ThelpyButtonVariant.Tonal else ThelpyButtonVariant.Filled,
         enabled = !sharing,
         fullWidth = true,
     )

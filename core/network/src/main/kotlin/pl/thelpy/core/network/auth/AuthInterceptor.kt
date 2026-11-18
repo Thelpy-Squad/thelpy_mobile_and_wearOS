@@ -8,10 +8,10 @@ import javax.inject.Inject
 
 internal const val AUTHORIZATION = "Authorization"
 
-/** Paths (below `/api/v1`) that the contract declares with `security: []`. */
-private val UNAUTHENTICATED_PATHS = listOf("/patient/link", "/patient/token/refresh")
+/** Paths that the contract declares with `security: []`. */
+private val UNAUTHENTICATED_PATHS = listOf("/patient/link", "/patient/token/refresh", "/helplines")
 
-/** `true` unless the contract marks the endpoint as unauthenticated (link, token refresh). */
+/** `true` unless the contract marks the endpoint as unauthenticated (link, token refresh, helplines). */
 internal fun Request.requiresAuth(): Boolean {
     val path = url.encodedPath.trimEnd('/')
     return UNAUTHENTICATED_PATHS.none { path.endsWith(it) }

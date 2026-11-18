@@ -87,6 +87,10 @@ internal object SessionPreviewPreviewData {
                 ),
         )
 
+    /** P27 while the backend has no shared-note endpoint (D-096). */
+    val beforeSessionDayLocal: SessionPreviewUiState.Content =
+        beforeSessionDay.copy(note = PreviewNote.NotShared(NoteShareMode.NONE, sharingAvailable = false))
+
     val countersOff: SessionPreviewUiState.Content =
         beforeSessionDay.copy(moments = PreviewMoments.NotSent, note = PreviewNote.NotShared(NoteShareMode.PRIVATE))
 

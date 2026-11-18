@@ -1,6 +1,9 @@
 package pl.thelpy.core.network.error
 
-/** Problem `code` values of contract v0 (`Problem.code` is a free string; unknown codes are generic errors). */
+/**
+ * Problem `code` values (`ProblemDetail.code` is a free string; unknown codes are generic errors). The last three are
+ * what backend API 1.1.0 sends for unknown resources and invalid input (D-096); the others remain for older servers.
+ */
 public object ProblemCode {
     public const val INVALID_CODE: String = "INVALID_CODE"
     public const val EXPIRED_CODE: String = "EXPIRED_CODE"
@@ -12,4 +15,7 @@ public object ProblemCode {
     public const val NOT_SESSION_DAY: String = "NOT_SESSION_DAY"
     public const val INTERNAL_ERROR: String = "INTERNAL_ERROR"
     public const val UNAVAILABLE: String = "UNAVAILABLE"
+    public const val NOT_FOUND: String = "NOT_FOUND"
+    public const val INVALID_INPUT: String = "INVALID_INPUT"
+    public const val VALIDATION_ERROR: String = "VALIDATION_ERROR"
 }

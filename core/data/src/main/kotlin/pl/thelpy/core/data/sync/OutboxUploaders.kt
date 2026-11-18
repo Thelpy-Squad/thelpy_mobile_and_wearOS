@@ -17,7 +17,7 @@ import pl.thelpy.core.network.error.requireSuccess
 import pl.thelpy.core.network.generated.api.MomentsApi
 import pl.thelpy.core.network.generated.api.TasksApi
 import pl.thelpy.core.network.generated.model.MomentStatsRequest
-import pl.thelpy.core.network.generated.model.TaskCompletionRequest
+import pl.thelpy.core.network.generated.model.TaskCompletion
 import java.time.LocalDate
 import java.util.UUID
 import javax.inject.Inject
@@ -74,19 +74,19 @@ internal class TaskCompletionUploader
                 }
             }
 
-        private suspend fun send(request: Pair<UUID, TaskCompletionRequest>) {
+        private suspend fun send(request: Pair<UUID, TaskCompletion>) {
             tasksApi.postTaskCompletion(request.first, request.second).requireSuccess()
         }
     }
 
 /** `taskId` and the request body, or `null` when an id is not a UUID. */
-private fun TaskCompletionEntity.toRequestOrNull(): Pair<UUID, TaskCompletionRequest>? {
+private fun TaskCompletionEntity.toRequestOrNull(): Pair<UUID, TaskCompletion>? {
     val completionId = uuidOrNull(id)
     val task = uuidOrNull(taskId)
     return if (completionId == null || task == null) {
         null
     } else {
-        task to TaskCompletionRequest(id = completionId, date = date, note = note)
+        task to TaskCompletion(completionDate = date, id = completionId, note = note)
     }
 }
 
@@ -146,7 +146,7 @@ internal class MomentStatsUploader
             week: LocalDate,
             buckets: List<MomentBucketEntity>,
         ) {
-            momentsApi.putMomentStats(week, MomentStatsRequest(buckets.map { it.toDto() })).requireSuccess()
+            momentsApi.putMomentStats(week, MomentStatsRequest(buckets.toDtos())).requireSuccess()
         }
 
         private companion object {
@@ -154,20 +154,32 @@ internal class MomentStatsUploader
         }
     }
 
-internal fun MomentBucketEntity.toDto(): MomentBucketDto =
-    MomentBucketDto(date = date, partOfDay = partOfDay.toDto(), source = source.toDto(), count = count)
+/**
+ * Wire buckets of one week. The backend has four parts of day (no MIDDAY, D-096): MIDDAY counts go to AFTERNOON and
+ * buckets that land on the same date, part of day and source are summed.
+ */
+internal fun List<MomentBucketEntity>.toDtos(): List<MomentBucketDto> =
+    groupBy { bucket -> Triple(bucket.date, wirePartOf(bucket.partOfDay), wireSourceOf(bucket.source)) }
+        .map { (key, group) ->
+            MomentBucketDto(
+                date = key.first,
+                partOfDay = key.second,
+                source = key.third,
+                count = group.sumOf { it.count },
+            )
+        }
 
-private fun PartOfDay.toDto(): PartOfDayDto =
-    when (this) {
+private fun wirePartOf(partOfDay: PartOfDay): PartOfDayDto =
+    when (partOfDay) {
         PartOfDay.NIGHT -> PartOfDayDto.NIGHT
         PartOfDay.MORNING -> PartOfDayDto.MORNING
-        PartOfDay.MIDDAY -> PartOfDayDto.MIDDAY
+        PartOfDay.MIDDAY -> PartOfDayDto.AFTERNOON
         PartOfDay.AFTERNOON -> PartOfDayDto.AFTERNOON
         PartOfDay.EVENING -> PartOfDayDto.EVENING
     }
 
-private fun MomentSource.toDto(): MomentSourceDto =
-    when (this) {
+private fun wireSourceOf(source: MomentSource): MomentSourceDto =
+    when (source) {
         MomentSource.WATCH -> MomentSourceDto.WATCH
         MomentSource.MANUAL -> MomentSourceDto.MANUAL
     }

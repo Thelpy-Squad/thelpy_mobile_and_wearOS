@@ -112,9 +112,13 @@ internal data class PreviewTaskUi(
 )
 
 internal sealed interface PreviewNote {
-    /** The note stays on the phone ([mode] is the session-day choice, [NoteShareMode.NONE] before it). */
+    /**
+     * The note stays on the phone ([mode] is the session-day choice, [NoteShareMode.NONE] before it).
+     * [sharingAvailable] is `false` while the backend has no shared-note endpoint (D-096).
+     */
     data class NotShared(
         val mode: NoteShareMode,
+        val sharingAvailable: Boolean = true,
     ) : PreviewNote
 
     /** "Pokaż w widoku sesji" was chosen: exactly the payload of `PUT shared-note`. */

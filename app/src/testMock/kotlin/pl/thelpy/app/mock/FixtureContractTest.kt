@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
-import pl.thelpy.core.network.generated.model.Problem
+import pl.thelpy.core.network.generated.model.ProblemDetail
 import pl.thelpy.core.testing.jvm.TestClock
 import java.time.LocalDateTime
 
@@ -65,7 +65,7 @@ class FixtureContractTest {
     @Test
     fun problemFixturesMatchTheirStatus() {
         directories.distinct().flatMap(fixtures::list).filter { it.status !in 200..299 }.forEach { fixture ->
-            val problem = decodeStrictly(Problem.serializer(), fixtures.read(fixture)) as Problem
+            val problem = decodeStrictly(ProblemDetail.serializer(), fixtures.read(fixture)) as ProblemDetail
             assertEquals(fixture.assetPath, fixture.status, problem.status)
         }
     }
@@ -83,7 +83,7 @@ class FixtureContractTest {
                     if (reply.body.isEmpty()) {
                         assertTrue("$where: bodiless ${reply.status}", reply.status in BODILESS)
                     } else {
-                        val name = fixtureNameOf(reply)
+                        val name = fixtureNameOf(call, reply)
                         runCatching { decodeStrictly(serializerFor(name, reply.status), reply.body) }
                             .onFailure { throw AssertionError(where, it) }
                     }
@@ -92,14 +92,21 @@ class FixtureContractTest {
         }
     }
 
-    /** The served body does not carry its fixture name; infer the DTO from the status and the payload. */
-    private fun fixtureNameOf(reply: MockBackend.Reply): String =
+    /** The served body does not carry its fixture name; infer it from the request and the status. */
+    private fun fixtureNameOf(
+        call: EndpointCall,
+        reply: MockBackend.Reply,
+    ): String =
         when {
             reply.status !in 200..299 -> "problem"
-            "\"patientId\"" in reply.body -> FixtureName.LINK
-            "\"tasks\"" in reply.body -> FixtureName.TASKS
-            "\"therapyStatus\"" in reply.body -> FixtureName.CONFIG
-            else -> FixtureName.TOKEN_REFRESH
+            call.path == "patient/link" -> FixtureName.LINK
+            call.path == "patient/token/refresh" -> FixtureName.TOKEN_REFRESH
+            call.path == "patient/config" -> FixtureName.CONFIG
+            call.path == "patient/config/notes" -> FixtureName.CONFIG_NOTES
+            call.path == "patient/config/emotions" -> FixtureName.CONFIG_EMOTIONS
+            call.path.startsWith("patient/sessions/upcoming") -> FixtureName.SESSIONS_UPCOMING
+            call.path == "helplines" -> FixtureName.HELPLINES
+            else -> FixtureName.TASKS
         }
 
     private companion object {

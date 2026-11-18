@@ -42,7 +42,8 @@ import javax.inject.Inject
 
 /**
  * T-053 on the real app with the mock backend and the debug clock (`session-day` scenario, session today 17:00):
- * P27 shows the shared note only after "Pokaż w widoku sesji"; after the session the cycle opens read-only in P26.
+ * P27 never shows the note text (backend API 1.1.0 has no shared-note endpoint, D-096) and follows the session-day
+ * choice; after the session the cycle opens read-only in P26.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -80,7 +81,7 @@ internal class SessionPreviewFlowTest {
     }
 
     @Test
-    fun preview_showsTheNoteOnlyOnceShared_andTheArchiveOpensTheCycleReadOnly() {
+    fun preview_keepsTheNoteOnThePhone_andTheArchiveOpensTheCycleReadOnly() {
         debugClock.setTo(warsaw(2026, 3, 5, 10, 0))
         mockSettings.setScenario(MockScenario.SESSION_DAY.id)
         linkPersona()
@@ -99,25 +100,24 @@ internal class SessionPreviewFlowTest {
             composeRule.onAllNodes(hasText("Dużo pracy")).assertCountEquals(0)
             click(hasContentDescription("Wróć"))
 
-            // Shared: P27 shows exactly the note text, read-only.
+            // At session: P27 says so, still without the note text.
             scrollAndClick(hasText("Zmień") and hasClickAction()) // P24 kept its scroll position.
-            click(hasText("Pokaż w widoku sesji") and hasClickAction())
-            await(hasText("Notatka jest w widoku sesji."))
-            // The snackbar ("…sesji" without the period) covers the button at the bottom until it goes.
-            composeRule.waitUntil(timeoutMillis = SNACKBAR_TIMEOUT_MS) {
-                composeRule.onAllNodes(hasText("Notatka jest w widoku sesji")).fetchSemanticsNodes().isEmpty()
-            }
+            composeRule.onAllNodes(hasText("Pokaż w widoku sesji") and hasClickAction()).assertCountEquals(0)
+            click(hasText("Otworzę na sesji") and hasClickAction())
+            await(hasText("Otworzysz notatkę na sesji."))
             scrollAndClick(hasText("Co zobaczy terapeuta") and hasClickAction())
-            await(hasText("Dużo pracy") and !hasSetTextAction())
+            await(hasText("Notatka zostaje na telefonie — otworzysz ją na sesji."))
+            composeRule.waitForIdle()
+            composeRule.onAllNodes(hasText("Dużo pracy")).assertCountEquals(0)
         }
 
-        // After the session: the shared cycle opens read-only from Archiwum.
+        // After the session: the cycle opens read-only from Archiwum.
         debugClock.setTo(warsaw(2026, 3, 5, 17, 1))
         launch().use {
             openNotesTab()
             click(tab and hasText("Archiwum"))
             click(hasText("Sesja 5 marca 2026") and hasClickAction())
-            await(hasText("Ta notatka była w widoku sesji."))
+            await(hasText("Ta notatka nie została wysłana — była tylko na telefonie."))
             await(hasText("Notatka z archiwum jest tylko do odczytu."))
             await(hasText("Dużo pracy") and !hasSetTextAction())
         }
@@ -171,7 +171,6 @@ internal class SessionPreviewFlowTest {
 
     private companion object {
         const val TIMEOUT_MS = 5_000L
-        const val SNACKBAR_TIMEOUT_MS = 15_000L
         const val SHEET_TITLE = "Dziś sesja o 17:00. Co zrobić z notesem?"
     }
 }

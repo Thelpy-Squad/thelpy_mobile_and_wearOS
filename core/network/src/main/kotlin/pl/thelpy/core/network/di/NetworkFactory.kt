@@ -16,8 +16,8 @@ import java.util.concurrent.TimeUnit
  * [NetworkModule] and the tests so both exercise the same wiring. No logging interceptor exists (SPEC §12).
  */
 internal object NetworkFactory {
-    /** Contract base path (`servers: - url: /api/v1`). */
-    const val API_BASE_PATH: String = "api/v1/"
+    /** Contract base path: the backend serves its paths from the root (`servers: - url: /`, D-096). */
+    const val API_BASE_PATH: String = ""
 
     private const val CONNECT_TIMEOUT_S = 15L
     private const val IO_TIMEOUT_S = 30L

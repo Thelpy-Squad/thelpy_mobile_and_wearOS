@@ -18,11 +18,16 @@
       "Bash(git restore --staged *)",
       "Bash(mkdir *)",
       "Bash(date *)",
+      "Bash(git push -u origin *)",
+      "Bash(git push origin *)",
+      "Bash(git branch *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr view*)",
+      "Bash(gh pr list*)",
+      "Bash(gh pr checks*)",
       "Bash(curl -fsSL -o core/designsystem/src/main/* https://raw.githubusercontent.com/google/fonts/main/ofl/figtree/*)"
     ],
     "deny": [
-      "Bash(git push*)",
-      "Bash(git * push*)",
       "Bash(git reset --hard*)",
       "Bash(git clean *)",
       "Bash(git rebase *)",

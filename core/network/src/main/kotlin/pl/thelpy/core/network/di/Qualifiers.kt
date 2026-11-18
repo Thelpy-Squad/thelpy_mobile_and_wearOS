@@ -4,7 +4,7 @@ import javax.inject.Qualifier
 
 /**
  * Backend origin with a trailing slash (`BuildConfig.BASE_URL`, e.g. `https://mock.thelpy.local/`), bound in
- * `:app`. The contract base path `api/v1/` is appended by the network layer.
+ * `:app`. The backend serves the contract paths from the root (D-096).
  */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)

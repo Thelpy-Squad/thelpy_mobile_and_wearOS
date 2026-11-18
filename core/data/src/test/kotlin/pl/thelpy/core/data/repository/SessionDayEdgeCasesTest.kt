@@ -11,7 +11,6 @@ import pl.thelpy.core.common.SessionCalendar
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.warsawDate
 import pl.thelpy.core.data.DataTest
-import pl.thelpy.core.data.sync.RemoteSharedNoteSender
 import pl.thelpy.core.model.NoteShareMode
 import pl.thelpy.core.model.Session
 import pl.thelpy.core.model.TherapyStatus
@@ -28,7 +27,7 @@ import java.time.LocalDateTime
  */
 class SessionDayEdgeCasesTest : DataTest() {
     private val notes by lazy {
-        LocalNotesRepository(db, db.noteCycleDao(), db.noteContentDao(), RemoteSharedNoteSender(api(), io), clock)
+        LocalNotesRepository(db, db.noteCycleDao(), db.noteContentDao(), RecordingSharedNoteSender(), clock)
     }
     private val config = FakeConfigRepository(TestData.config)
     private val sync by lazy { NoteCycleSync(config, notes, SessionCalendar(clock)) }

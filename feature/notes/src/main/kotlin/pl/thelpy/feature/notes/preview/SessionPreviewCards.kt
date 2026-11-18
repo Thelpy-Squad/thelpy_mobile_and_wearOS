@@ -142,7 +142,7 @@ internal fun NoteCard(note: PreviewNote) {
                         when (note.mode) {
                             NoteShareMode.AT_SESSION -> R.string.notes_preview_note_at_session
                             NoteShareMode.PRIVATE -> R.string.notes_preview_note_private
-                            NoteShareMode.NONE, NoteShareMode.SHARED -> R.string.notes_preview_note_none
+                            NoteShareMode.NONE, NoteShareMode.SHARED -> note.noneTextRes()
                         },
                     ),
                 )
@@ -204,3 +204,7 @@ private fun PreviewCard(
 private fun SecondaryText(text: String) {
     Text(text = text, style = ThelpyTheme.typography.bodySmall, color = ThelpyTheme.colors.textSecondary)
 }
+
+/** Before the session-day choice: without a shared-note endpoint (D-096) the text does not mention sharing. */
+private fun PreviewNote.NotShared.noneTextRes(): Int =
+    if (sharingAvailable) R.string.notes_preview_note_none else R.string.notes_preview_note_local

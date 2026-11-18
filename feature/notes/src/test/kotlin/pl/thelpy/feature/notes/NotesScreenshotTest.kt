@@ -36,6 +36,12 @@ class NotesScreenshotTest {
             ThelpyTheme { SessionDaySheetContent(sheet = NotesPreviewData.sessionSheet, onChoose = {}) }
         }
 
+    @Test
+    fun p25_session_day_sheet_local() =
+        captureAllVariants("p25_session_day_sheet_local") {
+            ThelpyTheme { SessionDaySheetContent(sheet = NotesPreviewData.sessionSheetLocal, onChoose = {}) }
+        }
+
     private fun notes(
         name: String,
         state: NotesUiState,

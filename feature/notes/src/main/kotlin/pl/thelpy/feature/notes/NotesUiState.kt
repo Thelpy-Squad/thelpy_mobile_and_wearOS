@@ -44,6 +44,8 @@ internal data class SessionDayUi(
 internal data class SessionSheetUi(
     val startsAt: LocalTime,
     val sharing: Boolean = false,
+    /** `false` while the backend cannot receive a shared note (D-096): the "show in session view" option is hidden. */
+    val sharingAvailable: Boolean = true,
 )
 
 /**

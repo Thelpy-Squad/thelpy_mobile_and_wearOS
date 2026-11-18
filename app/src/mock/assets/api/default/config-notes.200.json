@@ -1,0 +1,30 @@
+[
+  {
+    "key": "week",
+    "title": "Co się wydarzyło w tym tygodniu",
+    "prompt": null,
+    "sortOrder": 1,
+    "custom": false
+  },
+  {
+    "key": "feelings",
+    "title": "Jakie uczucia były obecne",
+    "prompt": null,
+    "sortOrder": 2,
+    "custom": false
+  },
+  {
+    "key": "talk",
+    "title": "O czym chcę porozmawiać",
+    "prompt": null,
+    "sortOrder": 3,
+    "custom": false
+  },
+  {
+    "key": "breathing",
+    "title": "Jak poszło ćwiczenie oddechu",
+    "prompt": null,
+    "sortOrder": 4,
+    "custom": true
+  }
+]

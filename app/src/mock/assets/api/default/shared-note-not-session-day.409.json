@@ -1,7 +1,0 @@
-{
-  "type": "about:blank",
-  "title": "Conflict",
-  "status": 409,
-  "detail": "Notes can be shared only on session day.",
-  "code": "NOT_SESSION_DAY"
-}
