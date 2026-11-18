@@ -29,7 +29,7 @@ import pl.thelpy.core.network.error.ProblemCode
 import pl.thelpy.core.network.error.bodyOrThrow
 import pl.thelpy.core.network.generated.api.AuthApi
 import pl.thelpy.core.network.generated.api.TasksApi
-import pl.thelpy.core.network.generated.model.LinkRequest
+import pl.thelpy.core.network.generated.model.LinkDeviceRequest
 import pl.thelpy.core.network.jsonResponse
 import pl.thelpy.core.network.problem
 import pl.thelpy.core.network.tokenPair
@@ -91,7 +91,7 @@ class AuthFlowTest {
             }
             val network = TestNetwork(server, FakeAuthTokenStore(TOKENS_1))
 
-            network.api<AuthApi>().linkPatient(LinkRequest(code = "K7M4QX")).bodyOrThrow()
+            network.api<AuthApi>().linkPatient(LinkDeviceRequest(code = "K7M4QX")).bodyOrThrow()
 
             assertNull(requests.single().auth)
         }
@@ -259,9 +259,9 @@ class AuthFlowTest {
     }
 
     private companion object {
-        const val TASKS_PATH = "/api/v1/patient/tasks"
-        const val LINK_PATH = "/api/v1/patient/link"
-        const val REFRESH_PATH = "/api/v1/patient/token/refresh"
+        const val TASKS_PATH = "/patient/tasks"
+        const val LINK_PATH = "/patient/link"
+        const val REFRESH_PATH = "/patient/token/refresh"
         const val PARALLEL_CALLS = 8
     }
 }

@@ -33,6 +33,10 @@ class SessionPreviewScreenshotTest {
     fun p27_before_session_day() = preview("p27_before_session_day", SessionPreviewPreviewData.beforeSessionDay)
 
     @Test
+    fun p27_before_session_day_local() =
+        preview("p27_before_session_day_local", SessionPreviewPreviewData.beforeSessionDayLocal)
+
+    @Test
     fun p27_session_day() = preview("p27_session_day", SessionPreviewPreviewData.sessionDay)
 
     @Test

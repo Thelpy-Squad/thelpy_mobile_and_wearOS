@@ -9,7 +9,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.thelpy.core.common.SessionCalendar
 import pl.thelpy.core.data.DataTest
-import pl.thelpy.core.data.sync.RemoteSharedNoteSender
 import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.TestData
 import java.time.LocalDateTime
@@ -17,7 +16,7 @@ import java.time.LocalDateTime
 /** The notes cycle follows the session calendar (D-016) on the real Room repository. */
 class NoteCycleSyncTest : DataTest() {
     private val notes by lazy {
-        LocalNotesRepository(db, db.noteCycleDao(), db.noteContentDao(), RemoteSharedNoteSender(api(), io), clock)
+        LocalNotesRepository(db, db.noteCycleDao(), db.noteContentDao(), RecordingSharedNoteSender(), clock)
     }
     private val config = FakeConfigRepository(TestData.config)
     private val sync by lazy { NoteCycleSync(config, notes, SessionCalendar(clock)) }

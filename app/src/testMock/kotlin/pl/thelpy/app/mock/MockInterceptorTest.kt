@@ -3,6 +3,7 @@ package pl.thelpy.app.mock
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.serialization.builtins.ListSerializer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,11 +11,16 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import pl.thelpy.app.debug.ForcedError
 import pl.thelpy.core.network.NetworkJson
-import pl.thelpy.core.network.generated.model.LinkResponse
-import pl.thelpy.core.network.generated.model.PatientConfig
-import pl.thelpy.core.network.generated.model.Problem
-import pl.thelpy.core.network.generated.model.TaskList
+import pl.thelpy.core.network.generated.model.EmotionValence
+import pl.thelpy.core.network.generated.model.GeneralConfig
+import pl.thelpy.core.network.generated.model.Helpline
+import pl.thelpy.core.network.generated.model.NoteSection
+import pl.thelpy.core.network.generated.model.PatientEmotion
+import pl.thelpy.core.network.generated.model.ProblemDetail
+import pl.thelpy.core.network.generated.model.TaskListResponse
 import pl.thelpy.core.network.generated.model.TherapyStatus
+import pl.thelpy.core.network.generated.model.TokenResponse
+import pl.thelpy.core.network.generated.model.UpcomingSession
 import pl.thelpy.core.testing.jvm.TestClock
 import java.net.UnknownHostException
 import java.time.LocalDate
@@ -28,11 +34,17 @@ class MockInterceptorTest {
 
     private fun link(code: String) = backend.call("POST", "patient/link", """{"code":"$code"}""")
 
-    private fun config(): PatientConfig =
-        NetworkJson.strict.decodeFromString(PatientConfig.serializer(), backend.call("GET", "patient/config").body)
+    private fun config(): GeneralConfig =
+        NetworkJson.strict.decodeFromString(GeneralConfig.serializer(), backend.call("GET", "patient/config").body)
+
+    private fun sessions(): List<UpcomingSession> =
+        NetworkJson.strict.decodeFromString(
+            ListSerializer(UpcomingSession.serializer()),
+            backend.call("GET", "patient/sessions/upcoming").body,
+        )
 
     private fun problemCode(reply: MockBackend.Reply): String =
-        NetworkJson.strict.decodeFromString(Problem.serializer(), reply.body).code
+        NetworkJson.strict.decodeFromString(ProblemDetail.serializer(), reply.body).code
 
     @Test
     fun validCodeLinksPersonaP27() {
@@ -40,7 +52,7 @@ class MockInterceptorTest {
 
         assertEquals(200, reply.status)
         assertTrue(reply.contentType.orEmpty().startsWith("application/json"))
-        assertEquals("P-27", NetworkJson.strict.decodeFromString(LinkResponse.serializer(), reply.body).alias)
+        assertEquals("P-27", NetworkJson.strict.decodeFromString(TokenResponse.serializer(), reply.body).alias)
     }
 
     @Test
@@ -70,12 +82,13 @@ class MockInterceptorTest {
     }
 
     @Test
-    fun defaultConfigContainsUnknownWidgetMeditationV2() {
-        val widgets = config().widgets.associate { it.type to it.enabled }
+    fun defaultConfigEnablesTheFourWidgets() {
+        val config = config()
 
-        assertEquals(true, widgets["MEDITATION_V2"])
-        assertEquals(false, widgets["INSIGHT"])
-        listOf("MOMENTS", "WELLBEING_RATING", "HOMEWORK", "NOTES").forEach { assertEquals(it, true, widgets[it]) }
+        assertEquals(
+            listOf(true, true, true, true),
+            listOf(config.widgetMoments, config.widgetWellbeingRating, config.widgetTasks, config.widgetNotes),
+        )
     }
 
     @Test
@@ -83,19 +96,46 @@ class MockInterceptorTest {
         val config = config()
 
         assertEquals("P-27", config.alias)
-        assertEquals("Marta Wiśniewska", config.therapist.displayName)
-        assertEquals(listOf("week", "feelings", "talk", "breathing"), config.noteSections.map { it.key })
+        assertEquals("Marta Wiśniewska", config.therapistDisplayName)
+        val notes =
+            NetworkJson.strict.decodeFromString(
+                ListSerializer(NoteSection.serializer()),
+                backend.call("GET", "patient/config/notes").body,
+            )
+        assertEquals(listOf("week", "feelings", "talk", "breathing"), notes.map { it.key })
         assertEquals(
             listOf(LocalDateTime.of(2026, 2, 26, 17, 0), LocalDateTime.of(2026, 3, 5, 17, 0)),
-            config.sessions.map { it.startsAt.withOffsetSameInstant(ZoneOffset.ofHours(1)).toLocalDateTime() },
+            sessions().map { it.scheduledAt.withOffsetSameInstant(ZoneOffset.ofHours(1)).toLocalDateTime() },
         )
-        assertEquals(listOf("112", "116 123", "800 70 22 22", "116 111"), config.helplines.map { it.number })
+        val helplines =
+            NetworkJson.strict.decodeFromString(
+                ListSerializer(Helpline.serializer()),
+                backend.call("GET", "helplines").body,
+            )
+        assertEquals(listOf("112", "116 123", "800 70 22 22", "116 111"), helplines.map { it.number })
+    }
+
+    @Test
+    fun defaultEmotionsAreTheBuiltInTenPlusTen() {
+        val emotions =
+            NetworkJson.strict.decodeFromString(
+                ListSerializer(PatientEmotion.serializer()),
+                backend.call("GET", "patient/config/emotions").body,
+            )
+
+        assertEquals(10, emotions.count { it.valence == EmotionValence.POSITIVE })
+        assertEquals(10, emotions.count { it.valence == EmotionValence.NEGATIVE })
     }
 
     @Test
     fun scenariosChangeTheServedConfigAndTasks() {
         backend.settings.setScenario(MockScenario.SINGLE_WIDGET.id)
-        assertEquals(listOf("WELLBEING_RATING"), config().widgets.filter { it.enabled }.map { it.type })
+        assertEquals(
+            listOf(false, true, false, false),
+            config().let {
+                listOf(it.widgetMoments, it.widgetWellbeingRating, it.widgetTasks, it.widgetNotes)
+            },
+        )
 
         backend.settings.setScenario(MockScenario.THERAPY_ENDED.id)
         assertEquals(TherapyStatus.ENDED, config().therapyStatus)
@@ -103,17 +143,16 @@ class MockInterceptorTest {
         backend.settings.setScenario(MockScenario.SESSION_DAY.id)
         assertEquals(
             LocalDate.of(2026, 3, 3),
-            config()
-                .sessions
+            sessions()
                 .last()
-                .startsAt
+                .scheduledAt
                 .toLocalDate(),
         )
 
         backend.settings.setScenario(MockScenario.EMPTY_TASKS.id)
         val tasks =
             NetworkJson.strict.decodeFromString(
-                TaskList.serializer(),
+                TaskListResponse.serializer(),
                 backend.call("GET", "patient/tasks").body,
             )
         assertTrue(tasks.tasks.isEmpty())
@@ -123,7 +162,7 @@ class MockInterceptorTest {
     fun defaultTasksDueDateIsNextThursday() {
         val tasks =
             NetworkJson.strict.decodeFromString(
-                TaskList.serializer(),
+                TaskListResponse.serializer(),
                 backend.call("GET", "patient/tasks").body,
             )
 
@@ -183,19 +222,7 @@ class MockInterceptorTest {
         val reply = backend.call("PUT", "patient/moment-stats/2026-03-03", """{"buckets":[]}""")
 
         assertEquals(422, reply.status)
-        assertEquals("INVALID_WEEK", problemCode(reply))
-    }
-
-    @Test
-    fun sharedNoteOnlyOnSessionDay() {
-        val path = "patient/sessions/9c4a1b2d-3e5f-4a6b-8c7d-e9f0a1b2c3d4/shared-note"
-        val tuesday = MockBackend(TestClock(LocalDateTime.of(2026, 3, 3, 10, 0)))
-        val thursday = MockBackend(TestClock(LocalDateTime.of(2026, 3, 5, 10, 0)))
-
-        assertEquals(409, tuesday.call("PUT", path, "{}").status)
-        assertEquals(204, thursday.call("PUT", path, "{}").status)
-        tuesday.settings.setScenario(MockScenario.SESSION_DAY.id)
-        assertEquals(204, tuesday.call("PUT", path, "{}").status)
+        assertEquals("INVALID_INPUT", problemCode(reply))
     }
 
     @Test

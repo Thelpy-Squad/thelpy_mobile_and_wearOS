@@ -4,7 +4,7 @@ package pl.thelpy.core.network.auth
 public data class AuthTokens(
     val accessToken: String,
     val refreshToken: String,
-    /** Access token lifetime reported with a refreshed pair (`TokenPair.expiresIn`), `null` when not known. */
+    /** Access token lifetime reported with a refreshed pair (`TokenResponse.expiresIn`), `null` when not known. */
     val expiresInSeconds: Int? = null,
 ) {
     override fun toString(): String = "AuthTokens(***)"

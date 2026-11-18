@@ -14,7 +14,7 @@ import pl.thelpy.core.network.error.bodyOrThrow
 import pl.thelpy.core.network.generated.api.AuthApi
 import pl.thelpy.core.network.generated.api.ConfigApi
 import pl.thelpy.core.network.generated.api.TasksApi
-import pl.thelpy.core.network.generated.model.LinkRequest
+import pl.thelpy.core.network.generated.model.LinkDeviceRequest
 
 /**
  * T-040 smoke test against Prism serving the contract examples (`scripts/mock-server.sh --smoke`). Runs only when
@@ -39,15 +39,19 @@ class PrismSmokeTest {
                 )
             val retrofit = NetworkFactory.retrofit(origin, client)
 
-            val link = retrofit.create(AuthApi::class.java).linkPatient(LinkRequest(code = "K7M4QX")).bodyOrThrow()
+            val link =
+                retrofit
+                    .create(
+                        AuthApi::class.java,
+                    ).linkPatient(LinkDeviceRequest(code = "K7M4QX"))
+                    .bodyOrThrow()
             assertEquals("P-27", link.alias)
             store.update(AuthTokens(accessToken = link.accessToken, refreshToken = link.refreshToken))
 
             val config = retrofit.create(ConfigApi::class.java).getPatientConfig().bodyOrThrow()
             assertEquals("P-27", config.alias)
-            assertEquals("Marta Wiśniewska", config.therapist.displayName)
-            assertTrue(config.widgets.isNotEmpty())
-            assertTrue(config.helplines.any { it.number == "112" })
+            assertEquals("Marta Wiśniewska", config.therapistDisplayName)
+            assertEquals(true, config.widgetWellbeingRating)
 
             val tasks =
                 retrofit

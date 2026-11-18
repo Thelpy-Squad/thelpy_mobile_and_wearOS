@@ -41,8 +41,9 @@ import javax.inject.Inject
 
 /**
  * T-052 on the real app with the mock backend and the debug clock: on session day (`session-day` scenario, session
- * today 17:00) the Notes tab shows P25 once, "Pokaż w widoku sesji" sends the note (`PUT shared-note` → 204); after
- * 17:00 the cycle is in the archive and a new one starts. On another day there is no sheet.
+ * today 17:00) the Notes tab shows P25 once. Backend API 1.1.0 has no shared-note endpoint, so P25 offers no
+ * "Pokaż w widoku sesji" (D-096); after 17:00 the cycle is in the archive and a new one starts. On another day there
+ * is no sheet.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -80,7 +81,7 @@ internal class SessionDayFlowTest {
     }
 
     @Test
-    fun sessionDay_sheetOnce_shareSends_andTheCycleIsArchivedAt17() {
+    fun sessionDay_sheetOnce_withoutSharing_andTheCycleIsArchivedAt17() {
         debugClock.setTo(warsaw(2026, 3, 5, 10, 0))
         mockSettings.setScenario(MockScenario.SESSION_DAY.id)
         linkPersona()
@@ -89,13 +90,14 @@ internal class SessionDayFlowTest {
         launch().use {
             openNotesTab()
             await(hasText(SHEET_TITLE))
-            click(hasText("Pokaż w widoku sesji") and hasClickAction())
+            composeRule.onAllNodes(hasText("Pokaż w widoku sesji") and hasClickAction()).assertCountEquals(0)
+            click(hasText("Otworzę na sesji") and hasClickAction())
 
-            await(hasText("Notatka jest w widoku sesji."))
+            await(hasText("Otworzysz notatkę na sesji."))
             composeRule.onAllNodes(hasText(SHEET_TITLE)).assertCountEquals(0)
         }
         val shared = runBlocking { notesRepository.activeNote.first() }
-        assertEquals(NoteShareMode.SHARED, shared?.cycle?.shareMode)
+        assertEquals(NoteShareMode.AT_SESSION, shared?.cycle?.shareMode)
 
         // Same day, new launch: no sheet again; the card shows the choice.
         launch().use {
@@ -104,7 +106,7 @@ internal class SessionDayFlowTest {
             composeRule.onAllNodes(hasText(SHEET_TITLE)).assertCountEquals(0)
         }
 
-        // The session has started: the shared cycle is archived and read-only, a new empty one is active.
+        // The session has started: the cycle is archived and read-only, a new empty one is active.
         debugClock.setTo(warsaw(2026, 3, 5, 17, 1))
         launch().use {
             openNotesTab()
@@ -115,7 +117,7 @@ internal class SessionDayFlowTest {
         }
         val archived = runBlocking { notesRepository.archivedCycles.first().single() }
         assertEquals(shared?.cycle?.id, archived.id)
-        assertEquals(NoteShareMode.SHARED, archived.shareMode)
+        assertEquals(NoteShareMode.AT_SESSION, archived.shareMode)
         assertNull(runBlocking { notesRepository.activeNote.first() }?.sections?.firstOrNull())
     }
 

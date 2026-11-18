@@ -43,6 +43,18 @@ public data class PatientConfig(
     val helplines: List<Helpline>,
     val learningPeriodDays: Int,
     val momentDefaults: MomentDefaults,
+    /** Emotions defined by the therapist (`GET /patient/config/emotions`, D-096); empty = the built-in [Feelings]. */
+    val emotions: List<ConfiguredEmotion> = emptyList(),
+)
+
+public enum class EmotionValence { POSITIVE, NEGATIVE }
+
+/** One emotion of the therapist's list: stable [key], Polish [label], section by [valence], display [order]. */
+public data class ConfiguredEmotion(
+    val key: String,
+    val label: String,
+    val valence: EmotionValence,
+    val order: Int,
 )
 
 /** A scheduled therapy session. [startsAt] is an absolute instant; calendar logic uses Europe/Warsaw. */

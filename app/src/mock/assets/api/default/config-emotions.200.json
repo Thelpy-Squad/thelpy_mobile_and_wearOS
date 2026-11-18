@@ -1,0 +1,122 @@
+[
+  {
+    "key": "joy",
+    "label": "Radość",
+    "valence": "POSITIVE",
+    "sortOrder": 0
+  },
+  {
+    "key": "calm",
+    "label": "Spokój",
+    "valence": "POSITIVE",
+    "sortOrder": 1
+  },
+  {
+    "key": "relief",
+    "label": "Ulga",
+    "valence": "POSITIVE",
+    "sortOrder": 2
+  },
+  {
+    "key": "gratitude",
+    "label": "Wdzięczność",
+    "valence": "POSITIVE",
+    "sortOrder": 3
+  },
+  {
+    "key": "curiosity",
+    "label": "Ciekawość",
+    "valence": "POSITIVE",
+    "sortOrder": 4
+  },
+  {
+    "key": "energy",
+    "label": "Energia",
+    "valence": "POSITIVE",
+    "sortOrder": 5
+  },
+  {
+    "key": "confidence",
+    "label": "Pewność siebie",
+    "valence": "POSITIVE",
+    "sortOrder": 6
+  },
+  {
+    "key": "pride",
+    "label": "Duma",
+    "valence": "POSITIVE",
+    "sortOrder": 7
+  },
+  {
+    "key": "closeness",
+    "label": "Bliskość",
+    "valence": "POSITIVE",
+    "sortOrder": 8
+  },
+  {
+    "key": "hope",
+    "label": "Nadzieja",
+    "valence": "POSITIVE",
+    "sortOrder": 9
+  },
+  {
+    "key": "unease",
+    "label": "Niepokój",
+    "valence": "NEGATIVE",
+    "sortOrder": 10
+  },
+  {
+    "key": "fear",
+    "label": "Lęk",
+    "valence": "NEGATIVE",
+    "sortOrder": 11
+  },
+  {
+    "key": "anger",
+    "label": "Złość",
+    "valence": "NEGATIVE",
+    "sortOrder": 12
+  },
+  {
+    "key": "frustration",
+    "label": "Frustracja",
+    "valence": "NEGATIVE",
+    "sortOrder": 13
+  },
+  {
+    "key": "overwhelm",
+    "label": "Przytłoczenie",
+    "valence": "NEGATIVE",
+    "sortOrder": 14
+  },
+  {
+    "key": "sadness",
+    "label": "Smutek",
+    "valence": "NEGATIVE",
+    "sortOrder": 15
+  },
+  {
+    "key": "loneliness",
+    "label": "Samotność",
+    "valence": "NEGATIVE",
+    "sortOrder": 16
+  },
+  {
+    "key": "shame",
+    "label": "Wstyd",
+    "valence": "NEGATIVE",
+    "sortOrder": 17
+  },
+  {
+    "key": "guilt",
+    "label": "Poczucie winy",
+    "valence": "NEGATIVE",
+    "sortOrder": 18
+  },
+  {
+    "key": "tiredness",
+    "label": "Zmęczenie",
+    "valence": "NEGATIVE",
+    "sortOrder": 19
+  }
+]

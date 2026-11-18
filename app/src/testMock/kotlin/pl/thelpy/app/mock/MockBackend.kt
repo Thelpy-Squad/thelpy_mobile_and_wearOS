@@ -3,16 +3,20 @@ package pl.thelpy.app.mock
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import pl.thelpy.core.network.NetworkJson
-import pl.thelpy.core.network.generated.model.LinkResponse
-import pl.thelpy.core.network.generated.model.PatientConfig
-import pl.thelpy.core.network.generated.model.Problem
-import pl.thelpy.core.network.generated.model.TaskList
-import pl.thelpy.core.network.generated.model.TokenPair
+import pl.thelpy.core.network.generated.model.GeneralConfig
+import pl.thelpy.core.network.generated.model.Helpline
+import pl.thelpy.core.network.generated.model.NoteSection
+import pl.thelpy.core.network.generated.model.PatientEmotion
+import pl.thelpy.core.network.generated.model.ProblemDetail
+import pl.thelpy.core.network.generated.model.TaskListResponse
+import pl.thelpy.core.network.generated.model.TokenResponse
+import pl.thelpy.core.network.generated.model.UpcomingSession
 import pl.thelpy.core.testing.jvm.TestClock
 import java.time.LocalDateTime
 
@@ -55,7 +59,7 @@ internal class MockBackend(
     }
 
     companion object {
-        const val BASE = "https://mock.thelpy.local/api/v1/"
+        const val BASE = "https://mock.thelpy.local/"
     }
 }
 
@@ -73,29 +77,32 @@ internal val ALL_ENDPOINTS: List<EndpointCall> =
         EndpointCall("POST", "patient/link", """{"code":"ZZZ999"}"""),
         EndpointCall("POST", "patient/token/refresh", """{"refreshToken":"mock-refresh-token-p27"}"""),
         EndpointCall("GET", "patient/config"),
+        EndpointCall("GET", "patient/config/notes"),
+        EndpointCall("GET", "patient/config/emotions"),
+        EndpointCall("GET", "patient/sessions/upcoming?limit=20"),
+        EndpointCall("GET", "helplines"),
         EndpointCall("GET", "patient/tasks"),
         EndpointCall(
             "POST",
             "patient/tasks/5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e01/completions",
-            """{"id":"0e1f2a3b-4c5d-4e6f-8a7b-9c0d1e2f3a4b","date":"2026-03-02"}""",
+            """{"id":"0e1f2a3b-4c5d-4e6f-8a7b-9c0d1e2f3a4b","completionDate":"2026-03-02"}""",
         ),
         EndpointCall("PUT", "patient/moment-stats/2026-03-02", """{"buckets":[]}"""),
         EndpointCall("PUT", "patient/moment-stats/2026-03-03", """{"buckets":[]}"""),
-        EndpointCall(
-            "PUT",
-            "patient/sessions/9c4a1b2d-3e5f-4a6b-8c7d-e9f0a1b2c3d4/shared-note",
-            """{"cycleId":"7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d","sections":[],"items":[]}""",
-        ),
         EndpointCall("DELETE", "patient"),
     )
 
-/** Contract DTO of each fixture with a `2xx` body; every other status carries a [Problem]. */
+/** Contract DTO of each fixture with a `2xx` body; every other status carries a [ProblemDetail]. */
 internal val SUCCESS_BODIES: Map<String, KSerializer<*>> =
     mapOf(
-        FixtureName.LINK to LinkResponse.serializer(),
-        FixtureName.TOKEN_REFRESH to TokenPair.serializer(),
-        FixtureName.CONFIG to PatientConfig.serializer(),
-        FixtureName.TASKS to TaskList.serializer(),
+        FixtureName.LINK to TokenResponse.serializer(),
+        FixtureName.TOKEN_REFRESH to TokenResponse.serializer(),
+        FixtureName.CONFIG to GeneralConfig.serializer(),
+        FixtureName.CONFIG_NOTES to ListSerializer(NoteSection.serializer()),
+        FixtureName.CONFIG_EMOTIONS to ListSerializer(PatientEmotion.serializer()),
+        FixtureName.SESSIONS_UPCOMING to ListSerializer(UpcomingSession.serializer()),
+        FixtureName.HELPLINES to ListSerializer(Helpline.serializer()),
+        FixtureName.TASKS to TaskListResponse.serializer(),
     )
 
 /**
@@ -121,5 +128,5 @@ internal fun serializerFor(
     if (status in 200..299) {
         requireNotNull(SUCCESS_BODIES[name]) { "No contract DTO known for 2xx fixture '$name'" }
     } else {
-        Problem.serializer()
+        ProblemDetail.serializer()
     }

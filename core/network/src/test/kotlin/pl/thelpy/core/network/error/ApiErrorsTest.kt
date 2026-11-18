@@ -14,11 +14,9 @@ import pl.thelpy.core.network.FakeAuthTokenStore
 import pl.thelpy.core.network.TOKENS_1
 import pl.thelpy.core.network.TestNetwork
 import pl.thelpy.core.network.generated.api.AuthApi
-import pl.thelpy.core.network.generated.api.NotesApi
 import pl.thelpy.core.network.generated.api.TasksApi
-import pl.thelpy.core.network.generated.model.LinkRequest
-import pl.thelpy.core.network.generated.model.SharedNoteRequest
-import pl.thelpy.core.network.generated.model.TaskCompletionRequest
+import pl.thelpy.core.network.generated.model.LinkDeviceRequest
+import pl.thelpy.core.network.generated.model.TaskCompletion
 import pl.thelpy.core.network.jsonResponse
 import pl.thelpy.core.network.problem
 import java.time.LocalDate
@@ -98,33 +96,15 @@ class ApiErrorsTest {
             server.enqueue(problem(410, ProblemCode.EXPIRED_CODE))
             val api = network().api<AuthApi>()
 
-            val invalid = appResultOf { api.linkPatient(LinkRequest("AAAAAA")).bodyOrThrow() }
-            val expired = appResultOf { api.linkPatient(LinkRequest("EXP123")).bodyOrThrow() }
+            val invalid = appResultOf { api.linkPatient(LinkDeviceRequest("AAAAAA")).bodyOrThrow() }
+            val expired = appResultOf { api.linkPatient(LinkDeviceRequest("EXP123")).bodyOrThrow() }
 
             assertTrue(invalid.exceptionOrNull() is AppError.InvalidCode)
             assertTrue(expired.exceptionOrNull() is AppError.ExpiredCode)
         }
 
     @Test
-    fun sharedNoteOutsideSessionDayMapsToNotSessionDay() =
-        runTest {
-            server.enqueue(problem(409, ProblemCode.NOT_SESSION_DAY))
-            val api = network().api<NotesApi>()
-
-            val result =
-                appResultOf {
-                    api
-                        .putSharedNote(
-                            UUID.randomUUID(),
-                            SharedNoteRequest(UUID.randomUUID(), emptyList(), emptyList()),
-                        ).requireSuccess()
-                }
-
-            assertTrue(result.exceptionOrNull() is AppError.NotSessionDay)
-        }
-
-    @Test
-    fun bodilessSuccessPasses() =
+    fun completionWithoutBodyPasses() =
         runTest {
             server.enqueue(jsonResponse(201, ""))
             val api = network().api<TasksApi>()
@@ -134,7 +114,7 @@ class ApiErrorsTest {
                     api
                         .postTaskCompletion(
                             UUID.randomUUID(),
-                            TaskCompletionRequest(UUID.randomUUID(), LocalDate.of(2026, 3, 2)),
+                            TaskCompletion(completionDate = LocalDate.of(2026, 3, 2), id = UUID.randomUUID()),
                         ).requireSuccess()
                 }
 

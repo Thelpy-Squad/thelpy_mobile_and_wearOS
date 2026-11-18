@@ -144,9 +144,20 @@ internal class SessionPreviewViewModel
                 tasks = if (WidgetType.HOMEWORK in widgets) previewTasks(tasks, completions) else null,
                 note =
                     when {
-                        WidgetType.NOTES !in widgets -> null
-                        payload != null -> PreviewNote.Shared(payload)
-                        else -> PreviewNote.NotShared(note?.cycle?.shareMode ?: NoteShareMode.NONE)
+                        WidgetType.NOTES !in widgets -> {
+                            null
+                        }
+
+                        payload != null -> {
+                            PreviewNote.Shared(payload)
+                        }
+
+                        else -> {
+                            PreviewNote.NotShared(
+                                mode = note?.cycle?.shareMode ?: NoteShareMode.NONE,
+                                sharingAvailable = notesRepository.sharingAvailable,
+                            )
+                        }
                     },
             )
         }

@@ -1,56 +1,106 @@
 package pl.thelpy.core.data
 
+import mockwebserver3.MockResponse
+import mockwebserver3.RecordedRequest
+
 /** Contract JSON for persona P-27 (SPEC §9.2) with fixed dates around the TestClock default (Mon 2026-03-02). */
 internal object Fixtures {
+    /** `GET /patient/config` (backend API 1.1.0 `GeneralConfig`, D-096). */
     fun config(
         version: Int = 3,
-        widgets: String = DEFAULT_WIDGETS,
-        helplines: String = DEFAULT_HELPLINES,
+        widgets: Set<String> = DEFAULT_WIDGETS,
         therapyStatus: String = "ACTIVE",
         quietHoursStart: String = "22:00",
     ): String =
         """
         {
+          "patientId": "$PATIENT_ID",
           "version": $version,
           "alias": "P-27",
-          "therapist": { "displayName": "Marta Wiśniewska" },
           "therapyStatus": "$therapyStatus",
-          "widgets": $widgets,
-          "sessions": [
-            { "id": "9c4a1b2d-3e5f-4a6b-8c7d-e9f0a1b2c3d4", "startsAt": "2026-03-05T17:00:00+01:00",
-              "durationMinutes": 50 },
-            { "id": "2b7e4f1a-8c3d-4e5f-a6b7-c8d9e0f1a2b3", "startsAt": "2026-02-26T17:00:00+01:00",
-              "durationMinutes": 50 }
-          ],
-          "noteSections": [
-            { "key": "breathing", "title": "Jak poszło ćwiczenie oddechu", "custom": true, "order": 4 },
-            { "key": "week", "title": "Co się wydarzyło w tym tygodniu", "custom": false, "order": 1 }
-          ],
-          "helplines": $helplines,
+          "therapistDisplayName": "Marta Wiśniewska",
+          "widgetMoments": ${"MOMENTS" in widgets},
+          "widgetWellbeingRating": ${"WELLBEING_RATING" in widgets},
+          "widgetTasks": ${"HOMEWORK" in widgets},
+          "widgetNotes": ${"NOTES" in widgets},
           "learningPeriodDays": 7,
-          "momentDefaults": { "dailyPromptLimit": 3, "quietHoursStart": "$quietHoursStart", "quietHoursEnd": "07:00" }
+          "dailyPromptLimit": 3,
+          "quietHoursStart": "$quietHoursStart",
+          "quietHoursEnd": "07:00"
         }
         """.trimIndent()
 
-    const val DEFAULT_WIDGETS: String =
+    val DEFAULT_WIDGETS: Set<String> = setOf("MOMENTS", "WELLBEING_RATING", "HOMEWORK", "NOTES")
+
+    /** `GET /patient/config/notes`, deliberately out of order. */
+    const val NOTE_SECTIONS: String =
         """[
-          { "type": "MOMENTS", "enabled": true },
-          { "type": "WELLBEING_RATING", "enabled": true },
-          { "type": "HOMEWORK", "enabled": true },
-          { "type": "NOTES", "enabled": true },
-          { "type": "INSIGHT", "enabled": false },
-          { "type": "MEDITATION_V2", "enabled": true }
+          { "key": "breathing", "title": "Jak poszło ćwiczenie oddechu", "custom": true, "sortOrder": 4 },
+          { "key": "week", "title": "Co się wydarzyło w tym tygodniu", "custom": false, "sortOrder": 1 }
         ]"""
 
+    /** `GET /patient/config/emotions`, one with a valence this client does not know. */
+    const val EMOTIONS: String =
+        """[
+          { "key": "unease", "label": "Niepokój", "valence": "NEGATIVE", "sortOrder": 2 },
+          { "key": "calm", "label": "Spokój", "valence": "POSITIVE", "sortOrder": 1 },
+          { "key": "awe", "label": "Zachwyt", "valence": "MIXED_V2", "sortOrder": 3 }
+        ]"""
+
+    /** `GET /patient/sessions/upcoming`, out of order, with a cancelled one. */
+    const val SESSIONS: String =
+        """[
+          { "id": "9c4a1b2d-3e5f-4a6b-8c7d-e9f0a1b2c3d4", "scheduledAt": "2026-03-05T17:00:00+01:00",
+            "durationMinutes": 50, "status": "SCHEDULED" },
+          { "id": "2b7e4f1a-8c3d-4e5f-a6b7-c8d9e0f1a2b3", "scheduledAt": "2026-02-26T17:00:00+01:00",
+            "durationMinutes": 50, "status": "COMPLETED" },
+          { "id": "4d5e6f7a-8b9c-4d0e-8f1a-2b3c4d5e6f7a", "scheduledAt": "2026-03-12T17:00:00+01:00",
+            "durationMinutes": 50, "status": "CANCELLED" }
+        ]"""
+
+    /** `GET /helplines`, out of order. */
     const val DEFAULT_HELPLINES: String =
         """[
           { "id": "1a2b3c4d-0002-4000-8000-000000000002", "name": "Kryzysowy Telefon Zaufania dla dorosłych",
             "number": "116 123", "availability": "Bezpłatny i anonimowy", "chatLabel": "116sos.pl",
-            "chatUrl": "https://116sos.pl", "emphasized": false, "order": 2 },
+            "chatUrl": "https://116sos.pl", "emphasized": false, "sortOrder": 2 },
           { "id": "1a2b3c4d-0001-4000-8000-000000000001", "name": "Numer alarmowy", "number": "112",
             "availability": "Gdy zagrożone jest zdrowie lub życie", "chatLabel": null, "chatUrl": null,
-            "emphasized": true, "order": 1 }
+            "emphasized": true, "sortOrder": 1 }
         ]"""
+
+    /**
+     * Answers the five configuration endpoints (D-096) with the given bodies; `null` for any other path, so a
+     * test can combine it with its own routes.
+     */
+    fun configResponse(
+        request: RecordedRequest,
+        general: String = config(),
+        noteSections: String = NOTE_SECTIONS,
+        emotions: String = EMOTIONS,
+        sessions: String = SESSIONS,
+        helplines: String = DEFAULT_HELPLINES,
+    ): MockResponse? =
+        when (request.url.encodedPath) {
+            "/patient/config" -> json(200, general)
+            "/patient/config/notes" -> json(200, noteSections)
+            "/patient/config/emotions" -> json(200, emotions)
+            "/patient/sessions/upcoming" -> json(200, sessions)
+            "/helplines" -> json(200, helplines)
+            else -> null
+        }
+
+    /** The configuration endpoints only; every other path is `404`. */
+    fun configServer(
+        general: String = config(),
+        noteSections: String = NOTE_SECTIONS,
+        emotions: String = EMOTIONS,
+        sessions: String = SESSIONS,
+        helplines: String = DEFAULT_HELPLINES,
+    ): (RecordedRequest) -> MockResponse =
+        { request ->
+            configResponse(request, general, noteSections, emotions, sessions, helplines) ?: problem(404, "NOT_FOUND")
+        }
 
     const val TASK_BREATHING_ID: String = "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e01"
     const val TASK_NO_ID: String = "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e02"

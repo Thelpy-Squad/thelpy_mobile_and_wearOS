@@ -23,6 +23,7 @@ public class FakeNotesRepository(
 ) : NotesRepository {
     public val notesFlow: MutableStateFlow<List<Note>> = MutableStateFlow(emptyList())
     public var shareFailure: AppError? = null
+    override var sharingAvailable: Boolean = true
     public val shared: CallRecorder<Pair<String, SharedNotePayload>> = CallRecorder()
 
     override val activeNote: Flow<Note?> = notesFlow.map { notes -> notes.lastOrNull { it.cycle.isActive } }

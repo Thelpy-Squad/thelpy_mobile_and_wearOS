@@ -119,10 +119,8 @@ adb reverse tcp:4010 tcp:4010            # physical device instead:
 ./scripts/mock-server.sh --smoke         # start Prism, run PrismSmokeTest (link, config, tasks decode), stop
 ```
 
-Prism serves the contract examples; any code that matches the schema links (use `K7M4QX`). The script serves a copy
-of the contract with `/api/v1` prefixed on every path (`build/prism/openapi.yaml`); the contract itself is never
-modified. Against a real backend pass its origin: `-Pthelpy.baseUrl=https://host/` (the network layer appends
-`api/v1/`). Only `10.0.2.2` and `localhost` may be cleartext, and only in debug builds. Without a cached config and
+Prism serves the contract examples; any code that matches the schema links (use `K7M4QX`). Against a real backend
+pass its origin: `-Pthelpy.baseUrl=https://host/` (the backend serves the contract paths from the root, D-096). Only `10.0.2.2` and `localhost` may be cleartext, and only in debug builds. Without a cached config and
 without a reachable server, Dziś shows the connection error with "Spróbuj ponownie".
 
 ## 5. Quality gate

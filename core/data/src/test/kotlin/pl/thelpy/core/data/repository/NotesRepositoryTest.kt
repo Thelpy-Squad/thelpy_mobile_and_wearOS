@@ -3,6 +3,7 @@ package pl.thelpy.core.data.repository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -11,7 +12,6 @@ import pl.thelpy.core.common.AppError
 import pl.thelpy.core.data.DataTest
 import pl.thelpy.core.data.json
 import pl.thelpy.core.data.problem
-import pl.thelpy.core.data.sync.RemoteSharedNoteSender
 import pl.thelpy.core.model.Feelings
 import pl.thelpy.core.model.NoteItemKind
 import pl.thelpy.core.model.NoteShareMode
@@ -19,8 +19,9 @@ import java.time.Duration
 
 class NotesRepositoryTest : DataTest() {
     private val repository by lazy {
-        LocalNotesRepository(db, db.noteCycleDao(), db.noteContentDao(), RemoteSharedNoteSender(api(), io), clock)
+        LocalNotesRepository(db, db.noteCycleDao(), db.noteContentDao(), sender, clock)
     }
+    private val sender = RecordingSharedNoteSender()
     private val sessionId = "9c4a1b2d-3e5f-4a6b-8c7d-e9f0a1b2c3d4"
 
     @Test
@@ -92,7 +93,6 @@ class NotesRepositoryTest : DataTest() {
     @Test
     fun shareSendsOnlyWrittenSectionsAndItemLabels() =
         runTest {
-            respond = { json(204) }
             val cycle = repository.ensureActiveCycle(sessionId)
             repository.saveSection("week", "Co się wydarzyło w tym tygodniu", "Dużo pracy")
             repository.saveSection("talk", "O czym chcę porozmawiać", "   ")
@@ -105,15 +105,10 @@ class NotesRepositoryTest : DataTest() {
 
             repository.share(cycle.id, sessionId).getOrThrow()
 
-            val request = requests.single()
-            assertEquals("PUT", request.method)
-            assertEquals("/api/v1/patient/sessions/$sessionId/shared-note", request.path)
-            assertEquals(
-                """{"cycleId":"${cycle.id}","sections":[{"key":"week","title":"Co się wydarzyło w tym tygodniu",""" +
-                    """"text":"Dużo pracy"}],"items":[{"kind":"MOMENT","label":"Rozmowa z szefem"},""" +
-                    """{"kind":"FEELING","label":"niepokój"}]}""",
-                request.bodyText,
-            )
+            val (sentSession, sentPayload) = sender.sent.single()
+            assertEquals(sessionId, sentSession)
+            assertEquals(payload, sentPayload)
+            assertEquals(listOf("Rozmowa z szefem", "niepokój"), sentPayload.items.map { it.label })
             val shared = checkNotNull(repository.activeNote.first()).cycle
             assertEquals(NoteShareMode.SHARED, shared.shareMode)
             assertEquals(clock.instant(), shared.sharedAt)
@@ -122,7 +117,7 @@ class NotesRepositoryTest : DataTest() {
     @Test
     fun shareOutsideSessionDayFailsAndChangesNothing() =
         runTest {
-            respond = { problem(409, "NOT_SESSION_DAY") }
+            sender.failure = AppError.NotSessionDay()
             val cycle = repository.ensureActiveCycle(sessionId)
 
             assertTrue(repository.share(cycle.id, sessionId).exceptionOrNull() is AppError.NotSessionDay)
@@ -156,6 +151,12 @@ class NotesRepositoryTest : DataTest() {
                     ?.cycle
                     ?.sharedAt,
             )
-            assertEquals(emptyList<Any>(), requests)
+            assertEquals(emptyList<Any>(), sender.sent)
         }
+
+    @Test
+    fun sharingIsNotAvailableWithoutABackendEndpoint() {
+        // Backend API 1.1.0 has no shared-note endpoint (D-096, B-014).
+        assertFalse(LocalNotesRepository(db, db.noteCycleDao(), db.noteContentDao(), sender, clock).sharingAvailable)
+    }
 }

@@ -1,100 +1,15 @@
 {
+  "patientId": "6f1d3c2a-4b5e-4c7d-9a8b-1e2f3a4b5c6d",
   "version": 3,
   "alias": "P-27",
-  "therapist": {
-    "displayName": "Marta Wiśniewska"
-  },
   "therapyStatus": "ACTIVE",
-  "widgets": [
-    {
-      "type": "WELLBEING_RATING",
-      "enabled": true
-    }
-  ],
-  "sessions": [
-    {
-      "id": "2b7e4f1a-8c3d-4e5f-a6b7-c8d9e0f1a2b3",
-      "startsAt": "{{prevSessionAt}}",
-      "durationMinutes": 50
-    },
-    {
-      "id": "9c4a1b2d-3e5f-4a6b-8c7d-e9f0a1b2c3d4",
-      "startsAt": "{{nextSessionAt}}",
-      "durationMinutes": 50
-    }
-  ],
-  "noteSections": [
-    {
-      "key": "week",
-      "title": "Co się wydarzyło w tym tygodniu",
-      "custom": false,
-      "order": 1
-    },
-    {
-      "key": "feelings",
-      "title": "Jakie uczucia były obecne",
-      "custom": false,
-      "order": 2
-    },
-    {
-      "key": "talk",
-      "title": "O czym chcę porozmawiać",
-      "custom": false,
-      "order": 3
-    },
-    {
-      "key": "breathing",
-      "title": "Jak poszło ćwiczenie oddechu",
-      "custom": true,
-      "order": 4
-    }
-  ],
-  "helplines": [
-    {
-      "id": "1a2b3c4d-0001-4000-8000-000000000001",
-      "name": "Numer alarmowy",
-      "number": "112",
-      "availability": "Gdy zagrożone jest zdrowie lub życie",
-      "chatLabel": null,
-      "chatUrl": null,
-      "emphasized": true,
-      "order": 1
-    },
-    {
-      "id": "1a2b3c4d-0002-4000-8000-000000000002",
-      "name": "Kryzysowy Telefon Zaufania dla dorosłych",
-      "number": "116 123",
-      "availability": "Bezpłatny i anonimowy",
-      "chatLabel": "116sos.pl",
-      "chatUrl": "https://116sos.pl",
-      "emphasized": false,
-      "order": 2
-    },
-    {
-      "id": "1a2b3c4d-0003-4000-8000-000000000003",
-      "name": "Centrum Wsparcia dla Osób Dorosłych w Kryzysie Psychicznym",
-      "number": "800 70 22 22",
-      "availability": "Całodobowo",
-      "chatLabel": "centrumwsparcia.pl",
-      "chatUrl": "https://centrumwsparcia.pl",
-      "emphasized": false,
-      "order": 3
-    },
-    {
-      "id": "1a2b3c4d-0004-4000-8000-000000000004",
-      "name": "Telefon Zaufania dla Dzieci i Młodzieży",
-      "number": "116 111",
-      "availability": "Całodobowo",
-      "chatLabel": "116111.pl",
-      "chatUrl": "https://116111.pl",
-      "emphasized": false,
-      "order": 4
-    }
-  ],
+  "therapistDisplayName": "Marta Wiśniewska",
+  "widgetMoments": false,
+  "widgetWellbeingRating": true,
+  "widgetTasks": false,
+  "widgetNotes": false,
   "learningPeriodDays": 7,
-  "momentDefaults": {
-    "dailyPromptLimit": 3,
-    "quietHoursStart": "22:00",
-    "quietHoursEnd": "07:00"
-  }
+  "dailyPromptLimit": 3,
+  "quietHoursStart": "22:00",
+  "quietHoursEnd": "07:00"
 }

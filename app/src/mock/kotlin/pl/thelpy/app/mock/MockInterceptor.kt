@@ -10,7 +10,7 @@ import okio.Buffer
 import pl.thelpy.app.debug.ForcedError
 import pl.thelpy.core.common.today
 import pl.thelpy.core.network.NetworkJson
-import pl.thelpy.core.network.generated.model.LinkRequest
+import pl.thelpy.core.network.generated.model.LinkDeviceRequest
 import java.net.UnknownHostException
 import java.time.Clock
 import java.util.concurrent.TimeUnit
@@ -63,7 +63,7 @@ internal class MockInterceptor
 
         private fun Request.linkCode(): String? {
             val json = body?.let { body -> Buffer().also { body.writeTo(it) }.readUtf8() } ?: return null
-            return runCatching { NetworkJson.production.decodeFromString(LinkRequest.serializer(), json) }
+            return runCatching { NetworkJson.production.decodeFromString(LinkDeviceRequest.serializer(), json) }
                 .getOrNull()
                 ?.code
         }

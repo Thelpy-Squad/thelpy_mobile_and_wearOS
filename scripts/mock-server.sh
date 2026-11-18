@@ -5,9 +5,7 @@
 #   ./scripts/mock-server.sh --smoke    # start Prism, run the JVM smoke test (PrismSmokeTest) against it, stop
 #   PORT=4011 ./scripts/mock-server.sh  # other port
 #
-# Prism serves the paths of the spec without the relative server URL (`/api/v1`), while the app calls
-# `<BASE_URL>api/v1/...`. The script therefore serves a copy of the contract (build/prism/openapi.yaml) whose path
-# keys carry the `/api/v1` prefix. The contract itself is never modified.
+# The contract has no base path (backend API 1.1.0, D-096): Prism serves it as is, the app calls `<BASE_URL>patient/...`.
 #
 # remoteDebug against it (emulator: 10.0.2.2 is the host's loopback, allowed as cleartext in debug only):
 #   ./scripts/mock-server.sh
@@ -22,7 +20,6 @@ HOST="127.0.0.1"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SPEC="$ROOT/contracts/openapi.yaml"
 OUT_DIR="$ROOT/build/prism"
-SERVED_SPEC="$OUT_DIR/openapi.yaml"
 
 if ! command -v npx >/dev/null 2>&1; then
   echo "npx not found: install Node.js (npm) to run Prism." >&2
@@ -30,15 +27,9 @@ if ! command -v npx >/dev/null 2>&1; then
 fi
 
 mkdir -p "$OUT_DIR"
-# Prefix every path key (two-space indented "/..." directly under `paths:`) with /api/v1.
-awk '
-  /^[^ #]/ { in_paths = ($0 ~ /^paths:/) }
-  in_paths && /^  \// { sub(/^  \//, "  /api/v1/") }
-  { print }
-' "$SPEC" >"$SERVED_SPEC"
 
 run_prism() {
-  npx --yes "@stoplight/prism-cli@$PRISM_VERSION" mock "$SERVED_SPEC" -h "$HOST" -p "$PORT"
+  npx --yes "@stoplight/prism-cli@$PRISM_VERSION" mock "$SPEC" -h "$HOST" -p "$PORT"
 }
 
 if [[ "${1:-}" != "--smoke" ]]; then

@@ -16,7 +16,7 @@ import pl.thelpy.core.network.error.bodyOrThrow
 import pl.thelpy.core.network.error.requireSuccess
 import pl.thelpy.core.network.generated.api.AuthApi
 import pl.thelpy.core.network.generated.api.PatientApi
-import pl.thelpy.core.network.generated.model.LinkRequest
+import pl.thelpy.core.network.generated.model.LinkDeviceRequest
 import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -103,7 +103,7 @@ internal class DefaultSessionRepository
         // Retrofit suspend calls and DataStore are main-safe: no dispatcher switch needed.
         override suspend fun link(code: String): Result<LinkedPatient> =
             appResultOf {
-                val response = authApi.linkPatient(LinkRequest(code = normalizeLinkCode(code))).bodyOrThrow()
+                val response = authApi.linkPatient(LinkDeviceRequest(code = normalizeLinkCode(code))).bodyOrThrow()
                 val session =
                     StoredSession(
                         patientId = response.patientId.toString(),
