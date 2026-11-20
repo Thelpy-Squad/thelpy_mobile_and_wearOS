@@ -19,7 +19,7 @@ import pl.thelpy.core.network.di.AppInterceptors
 import pl.thelpy.core.network.di.BaseUrl
 import javax.inject.Inject
 
-/** The remote flavor uses the real client unchanged: no extra interceptor, no debug controls. */
+/** The remote flavor uses the real client: only remoteDebug adds the API logger (D-098), no debug controls. */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
 @Config(application = HiltTestApplication::class)
@@ -44,8 +44,9 @@ internal class RemoteWiringTest {
     }
 
     @Test
-    fun noAppInterceptors() {
-        assertTrue(interceptors.isEmpty())
+    fun onlyRemoteDebugAddsTheApiLogger() {
+        val expected = if (BuildConfig.DEBUG) listOf("ApiLoggingInterceptor") else emptyList()
+        assertEquals(expected, interceptors.map { it::class.simpleName })
     }
 
     @Test
