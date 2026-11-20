@@ -13,7 +13,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Hand-built HTTP stack (the generated `ApiClient` is not used, see `.openapi-generator-ignore`). Shared by
- * [NetworkModule] and the tests so both exercise the same wiring. No logging interceptor exists (SPEC §12).
+ * [NetworkModule] and the tests so both exercise the same wiring. The core stack has no logging (SPEC §12); only
+ * remoteDebug adds one (D-098).
  */
 internal object NetworkFactory {
     /** Contract base path: the backend serves its paths from the root (`servers: - url: /`, D-096). */
