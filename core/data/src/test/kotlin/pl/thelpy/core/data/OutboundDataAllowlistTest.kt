@@ -34,6 +34,8 @@ class OutboundDataAllowlistTest {
             "GET patient/sessions/upcoming" to setOf("query:limit"),
             "GET helplines" to emptySet(),
             "GET patient/tasks" to emptySet(),
+            // Live change notifications (SSE, D-099): the request carries nothing, events carry no patient content.
+            "GET patient/events" to emptySet(),
             // Completion of a homework task; the optional note goes to the therapist (D-038, SPEC §7.1).
             "POST patient/tasks/{taskId}/completions" to
                 setOf(

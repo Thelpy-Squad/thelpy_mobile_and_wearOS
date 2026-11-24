@@ -37,10 +37,14 @@ public data object WelcomeRoute
 @Serializable
 public data object BeforeYouStartRoute
 
-/** P03 Połącz z terapeutą. [sessionExpired]: opened after the server rejected the session (T-045). */
+/**
+ * P03 Połącz z terapeutą. [sessionExpired]: opened after the server ended the session (T-045); [accountDeleted]:
+ * because the therapist deleted the account (D-099, implies [sessionExpired]).
+ */
 @Serializable
 public data class LinkRoute(
     val sessionExpired: Boolean = false,
+    val accountDeleted: Boolean = false,
 )
 
 /** P04 Skanowanie QR. */
@@ -114,7 +118,8 @@ private fun NavGraphBuilder.linkScreens(
     }
     composable<LinkRoute> { entry ->
         // After an expired session P03 is the only screen: no back arrow, system back leaves the app.
-        val sessionExpired = entry.toRoute<LinkRoute>().sessionExpired
+        val route = entry.toRoute<LinkRoute>()
+        val sessionExpired = route.sessionExpired || route.accountDeleted
         val scannedCode by entry.savedStateHandle
             .getStateFlow<String?>(SCANNED_CODE_KEY, null)
             .collectAsStateWithLifecycle()
@@ -129,6 +134,7 @@ private fun NavGraphBuilder.linkScreens(
             },
             scannedCode = scannedCode,
             onScannedCodeClear = { entry.savedStateHandle[SCANNED_CODE_KEY] = null },
+            accountDeleted = route.accountDeleted,
         )
     }
     composable<QrScanRoute> {

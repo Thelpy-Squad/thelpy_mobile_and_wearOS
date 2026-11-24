@@ -37,6 +37,7 @@ internal fun LinkScreenRoute(
     modifier: Modifier = Modifier,
     scannedCode: String? = null,
     onScannedCodeClear: () -> Unit = {},
+    accountDeleted: Boolean = false,
     viewModel: LinkViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -55,13 +56,21 @@ internal fun LinkScreenRoute(
             }
         }
     }
-    LinkScreen(state = state, onEvent = viewModel::onEvent, onBack = onBack, onScanQr = onScanQr, modifier = modifier)
+    LinkScreen(
+        state = state,
+        onEvent = viewModel::onEvent,
+        onBack = onBack,
+        onScanQr = onScanQr,
+        modifier = modifier,
+        accountDeleted = accountDeleted,
+    )
 }
 
 /**
  * P03 Połącz z terapeutą (SPEC §5.2): code field (3 + 3 cells), "Skanuj kod QR" (→ P04), privacy banner, "Połącz".
  * Invalid and expired codes are explained by the field itself; connection problems by a neutral banner. After an
- * expired session (T-045) a neutral banner on top says why linking is needed again and that the data stayed.
+ * expired session (T-045) a neutral banner on top says why linking is needed again and that the data stayed;
+ * [accountDeleted] (D-099) says instead that the therapist deleted the account.
  */
 @Composable
 internal fun LinkScreen(
@@ -70,6 +79,7 @@ internal fun LinkScreen(
     onBack: (() -> Unit)?,
     onScanQr: () -> Unit,
     modifier: Modifier = Modifier,
+    accountDeleted: Boolean = false,
 ) {
     val colors = ThelpyTheme.colors
     val error = (state as? LinkUiState.Editing)?.error
@@ -87,7 +97,13 @@ internal fun LinkScreen(
             )
         },
     ) {
-        if (state.sessionExpired) {
+        if (accountDeleted) {
+            ThelpyBanner(
+                title = stringResource(R.string.onboarding_account_deleted_title),
+                text = stringResource(R.string.onboarding_account_deleted_body),
+                tone = BannerTone.Neutral,
+            )
+        } else if (state.sessionExpired) {
             ThelpyBanner(
                 title = stringResource(R.string.onboarding_session_expired_title),
                 text = stringResource(R.string.onboarding_session_expired_body),
@@ -175,6 +191,22 @@ private fun LinkScreenSessionExpiredPreview() {
             onEvent = {},
             onBack = null,
             onScanQr = {},
+        )
+    }
+}
+
+@Preview(name = "light")
+@Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "font 2x", fontScale = 2f)
+@Composable
+private fun LinkScreenAccountDeletedPreview() {
+    ThelpyTheme {
+        LinkScreen(
+            state = LinkUiState.Editing(code = "", sessionExpired = true),
+            onEvent = {},
+            onBack = null,
+            onScanQr = {},
+            accountDeleted = true,
         )
     }
 }

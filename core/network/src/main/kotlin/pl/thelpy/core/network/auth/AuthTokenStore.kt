@@ -22,6 +22,15 @@ public interface AuthTokenStore {
     /** Replaces the stored pair after a successful refresh (the refresh token rotates). */
     public suspend fun update(tokens: AuthTokens)
 
-    /** Forgets the tokens (session expired). */
-    public suspend fun clear()
+    /** Forgets the tokens: the server ended the session for [reason]. */
+    public suspend fun clear(reason: SessionEndReason = SessionEndReason.EXPIRED)
+}
+
+/** Why the server ended the session. */
+public enum class SessionEndReason {
+    /** The refresh token was rejected (`INVALID_REFRESH`, T-045). */
+    EXPIRED,
+
+    /** The therapist deleted the patient account (`401 PATIENT_DELETED` or the `PATIENT_DELETED` event, D-099). */
+    PATIENT_DELETED,
 }

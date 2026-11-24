@@ -3,10 +3,12 @@ package pl.thelpy.core.network
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.Interceptor
+import okhttp3.OkHttpClient
 import pl.thelpy.core.network.auth.AuthEvents
 import pl.thelpy.core.network.auth.AuthInterceptor
 import pl.thelpy.core.network.auth.AuthTokenStore
 import pl.thelpy.core.network.auth.AuthTokens
+import pl.thelpy.core.network.auth.SessionEndReason
 import pl.thelpy.core.network.auth.TokenAuthenticator
 import pl.thelpy.core.network.di.NetworkFactory
 import pl.thelpy.core.network.generated.api.AuthApi
@@ -30,7 +32,12 @@ internal class FakeAuthTokenStore(
         this.tokens.set(tokens)
     }
 
-    override suspend fun clear() {
+    /** The reason of the last [clear], `null` before any. */
+    @Volatile
+    var clearedFor: SessionEndReason? = null
+
+    override suspend fun clear(reason: SessionEndReason) {
+        clearedFor = reason
         tokens.set(null)
     }
 }
@@ -43,13 +50,16 @@ internal class TestNetwork(
 ) {
     val events = AuthEvents()
     val retrofit: Retrofit
+    val origin: String = server.url("/").toString()
+
+    /** The authenticated client every call uses (also the event stream's base). */
+    val client: OkHttpClient
 
     init {
-        val origin = server.url("/").toString()
         val authless = NetworkFactory.authlessClient(AuthInterceptor(store), appInterceptors)
         val refreshApi =
             NetworkFactory.retrofit(origin, NetworkFactory.refreshClient(authless)).create(AuthApi::class.java)
-        val client = NetworkFactory.authenticatedClient(authless, TokenAuthenticator(store, refreshApi, events))
+        client = NetworkFactory.authenticatedClient(authless, TokenAuthenticator(store, refreshApi, events))
         retrofit = NetworkFactory.retrofit(origin, client)
     }
 

@@ -7,6 +7,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.navigation
 import kotlinx.serialization.Serializable
+import pl.thelpy.app.AppSession
 import pl.thelpy.app.AppStart
 import pl.thelpy.feature.calendar.navigation.CalendarRoute
 import pl.thelpy.feature.calendar.navigation.calendarGraph
@@ -152,9 +153,17 @@ internal fun NavController.navigateToMain() {
     }
 }
 
-/** Signed out, data deleted or session expired: the onboarding (or P03 with an explanation) replaces everything. */
-internal fun NavController.navigateToOnboarding(sessionExpired: Boolean) {
-    val route: Any = if (sessionExpired) LinkRoute(sessionExpired = true) else OnboardingGraph
+/**
+ * Signed out, data deleted, session expired or account deleted: the onboarding (or P03 with an explanation) replaces
+ * everything.
+ */
+internal fun NavController.navigateToOnboarding(session: AppSession) {
+    val route: Any =
+        when (session) {
+            AppSession.EXPIRED -> LinkRoute(sessionExpired = true)
+            AppSession.ACCOUNT_DELETED -> LinkRoute(sessionExpired = true, accountDeleted = true)
+            AppSession.SIGNED_OUT, AppSession.LINKED -> OnboardingGraph
+        }
     navigate(route) {
         popUpTo(graph.id) { inclusive = true }
     }

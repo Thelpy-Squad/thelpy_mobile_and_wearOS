@@ -18,4 +18,7 @@ public object ProblemCode {
     public const val NOT_FOUND: String = "NOT_FOUND"
     public const val INVALID_INPUT: String = "INVALID_INPUT"
     public const val VALIDATION_ERROR: String = "VALIDATION_ERROR"
+
+    /** `401`: the patient account was deleted on the server (D-099); the session ends without a refresh. */
+    public const val PATIENT_DELETED: String = "PATIENT_DELETED"
 }
