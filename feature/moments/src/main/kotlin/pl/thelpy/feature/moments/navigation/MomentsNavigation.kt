@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 import pl.thelpy.feature.moments.describe.DescribeMomentRoute
 import pl.thelpy.feature.moments.detail.MomentDetailRoute
 import pl.thelpy.feature.moments.settings.MomentSettingsRoute
+import pl.thelpy.feature.moments.survey.SurveyRoute
 
 /*
  * P17 Momenty has no route: it is the "Momenty" sub-tab of the Notes tab (`MomentsTabContent`, passed into
@@ -37,7 +38,22 @@ public data object MomentSettingsRoute
 /** Base of the moment deep link; the full pattern is `thelpy://moment/{momentId}`. */
 public const val MOMENT_DEEP_LINK: String = "thelpy://moment"
 
-/** P16–P19. All exits stay inside the feature except the top bar ([onOpenHelp], [onOpenProfile]). */
+/**
+ * Arousal field test: the random survey "Jak się teraz czujesz?" from its notification (`thelpy://survey/{surveyId}`).
+ * The ViewModel reads [surveyId] from the `SavedStateHandle` by this property name.
+ */
+@Serializable
+public data class SurveyRoute(
+    val surveyId: String,
+)
+
+/** Base of the survey deep link; the full pattern is `thelpy://survey/{surveyId}`. */
+public const val SURVEY_DEEP_LINK: String = "thelpy://survey"
+
+/**
+ * P16–P19 and the arousal field test's survey. All exits stay inside the feature except the top bar ([onOpenHelp],
+ * [onOpenProfile]).
+ */
 public fun NavGraphBuilder.momentsGraph(
     navController: NavController,
     onOpenHelp: () -> Unit,
@@ -66,5 +82,10 @@ public fun NavGraphBuilder.momentsGraph(
             onOpenHelp = onOpenHelp,
             onOpenProfile = onOpenProfile,
         )
+    }
+    composable<SurveyRoute>(
+        deepLinks = listOf(navDeepLink<SurveyRoute>(basePath = SURVEY_DEEP_LINK)),
+    ) {
+        SurveyRoute(onClose = { navController.popBackStack() })
     }
 }

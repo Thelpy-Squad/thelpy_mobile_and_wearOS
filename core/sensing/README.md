@@ -88,6 +88,13 @@ and opens the share sheet (read-only `DebugExportFileProvider`, temporary read g
 the phone (CLAUDE.md); release builds contain no export code, activity or provider (`ReleaseHasNoDebugExportTest`,
 `DebugExportReleaseGuardTest`). Export only recordings of consenting team members, never patient data.
 
+On the arousal-test branch (`feat/arousal-test`, `BuildConfig.AROUSAL_TEST`, debug builds only) the export is one zip,
+`thelpy-arousal-<UTC time>.zip`, instead of the separate CSV files: `manifest.csv`, `sensor_windows.csv` (the table
+below), `ibi.csv`, `eda.csv`, `motion.csv`, `moments.csv`, `survey_responses.csv`, `phone_battery.csv`, `raw_files.csv`
+and one stored (uncompressed) `raw/<windowStartMs>_<fileId>.csv.gz` per raw watch minute. The format is in the
+arousal-test export format document kept with the ML project (`docs/test-export-format.md` in `uni-ml-project`).
+Raw watch files arrive over a Data Layer channel and are kept 30 days on this branch.
+
 | Column | Type | Meaning |
 | --- | --- | --- |
 | `window_start` | ISO-8601 instant, UTC (`2026-03-02T08:00:00Z`) | inclusive start of the 60 s window (step 30 s) |

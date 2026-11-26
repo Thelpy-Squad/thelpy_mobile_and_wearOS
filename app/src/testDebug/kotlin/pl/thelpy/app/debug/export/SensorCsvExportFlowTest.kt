@@ -30,12 +30,13 @@ import pl.thelpy.core.database.ThelpyDatabase
 import pl.thelpy.core.database.model.SensorWindowEntity
 import java.io.File
 import java.time.Instant
+import java.util.zip.ZipInputStream
 import javax.inject.Inject
 
 /**
  * T-065 flow (debug builds): nothing is written or shared before the consent dialog is confirmed; after it the share
- * sheet gets a CSV content URI with a read grant, and the file holds the stored windows. Delete-all removes the file
- * again (T-075).
+ * sheet gets the zip content URI with a read grant (arousal test on in debug builds), and the zip holds the stored
+ * windows. Delete-all removes the file again (T-075).
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -77,7 +78,7 @@ internal class SensorCsvExportFlowTest {
     }
 
     @Test
-    fun confirmedExportOpensShareSheetWithReadableCsv() {
+    fun confirmedExportOpensShareSheetWithTheArousalZip() {
         composeRule.onNodeWithText("Eksportuj CSV").performClick()
         composeRule.onNode(hasText("Rozumiem, eksportuj") and hasClickAction()).performClick()
 
@@ -91,19 +92,21 @@ internal class SensorCsvExportFlowTest {
         val chooser = requireNotNull(shadowOf(composeRule.activity).nextStartedActivity) { "no share sheet started" }
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
         val send = requireNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
-        // D-090: the windows file plus the raw IBI, EDA and motion files.
-        assertEquals(Intent.ACTION_SEND_MULTIPLE, send.action)
-        assertEquals(SensorCsvExportActivity.CSV_MIME_TYPE, send.type)
+        // The arousal test is on in debug builds: one zip with the tables and raw files (format document).
+        assertEquals(Intent.ACTION_SEND, send.action)
+        assertEquals(SensorCsvExportActivity.ZIP_MIME_TYPE, send.type)
         assertTrue(send.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
-        val uris = requireNotNull(IntentCompat.getParcelableArrayListExtra(send, Intent.EXTRA_STREAM, Uri::class.java))
-        assertEquals(4, uris.size)
-        val uri = uris.first()
+        val uri = requireNotNull(IntentCompat.getParcelableExtra(send, Intent.EXTRA_STREAM, Uri::class.java))
         assertEquals("content", uri.scheme)
         assertEquals(DebugExportFileProvider.authority(context), uri.authority)
         val clip = requireNotNull(send.clipData)
-        assertEquals(uris, List(clip.itemCount) { clip.getItemAt(it).uri })
+        assertEquals(listOf(uri), List(clip.itemCount) { clip.getItemAt(it).uri })
 
-        val csv = requireNotNull(context.contentResolver.openInputStream(uri)).bufferedReader().use { it.readText() }
+        val csv =
+            ZipInputStream(requireNotNull(context.contentResolver.openInputStream(uri))).use { zip ->
+                generateSequence { zip.nextEntry }.first { it.name == "sensor_windows.csv" }
+                zip.bufferedReader().readText()
+            }
         assertEquals(
             listOf(
                 SensorWindowCsv.HEADER,

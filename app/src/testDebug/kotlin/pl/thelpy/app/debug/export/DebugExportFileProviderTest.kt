@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -49,6 +50,17 @@ internal class DebugExportFileProviderTest {
     }
 
     @Test
+    fun servesTheArousalZipWithItsMimeType() {
+        val zip = File(DebugExportFileProvider.exportDirectory(context), "thelpy-arousal-20260302T090000Z.zip")
+        zip.writeBytes(ZIP_HEADER)
+        val uri = DebugExportFileProvider.uriFor(context, zip)
+
+        assertEquals(SensorCsvExportActivity.ZIP_MIME_TYPE, provider.getType(uri))
+        val bytes = requireNotNull(context.contentResolver.openInputStream(uri)).use { it.readBytes() }
+        assertArrayEquals(ZIP_HEADER, bytes)
+    }
+
+    @Test
     fun queryReturnsNameAndSize() {
         val cursor =
             requireNotNull(provider.query(DebugExportFileProvider.uriFor(context, file), null, null, null, null))
@@ -81,5 +93,6 @@ internal class DebugExportFileProviderTest {
 
     private companion object {
         const val CONTENT = "window_start,rmssd,mean_hr,eda_level,motion,valid\n"
+        val ZIP_HEADER = byteArrayOf(0x50, 0x4b, 0x03, 0x04)
     }
 }

@@ -33,6 +33,18 @@
             android:authorities="${applicationId}.debugexport"
             android:exported="false"
             android:grantUriPermissions="true" />
+
+        <!-- Arousal field test (debug builds only): the random survey notification `thelpy://survey/{surveyId}`. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="thelpy" />
+                <data android:host="survey" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

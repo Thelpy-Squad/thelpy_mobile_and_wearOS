@@ -16,6 +16,9 @@ internal sealed interface DescribeMomentUiState {
      * @param tension relative tension −15…+15 min for the `TensionChart`, `null` without watch data for the moment.
      * @param feelings selected feeling keys (D-015), including keys the app no longer shows.
      * @param readOnly the therapy ended (P32, T-074): the moment is shown without editing, with a neutral banner.
+     * @param showSliders the arousal field test is on: the two sliders are shown and required to save.
+     * @param arousal "Pobudzenie" 0–100, `null` until the patient chooses a position.
+     * @param valence "Nastrój" 0–100, `null` until the patient chooses a position.
      */
     data class Content(
         val date: LocalDate,
@@ -28,9 +31,21 @@ internal sealed interface DescribeMomentUiState {
         val takeToSession: Boolean,
         val saving: Boolean = false,
         val readOnly: Boolean = false,
+        val showSliders: Boolean = false,
+        val arousal: Int? = null,
+        val valence: Int? = null,
     ) : DescribeMomentUiState {
-        /** Something to save: a description, a feeling or "Weź na sesję". */
-        val canSave: Boolean get() = description.isNotBlank() || feelings.isNotEmpty() || takeToSession
+        /**
+         * Something to save: with the sliders, both of them (the description and feelings stay optional); otherwise a
+         * description, a feeling or "Weź na sesję".
+         */
+        val canSave: Boolean
+            get() =
+                if (showSliders) {
+                    arousal != null && valence != null
+                } else {
+                    description.isNotBlank() || feelings.isNotEmpty() || takeToSession
+                }
     }
 }
 
@@ -45,6 +60,16 @@ internal sealed interface DescribeMomentEvent {
 
     data class TakeToSessionChanged(
         val added: Boolean,
+    ) : DescribeMomentEvent
+
+    /** "Pobudzenie" slider (arousal field test). */
+    data class ArousalChanged(
+        val value: Int,
+    ) : DescribeMomentEvent
+
+    /** "Nastrój" slider (arousal field test). */
+    data class ValenceChanged(
+        val value: Int,
     ) : DescribeMomentEvent
 
     /** "Cofnij" in the snackbar after [TakeToSessionChanged]: the toggle goes back. */

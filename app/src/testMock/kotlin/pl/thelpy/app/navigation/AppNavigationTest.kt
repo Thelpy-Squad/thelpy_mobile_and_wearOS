@@ -18,17 +18,21 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import pl.thelpy.app.BuildConfig
 import pl.thelpy.app.MainActivity
 import pl.thelpy.app.mock.MockScenario
 import pl.thelpy.app.mock.MockSettings
+import pl.thelpy.core.data.repository.ArousalTestRepository
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.SessionRepository
 import pl.thelpy.core.data.repository.SettingsRepository
+import java.time.Instant
 import javax.inject.Inject
 
 /**
@@ -57,6 +61,9 @@ internal class AppNavigationTest {
 
     @Inject
     lateinit var mockSettings: MockSettings
+
+    @Inject
+    lateinit var arousalTest: ArousalTestRepository
 
     private val tab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
     private val welcome = hasText("Zaczynamy") and hasClickAction()
@@ -135,6 +142,33 @@ internal class AppNavigationTest {
     }
 
     @Test
+    fun surveyDeepLinkOpensTheSurvey() {
+        // The repository ignores RANDOM prompts with the flag off (release), so there is no survey to open.
+        assumeTrue(BuildConfig.AROUSAL_TEST)
+        linkPersona()
+        runBlocking { arousalTest.onRandomPrompted(SURVEY_ID, Instant.parse("2026-03-02T09:00:00Z")) }
+        launch(deepLink("thelpy://survey/$SURVEY_ID")).use {
+            await(heading("Jak się teraz czujesz?"))
+            await(hasText("Nie teraz") and hasClickAction())
+        }
+    }
+
+    @Test
+    fun surveyDeepLinkForAnUnknownSurveyShowsNotFound() {
+        linkPersona()
+        launch(deepLink("thelpy://survey/random-2026-03-02-9")).use {
+            await(hasText("Ta ankieta jest już nieaktualna."))
+        }
+    }
+
+    @Test
+    fun surveyDeepLinkWithoutSessionFallsBackToOnboarding() {
+        launch(deepLink("thelpy://survey/$SURVEY_ID")).use {
+            await(welcome)
+        }
+    }
+
+    @Test
     fun mainDeepLinkWithoutSessionFallsBackToOnboarding() {
         launch(deepLink("thelpy://task/task-1")).use {
             await(welcome)
@@ -178,5 +212,6 @@ internal class AppNavigationTest {
 
     private companion object {
         const val TIMEOUT_MS = 5_000L
+        const val SURVEY_ID = "random-2026-03-02-0"
     }
 }

@@ -22,7 +22,10 @@ import java.io.FileNotFoundException
 internal class DebugExportFileProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 
-    override fun getType(uri: Uri): String? = resolve(uri)?.let { SensorCsvExportActivity.CSV_MIME_TYPE }
+    override fun getType(uri: Uri): String? = resolve(uri)?.let { mimeTypeOf(it.name) }
+
+    private fun mimeTypeOf(name: String): String =
+        if (name.endsWith(ZIP_SUFFIX)) SensorCsvExportActivity.ZIP_MIME_TYPE else SensorCsvExportActivity.CSV_MIME_TYPE
 
     override fun query(
         uri: Uri,
@@ -92,7 +95,8 @@ internal class DebugExportFileProvider : ContentProvider() {
                 .build()
 
         private const val READ_MODE = "r"
-        private val FILE_NAME = Regex("[A-Za-z0-9_-]+\\.csv")
+        private const val ZIP_SUFFIX = ".zip"
+        private val FILE_NAME = Regex("[A-Za-z0-9_-]+\\.(csv|zip)")
         private val OPENABLE_COLUMNS = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
     }
 }

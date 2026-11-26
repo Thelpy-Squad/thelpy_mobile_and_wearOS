@@ -63,6 +63,19 @@ class MergedManifestTest {
     }
 
     @Test
+    fun surveyDeepLinkOpensOnlyInDebugBuilds() {
+        // Arousal field test: `thelpy://survey/{id}` is declared by the debug manifest only (flag-off parity).
+        val hosts =
+            application
+                .children("activity")
+                .single { it.android("name") == MAIN_ACTIVITY }
+                .children("intent-filter")
+                .flatMap { it.children("data") }
+                .map { it.getAttributeNS(ANDROID_NS, "host") }
+        assertEquals(BuildConfig.DEBUG, "survey" in hosts)
+    }
+
+    @Test
     fun ourOwnReceiversAreNotExported() {
         val ours =
             application
@@ -82,7 +95,10 @@ class MergedManifestTest {
         }
         val filter = checkNotNull(service).children("intent-filter").single()
         assertEquals(
-            listOf("com.google.android.gms.wearable.MESSAGE_RECEIVED"),
+            listOf(
+                "com.google.android.gms.wearable.MESSAGE_RECEIVED",
+                "com.google.android.gms.wearable.CHANNEL_EVENT",
+            ),
             filter.children("action").map { it.android("name") },
         )
         val data = filter.children("data").single()
