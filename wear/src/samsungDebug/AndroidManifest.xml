@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- The probe holds a partial wake lock for the whole run, so the screen-off measurements keep going. -->
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <application>
+    <!-- Debug-only sensor probe (arousal test, phase B). Exported so `adb shell am start` can launch it. -->
+    <activity
+        android:name="pl.thelpy.wear.probe.SensorProbeActivity"
+        android:exported="true"
+        android:taskAffinity=""
+        android:theme="@android:style/Theme.DeviceDefault" />
+  </application>
+</manifest>

@@ -16,8 +16,8 @@ import java.time.Instant
  * (`BatchOutbox`). Not backed up (manifest), deleted with "Usuń dane z zegarka" (W-011/W-012).
  */
 @Database(
-    entities = [PendingBatch::class, PendingMark::class, OutboxCounter::class],
-    version = 1,
+    entities = [PendingBatch::class, PendingMark::class, PendingRawFile::class, OutboxCounter::class],
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(OutboxConverters::class)
@@ -53,6 +53,25 @@ internal data class PendingMark(
     @PrimaryKey val id: String,
     val json: String,
     @ColumnInfo(name = "created_at") val createdAt: Instant,
+)
+
+/**
+ * Arousal test (version 2): a finished raw minute file ([path], `<fileId>.csv.gz` in the raw directory), waiting for
+ * the phone's [pl.thelpy.core.model.RawFileAck]. [windowStart] is the start of its minute, [createdAt] when it was
+ * stored (retention), [bytes] its size. Same attempt bookkeeping as [PendingBatch].
+ */
+@Entity(
+    tableName = "pending_raw_file",
+    indices = [Index(value = ["window_start"]), Index(value = ["created_at"])],
+)
+internal data class PendingRawFile(
+    @PrimaryKey @ColumnInfo(name = "file_id") val fileId: String,
+    @ColumnInfo(name = "window_start") val windowStart: Instant,
+    val path: String,
+    val bytes: Long,
+    @ColumnInfo(name = "created_at") val createdAt: Instant,
+    val attempts: Int = 0,
+    @ColumnInfo(name = "last_attempt_at") val lastAttemptAt: Instant? = null,
 )
 
 /** Named counters of the outbox (dropped batches and marks, shown in the debug status). */

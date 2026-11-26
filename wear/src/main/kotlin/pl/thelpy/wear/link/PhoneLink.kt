@@ -13,7 +13,9 @@ import pl.thelpy.core.model.WatchPaths
 import pl.thelpy.wear.batch.UuidGenerator
 import pl.thelpy.wear.di.ApplicationScope
 import pl.thelpy.wear.outbox.BatchOutbox
-import pl.thelpy.wear.outbox.PendingBatch
+import pl.thelpy.wear.outbox.PendingRawFile
+import pl.thelpy.wear.outbox.RawOutbox
+import java.io.File
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -47,6 +49,7 @@ internal class PhoneLink
     @Inject
     constructor(
         private val outbox: BatchOutbox,
+        private val rawOutbox: RawOutbox,
         private val sender: MessageSender,
         private val clock: Clock,
         private val interval: SendIntervalSource,
@@ -98,7 +101,7 @@ internal class PhoneLink
             flushLock.withLock {
                 val state =
                     FlushState(
-                        oldestPendingWindowStart = outbox.oldestWindowStart(),
+                        oldestPendingWindowStart = earliest(outbox.oldestWindowStart(), rawOutbox.oldestWindowStart()),
                         hasPendingMarks = outbox.pendingMarks().isNotEmpty(),
                         lastFlushAt = lastFlushAt,
                     )
@@ -151,6 +154,7 @@ internal class PhoneLink
             flushLock.withLock {
                 markLock.withLock {
                     outbox.clear()
+                    rawOutbox.clear()
                     lastFlushAt = null
                     lastSent.clear()
                 }
@@ -176,11 +180,18 @@ internal class PhoneLink
             val marks = markLock.withLock { sendMarksLocked(node) }
             // A refused mark stops the flush: the batches wait for the next one.
             val batches = if (marks.complete) sendBatches(node, reset) else Delivery(accepted = 0, complete = false)
-            if (batches.accepted > 0) lastSent.record(clock.instant())
-            return if (marks.complete && batches.complete) {
-                FlushResult.Sent(marks = marks.accepted, batches = batches.accepted)
+            // Raw files follow the batches and wait for them: the batches are the older data.
+            val raw =
+                if (marks.complete && batches.complete) {
+                    sendRawFiles(node, reset)
+                } else {
+                    Delivery(accepted = 0, complete = false)
+                }
+            if (batches.accepted > 0 || raw.accepted > 0) lastSent.record(clock.instant())
+            return if (marks.complete && batches.complete && raw.complete) {
+                FlushResult.Sent(marks = marks.accepted, batches = batches.accepted, rawFiles = raw.accepted)
             } else {
-                FlushResult.Interrupted(marks = marks.accepted, batches = batches.accepted)
+                FlushResult.Interrupted(marks = marks.accepted, batches = batches.accepted, rawFiles = raw.accepted)
             }
         }
 
@@ -202,7 +213,7 @@ internal class PhoneLink
         ): Delivery {
             val now = clock.instant()
             val resendAfter = interval.sendInterval()
-            val batches = outbox.pendingBatches().filter { it.isDue(now, resendAfter) }
+            val batches = outbox.pendingBatches().filter { isDue(it.lastAttemptAt, now, resendAfter) }
             return sendInOrder(batches) { batch ->
                 if (resets.get() != reset) return@sendInOrder false
                 outbox.recordAttempt(batch.batchId)
@@ -210,11 +221,40 @@ internal class PhoneLink
             }
         }
 
+        /**
+         * Arousal test: the raw files due, oldest first, as channels; a refusal stops the rest. At most
+         * [MAX_RAW_FILES_PER_FLUSH] per flush: the rest goes with the next flushes.
+         */
+        private suspend fun sendRawFiles(
+            node: String,
+            reset: Long,
+        ): Delivery {
+            val now = clock.instant()
+            val resendAfter = interval.sendInterval()
+            val files = rawOutbox.pending().filter { isDue(it.lastAttemptAt, now, resendAfter) }
+            return sendInOrder(files.take(MAX_RAW_FILES_PER_FLUSH)) { file ->
+                if (resets.get() != reset) return@sendInOrder false
+                rawOutbox.recordAttempt(file.fileId)
+                sender.sendFile(node, rawChannelPath(file), File(file.path))
+            }
+        }
+
         /** Never sent, or sent at least [resendAfter] ago without an ack. */
-        private fun PendingBatch.isDue(
+        private fun isDue(
+            lastAttemptAt: Instant?,
             now: Instant,
             resendAfter: Duration,
         ): Boolean = lastAttemptAt?.let { !now.isBefore(it.plus(resendAfter)) } ?: true
+
+        /** Channel path of a raw file: `/thelpy/raw/<fileId>/<windowStartEpochMillis>`. */
+        private fun rawChannelPath(file: PendingRawFile): String =
+            "${WatchPaths.RAW_FILE_PREFIX}${file.fileId}/${file.windowStart.toEpochMilli()}"
+
+        /** The older of two window starts, `null` when neither is set. */
+        private fun earliest(
+            first: Instant?,
+            second: Instant?,
+        ): Instant? = listOfNotNull(first, second).minOrNull()
 
         /**
          * Listens (once at a time) for a nearby phone to become reachable, then sends the queued marks and asks for a
@@ -276,19 +316,27 @@ internal sealed interface FlushResult {
     /** No nearby phone: nothing sent, everything kept. */
     data object NoPhone : FlushResult
 
-    /** Everything due was handed to the Data Layer (acks come later). */
+    /** Everything due was handed to the Data Layer (acks come later). [rawFiles]: arousal test channels sent. */
     data class Sent(
         val marks: Int,
         val batches: Int,
+        val rawFiles: Int = 0,
     ) : FlushResult {
-        override val messages: Int get() = marks + batches
+        override val messages: Int get() = marks + batches + rawFiles
     }
 
     /** The Data Layer refused a message (or the data was deleted meanwhile); the rest stays for the next flush. */
     data class Interrupted(
         val marks: Int,
         val batches: Int,
+        val rawFiles: Int = 0,
     ) : FlushResult {
-        override val messages: Int get() = marks + batches
+        override val messages: Int get() = marks + batches + rawFiles
     }
 }
+
+/**
+ * Raw files one flush sends (arousal test): one hour of minute files. After a day away from the phone the rest goes
+ * with the next flushes, which send the batches first, so new batches do not wait behind the whole backlog.
+ */
+internal const val MAX_RAW_FILES_PER_FLUSH: Int = 60

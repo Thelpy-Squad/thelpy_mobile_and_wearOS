@@ -28,6 +28,33 @@ internal enum class TrackerKind {
 
     /** ACCELEROMETER_CONTINUOUS: about 25 Hz, reduced to motion variance per second. */
     ACCELEROMETER,
+
+    /** PPG_CONTINUOUS, green channel (Samsung SDK; arousal test, debug builds only). */
+    PPG,
+
+    /** Android TYPE_ACCELEROMETER, 50 Hz (arousal test). Includes gravity. */
+    ANDROID_ACCELEROMETER,
+
+    /** Android TYPE_GYROSCOPE, 50 Hz (arousal test). */
+    GYROSCOPE,
+
+    /** Android TYPE_GRAVITY, 50 Hz (arousal test). A framework virtual sensor. */
+    GRAVITY,
+
+    /** Android TYPE_PRESSURE, 1 Hz (arousal test). */
+    PRESSURE,
+
+    /** Android TYPE_LIGHT (on change, arousal test). */
+    LIGHT,
+
+    /** Android TYPE_STEP_COUNTER (arousal test): cumulative steps since boot. */
+    STEP_COUNTER,
+
+    /** Android TYPE_HEART_RATE (arousal test): the platform's heart rate, bpm with accuracy. */
+    HEART_RATE_ANDROID,
+
+    /** Samsung vendor sensor "HR Raw" (type 69682, arousal test): raw PPG values. */
+    PPG_RAW,
 }
 
 /** State of one tracker, for the status screen (no values). */

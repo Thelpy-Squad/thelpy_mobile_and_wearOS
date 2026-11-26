@@ -1,5 +1,6 @@
 package pl.thelpy.wear.ui
 
+import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -42,7 +43,11 @@ import pl.thelpy.wear.moment.FakeHaptics
 import pl.thelpy.wear.moment.MarkMomentViewModel
 import pl.thelpy.wear.outbox.BatchOutbox
 import pl.thelpy.wear.outbox.OutboxDatabase
+import pl.thelpy.wear.outbox.RawDirectory
+import pl.thelpy.wear.outbox.RawOutbox
 import pl.thelpy.wear.outbox.batchEndingAt
+import pl.thelpy.wear.raw.BatteryLevelSource
+import pl.thelpy.wear.raw.RawRecorder
 import pl.thelpy.wear.sensing.TrackerHealth
 import pl.thelpy.wear.sensing.TrackerKind
 import pl.thelpy.wear.sensing.TrackerProblem
@@ -50,9 +55,11 @@ import pl.thelpy.wear.sensing.allTrackers
 import pl.thelpy.wear.service.CollectionController
 import pl.thelpy.wear.service.CollectionSettings
 import pl.thelpy.wear.service.DefaultDeleteWatchData
+import java.io.File
 import java.time.Duration
 import java.time.Instant
 import java.util.Optional
+import java.util.UUID
 
 /**
  * W-011: the status screen's state and actions on the real controller, settings, outbox and link (Room in memory on
@@ -70,13 +77,36 @@ internal class StatusViewModelTest {
             .allowMainThreadQueries()
             .build()
     private val outbox = BatchOutbox(database.outboxDao(), clock)
+    private val rawFolder =
+        File(ApplicationProvider.getApplicationContext<Context>().cacheDir, "raw-${UUID.randomUUID()}")
+    private val rawOutbox = RawOutbox(database.outboxDao(), clock, RawDirectory(rawFolder))
+    private val rawRecorder =
+        RawRecorder(
+            clock,
+            BatteryLevelSource {
+                null
+            },
+            rawOutbox,
+            RawDirectory(rawFolder),
+            SequentialIds(),
+            Dispatchers.Unconfined,
+        )
     private val sender = FakeMessageSender()
     private val ids = SequentialIds()
     private val preferences = InMemoryPreferences()
     private val lastSent = LastSentStore(preferences)
     private val appScope = CoroutineScope(SupervisorJob() + dispatcher)
     private val link =
-        PhoneLink(outbox, sender, clock, SendIntervalSource { Duration.ofMinutes(5) }, ids, lastSent, appScope)
+        PhoneLink(
+            outbox,
+            rawOutbox,
+            sender,
+            clock,
+            SendIntervalSource { Duration.ofMinutes(5) },
+            ids,
+            lastSent,
+            appScope,
+        )
     private val deviceIds = DataStoreDeviceIdStore(preferences, ids)
     private val builder = BatchBuilder(clock, deviceIds, ids)
     private val settings = CollectionSettings(preferences)
@@ -115,7 +145,7 @@ internal class StatusViewModelTest {
                 marks++
                 markMoment()
             },
-            deleteWatchData = DefaultDeleteWatchData(builder, link, deviceIds),
+            deleteWatchData = DefaultDeleteWatchData(builder, rawRecorder, link, deviceIds),
             debugTools = Optional.ofNullable(debug),
         )
     }
@@ -230,7 +260,16 @@ internal class StatusViewModelTest {
 
             // A new process: new link and screen over the same settings file (W-012).
             val restarted =
-                PhoneLink(outbox, sender, clock, SendIntervalSource { Duration.ofMinutes(5) }, ids, lastSent, appScope)
+                PhoneLink(
+                    outbox,
+                    rawOutbox,
+                    sender,
+                    clock,
+                    SendIntervalSource { Duration.ofMinutes(5) },
+                    ids,
+                    lastSent,
+                    appScope,
+                )
             val viewModel = viewModel(link = restarted)
             subscribe(viewModel)
 

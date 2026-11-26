@@ -33,7 +33,7 @@ internal class MarkMomentTest {
     @get:Rule
     val db = OutboxTestRule(queryContext = dispatcher)
 
-    private fun TestScope.harness() = WatchHarness(db.clock, db.outbox, backgroundScope)
+    private fun TestScope.harness() = WatchHarness(db.clock, db.outbox, db.rawOutbox, backgroundScope)
 
     @Test
     fun theHapticConfirmsAtOnceThenTheMarkGoesFirstAndTakesThePendingBatches() =

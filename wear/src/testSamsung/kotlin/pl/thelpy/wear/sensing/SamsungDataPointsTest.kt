@@ -35,20 +35,45 @@ internal class SamsungDataPointsTest {
                     ValueKey.HeartRateSet.HEART_RATE to Value(72),
                     ValueKey.HeartRateSet.IBI_LIST to Value(listOf(812, 790, 805)),
                     ValueKey.HeartRateSet.IBI_STATUS_LIST to Value(listOf(0, 1, 0)),
+                    ValueKey.HeartRateSet.HEART_RATE_STATUS to Value(1),
                 ),
                 ts,
             )
 
         val reading = SamsungDataPoints.heartRate(point)
 
-        assertEquals(HrReading(Instant.ofEpochMilli(ts), listOf(812, 790, 805), listOf(0, 1, 0)), reading)
+        assertEquals(
+            HrReading(Instant.ofEpochMilli(ts), listOf(812, 790, 805), listOf(0, 1, 0), bpm = 72, hrStatus = 1),
+            reading,
+        )
     }
 
     @Test
     fun aPointWithoutIntervalsGivesAnEmptyReading() {
         val reading = SamsungDataPoints.heartRate(Point(mapOf(ValueKey.HeartRateSet.HEART_RATE to Value(70)), ts))
 
-        assertEquals(HrReading(Instant.ofEpochMilli(ts), emptyList(), emptyList()), reading)
+        assertEquals(HrReading(Instant.ofEpochMilli(ts), emptyList(), emptyList(), bpm = 70), reading)
+    }
+
+    @Test
+    fun ppgGreenValueAndStatusArePassedThrough() {
+        val point =
+            Point(mapOf(ValueKey.PpgSet.PPG_GREEN to Value(51_234), ValueKey.PpgSet.GREEN_STATUS to Value(2)), ts)
+
+        assertEquals(PpgReading(Instant.ofEpochMilli(ts), 51_234, 2), SamsungDataPoints.ppg(point))
+        assertEquals(
+            PpgReading(Instant.ofEpochMilli(ts), 7, null),
+            SamsungDataPoints.ppg(Point(mapOf(ValueKey.PpgSet.PPG_GREEN to Value(7)), ts)),
+        )
+        assertNull(SamsungDataPoints.ppg(Point(mapOf(ValueKey.PpgSet.GREEN_STATUS to Value(0)), ts)))
+    }
+
+    @Test
+    fun ppgReadingsComeOnlyFromThePpgKind() {
+        val point = Point(mapOf(ValueKey.PpgSet.PPG_GREEN to Value(9)), ts)
+
+        assertEquals(1, SamsungDataPoints.readings(TrackerKind.PPG, listOf(point)).size)
+        assertEquals(emptyList<SensorReading>(), SamsungDataPoints.readings(TrackerKind.GYROSCOPE, listOf(point)))
     }
 
     @Test
@@ -126,6 +151,8 @@ internal class SamsungDataPointsTest {
         assertEquals(HealthTrackerType.HEART_RATE_CONTINUOUS, TrackerKind.HEART_RATE.sdkType())
         assertEquals(HealthTrackerType.EDA_CONTINUOUS, TrackerKind.EDA.sdkType())
         assertEquals(HealthTrackerType.ACCELEROMETER_CONTINUOUS, TrackerKind.ACCELEROMETER.sdkType())
+        assertEquals(HealthTrackerType.PPG_CONTINUOUS, TrackerKind.PPG.sdkType())
+        assertNull(TrackerKind.PPG_RAW.sdkType())
         assertEquals(TrackerProblem.DEVELOPER_MODE, HealthTracker.TrackerError.SDK_POLICY_ERROR.toProblem())
         assertEquals(TrackerProblem.PERMISSION, HealthTracker.TrackerError.PERMISSION_ERROR.toProblem())
     }

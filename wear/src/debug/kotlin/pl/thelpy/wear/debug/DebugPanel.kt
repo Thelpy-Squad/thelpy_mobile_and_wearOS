@@ -93,4 +93,13 @@ private fun TrackerKind.rateText(): Int =
         TrackerKind.HEART_RATE -> R.string.debug_rate_heart_rate
         TrackerKind.EDA -> R.string.debug_rate_eda
         TrackerKind.ACCELEROMETER -> R.string.debug_rate_accelerometer
+        TrackerKind.PPG -> R.string.debug_rate_ppg
+        TrackerKind.ANDROID_ACCELEROMETER -> R.string.debug_rate_android_accelerometer
+        TrackerKind.GYROSCOPE -> R.string.debug_rate_gyroscope
+        TrackerKind.GRAVITY -> R.string.debug_rate_gravity
+        TrackerKind.PRESSURE -> R.string.debug_rate_pressure
+        TrackerKind.LIGHT -> R.string.debug_rate_light
+        TrackerKind.STEP_COUNTER -> R.string.debug_rate_step_counter
+        TrackerKind.HEART_RATE_ANDROID -> R.string.debug_rate_heart_rate_android
+        TrackerKind.PPG_RAW -> R.string.debug_rate_ppg_raw
     }

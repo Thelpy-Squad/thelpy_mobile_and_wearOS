@@ -6,6 +6,10 @@ import pl.thelpy.core.model.MotionSample
 import pl.thelpy.wear.sensing.AccelReading
 import pl.thelpy.wear.sensing.EdaReading
 import pl.thelpy.wear.sensing.HrReading
+import pl.thelpy.wear.sensing.ImuReading
+import pl.thelpy.wear.sensing.PpgRawReading
+import pl.thelpy.wear.sensing.PpgReading
+import pl.thelpy.wear.sensing.ScalarReading
 import pl.thelpy.wear.sensing.SensorReading
 
 /**
@@ -23,12 +27,15 @@ internal class SampleBuffer {
     /**
      * Adds [reading]. A non-finite value (NaN, ±Infinity) is dropped here, for every flavor: the phone rejects a whole
      * batch with one as malformed and never acks it, so it would be resent for 24 h. Nothing else is filtered.
+     * The arousal test's readings ([ImuReading], [ScalarReading], [PpgRawReading], [PpgReading]) are not batch samples:
+     * they are ignored here, so the 60 s batches stay as they are.
      */
     fun add(reading: SensorReading) {
         when (reading) {
             is HrReading -> ibi += reading.toIbiSamples()
             is EdaReading -> if (reading.value.isFinite()) eda += reading.toEdaSample()
             is AccelReading -> if (reading.isFinite()) accel += reading
+            is ImuReading, is ScalarReading, is PpgRawReading, is PpgReading -> Unit
         }
     }
 

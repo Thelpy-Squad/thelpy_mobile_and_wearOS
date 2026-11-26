@@ -18,6 +18,16 @@ android {
     productFlavors.named("samsung") {
         proguardFile("proguard-samsung.pro")
     }
+
+    // Arousal field test (feat/arousal-test): raw sensors and their wake lock exist in debug builds only.
+    buildTypes {
+        debug {
+            buildConfigField("boolean", "AROUSAL_TEST", "true")
+        }
+        release {
+            buildConfigField("boolean", "AROUSAL_TEST", "false")
+        }
+    }
 }
 
 // Samsung Health Sensor SDK (W-001, D-051): a licensed .aar kept out of git (wear/libs/*.aar is gitignored). Without it

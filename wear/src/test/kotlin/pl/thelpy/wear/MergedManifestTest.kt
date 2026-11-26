@@ -44,7 +44,9 @@ class MergedManifestTest {
     fun onlyAllowedPermissionsAreRequested() {
         val requested = manifest.children("uses-permission").map { it.android("name") }.toSet()
         val allowed = ALLOWED_PERMISSIONS + "${BuildConfig.APPLICATION_ID}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-        assertEquals(emptySet<String>(), requested - allowed)
+        // Arousal test (feat/arousal-test): the wake lock of the Android sensors, debug builds only.
+        val debugOnly = if (BuildConfig.DEBUG) setOf(WAKE_LOCK) else emptySet()
+        assertEquals(emptySet<String>(), requested - allowed - debugOnly)
     }
 
     @Test
@@ -124,8 +126,14 @@ class MergedManifestTest {
                 .map { it.android("name") }
                 .filter { it.startsWith("pl.thelpy.") }
 
-        assertEquals(setOf("pl.thelpy.wear.MainActivity", ACK_LISTENER, MARK_MOMENT_TILE), exported.toSet())
+        // The samsung debug probe (arousal test, samsungDebug source set) is exported on purpose: `am start` re-runs it.
+        // Only that variant declares it; in every other variant it must be absent.
+        val expected = setOf("pl.thelpy.wear.MainActivity", ACK_LISTENER, MARK_MOMENT_TILE) + debugProbe()
+        assertEquals(expected, exported.toSet())
     }
+
+    private fun debugProbe(): Set<String> =
+        if (BuildConfig.DEBUG && BuildConfig.FLAVOR == "samsung") setOf(SENSOR_PROBE_ACTIVITY) else emptySet()
 
     private companion object {
         const val PHONE_APPLICATION_ID = "pl.thelpy.app"
@@ -144,6 +152,8 @@ class MergedManifestTest {
         const val FOREGROUND_SERVICE = "android.permission.FOREGROUND_SERVICE"
         const val FOREGROUND_SERVICE_HEALTH = "android.permission.FOREGROUND_SERVICE_HEALTH"
         const val RECEIVE_BOOT_COMPLETED = "android.permission.RECEIVE_BOOT_COMPLETED"
+        const val WAKE_LOCK = "android.permission.WAKE_LOCK"
+        const val SENSOR_PROBE_ACTIVITY = "pl.thelpy.wear.probe.SensorProbeActivity"
 
         /**
          * Collection (W-009: foreground service, boot, haptics; ACTIVITY_RECOGNITION lets a health-type service start)

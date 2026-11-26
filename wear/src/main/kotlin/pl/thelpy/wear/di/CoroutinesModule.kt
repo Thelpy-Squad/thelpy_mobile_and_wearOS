@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import pl.thelpy.core.common.DefaultDispatcher
+import pl.thelpy.core.common.IoDispatcher
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
@@ -24,6 +25,12 @@ internal object CoroutinesModule {
     @Provides
     @DefaultDispatcher
     fun defaultDispatcher(): CoroutineDispatcher = Dispatchers.Default
+
+    /** Arousal test: raw file writes and the Data Layer channel copy run here. */
+    @Suppress("InjectDispatcher") // This is the injection point.
+    @Provides
+    @IoDispatcher
+    fun ioDispatcher(): CoroutineDispatcher = Dispatchers.IO
 
     @Provides
     @Singleton

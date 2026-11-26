@@ -5,6 +5,15 @@
     <string name="debug_rate_heart_rate">Tętno: %1$d/min</string>
     <string name="debug_rate_eda">EDA: %1$d/min</string>
     <string name="debug_rate_accelerometer">Ruch: %1$d/min</string>
+    <string name="debug_rate_ppg">PPG (Samsung): %1$d/min</string>
+    <string name="debug_rate_android_accelerometer">Akcelerometer (Android): %1$d/min</string>
+    <string name="debug_rate_gyroscope">Żyroskop: %1$d/min</string>
+    <string name="debug_rate_gravity">Grawitacja: %1$d/min</string>
+    <string name="debug_rate_pressure">Ciśnienie: %1$d/min</string>
+    <string name="debug_rate_light">Światło: %1$d/min</string>
+    <string name="debug_rate_step_counter">Kroki: %1$d/min</string>
+    <string name="debug_rate_heart_rate_android">Tętno (Android): %1$d/min</string>
+    <string name="debug_rate_ppg_raw">PPG surowe: %1$d/min</string>
     <string name="debug_dropped_batches">Usunięte paczki: %1$d</string>
     <string name="debug_dropped_marks">Usunięte momenty: %1$d</string>
     <string name="debug_send_interval">Interwał wysyłki (debug)</string>

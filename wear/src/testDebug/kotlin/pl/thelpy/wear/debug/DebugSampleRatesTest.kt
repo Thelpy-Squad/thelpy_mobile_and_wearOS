@@ -12,23 +12,30 @@ internal class DebugSampleRatesTest {
     private val clock = TestClock(Instant.parse("2026-10-23T12:00:00Z"))
     private val rates = DebugSampleRates(clock)
 
+    /** Every tracker's rate: [heartRate], [eda] and [accelerometer] as given, the arousal test's kinds at 0. */
+    private fun ratesOf(
+        heartRate: Int,
+        eda: Int,
+        accelerometer: Int,
+    ): Map<TrackerKind, Int> =
+        TrackerKind.entries.associateWith { 0 } +
+            mapOf(
+                TrackerKind.HEART_RATE to heartRate,
+                TrackerKind.EDA to eda,
+                TrackerKind.ACCELEROMETER to accelerometer,
+            )
+
     @Test
     fun showsTheLastCompleteMinute() {
         repeat(3) { rates.count(TrackerKind.HEART_RATE) }
         repeat(25) { rates.count(TrackerKind.ACCELEROMETER) }
         // The running minute is not shown yet.
-        assertEquals(
-            mapOf(TrackerKind.HEART_RATE to 0, TrackerKind.EDA to 0, TrackerKind.ACCELEROMETER to 0),
-            rates.perMinute(),
-        )
+        assertEquals(ratesOf(heartRate = 0, eda = 0, accelerometer = 0), rates.perMinute())
 
         clock.advanceBy(Duration.ofSeconds(61))
         rates.count(TrackerKind.EDA)
 
-        assertEquals(
-            mapOf(TrackerKind.HEART_RATE to 3, TrackerKind.EDA to 0, TrackerKind.ACCELEROMETER to 25),
-            rates.perMinute(),
-        )
+        assertEquals(ratesOf(heartRate = 3, eda = 0, accelerometer = 25), rates.perMinute())
     }
 
     @Test

@@ -8,6 +8,7 @@ import pl.thelpy.core.model.MomentMarkEvent
 import pl.thelpy.core.model.SensorBatch
 import pl.thelpy.core.model.ThelpyWireJson
 import pl.thelpy.core.model.WatchPaths
+import java.io.File
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -23,7 +24,10 @@ internal class FakeMessageSender(
 
     val sent: MutableList<SentMessage> = CopyOnWriteArrayList()
 
-    /** Refuse sends after this many accepted ones (`null` = accept all). */
+    /** Arousal test: the raw files streamed over channels, with their bytes as they were when sent. */
+    val sentFiles: MutableList<SentFile> = CopyOnWriteArrayList()
+
+    /** Refuse sends (messages and files together) after this many accepted ones (`null` = accept all). */
     @Volatile var acceptOnly: Int? = null
 
     @Volatile var sendDelay: Duration = Duration.ZERO
@@ -47,10 +51,25 @@ internal class FakeMessageSender(
         payload: ByteArray,
     ): Boolean {
         if (!sendDelay.isZero) delay(sendDelay.toMillis())
-        val limit = acceptOnly
-        if (limit != null && sent.size >= limit) return false
+        if (refused()) return false
         sent += SentMessage(nodeId, path, payload.decodeToString())
         return true
+    }
+
+    override suspend fun sendFile(
+        nodeId: String,
+        path: String,
+        file: File,
+    ): Boolean {
+        if (!sendDelay.isZero) delay(sendDelay.toMillis())
+        if (refused()) return false
+        sentFiles += SentFile(nodeId, path, file.readBytes())
+        return true
+    }
+
+    private fun refused(): Boolean {
+        val limit = acceptOnly ?: return false
+        return sent.size + sentFiles.size >= limit
     }
 
     override fun phoneReachability(): Flow<Boolean> = reachability
@@ -80,4 +99,11 @@ internal data class SentMessage(
     val nodeId: String,
     val path: String,
     val payload: String,
+)
+
+/** A raw file sent over a channel: its node, channel path and bytes (gzip). */
+internal class SentFile(
+    val nodeId: String,
+    val path: String,
+    val bytes: ByteArray,
 )

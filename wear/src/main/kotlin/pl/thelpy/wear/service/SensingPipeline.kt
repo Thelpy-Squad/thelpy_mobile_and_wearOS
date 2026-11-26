@@ -5,13 +5,21 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import pl.thelpy.core.common.ArousalTestEnabled
 import pl.thelpy.wear.batch.BatchBuilder
 import pl.thelpy.wear.link.PhoneLink
 import pl.thelpy.wear.link.SendIntervalSource
 import pl.thelpy.wear.outbox.BatchOutbox
+import pl.thelpy.wear.raw.RawRecorder
+import pl.thelpy.wear.sensing.ImuReading
+import pl.thelpy.wear.sensing.PpgRawReading
+import pl.thelpy.wear.sensing.PpgReading
 import pl.thelpy.wear.sensing.SampleCounter
+import pl.thelpy.wear.sensing.ScalarReading
+import pl.thelpy.wear.sensing.SensorReading
 import pl.thelpy.wear.sensing.SensorTrackers
 import pl.thelpy.wear.sensing.kind
+import java.io.IOException
 import javax.inject.Inject
 
 /**
@@ -22,7 +30,12 @@ import javax.inject.Inject
  * again. When the collection stops, the open window is closed early and stored, so no reading is lost. A window
  * closed before "Usuń dane z zegarka" is never stored after it ([BatchOutbox.store]). Every reading is counted per
  * tracker for the debug status ([SampleCounter]; a no-op in release builds).
+ *
+ * Arousal test ([ArousalTestEnabled] only): every reading also goes to the [RawRecorder], and the same minute closes
+ * and stops happen there. A recorder failure (disk full) drops that minute and never stops this pipeline. The arousal
+ * test's readings are not batch samples: they skip the builder and the link (the batch would ignore them anyway).
  */
+@Suppress("LongParameterList") // The collection's collaborators, injected; one class per wiring concern.
 internal class SensingPipeline
     @Inject
     constructor(
@@ -32,6 +45,8 @@ internal class SensingPipeline
         private val link: PhoneLink,
         private val interval: SendIntervalSource,
         private val counter: SampleCounter,
+        private val rawRecorder: RawRecorder,
+        @param:ArousalTestEnabled private val rawEnabled: Boolean,
     ) {
         /** Runs until cancelled (or until the trackers' flow ends). */
         suspend fun run() {
@@ -40,12 +55,16 @@ internal class SensingPipeline
                     val safety = launch { safetyLoop() }
                     trackers.readings().collect { reading ->
                         counter.count(reading.kind)
-                        if (outbox.store { builder.add(reading) }) link.requestFlush()
+                        if (!reading.isArousalOnly() && outbox.store { builder.add(reading) }) link.requestFlush()
+                        if (rawEnabled) recordRaw { rawRecorder.add(reading) }
                     }
                     safety.cancel()
                 }
             } finally {
-                withContext(NonCancellable) { outbox.store { builder.closeNow() } }
+                withContext(NonCancellable) {
+                    outbox.store { builder.closeNow() }
+                    if (rawEnabled) recordRaw { rawRecorder.closeNow() }
+                }
             }
         }
 
@@ -53,7 +72,22 @@ internal class SensingPipeline
             while (true) {
                 delay(interval.sendInterval().toMillis())
                 outbox.store { builder.closeIfDue() }
+                if (rawEnabled) recordRaw { rawRecorder.closeIfDue() }
                 link.requestFlush()
             }
         }
+
+        /** The recorder dropped the minute it failed on; sensing goes on. */
+        @Suppress("SwallowedException")
+        private suspend fun recordRaw(write: suspend () -> Unit) {
+            try {
+                write()
+            } catch (_: IOException) {
+                // Disk full or unwritable: the recorder removed that minute's file already.
+            }
+        }
     }
+
+/** The arousal test's readings, which the batch builder ignores (see SampleBuffer). */
+private fun SensorReading.isArousalOnly(): Boolean =
+    this is ImuReading || this is ScalarReading || this is PpgRawReading || this is PpgReading
