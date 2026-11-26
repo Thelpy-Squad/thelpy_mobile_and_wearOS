@@ -89,6 +89,18 @@ public class ThelpyNotifier
         }
 
         /**
+         * Arousal field test: "Jak się teraz czujesz?" on the reminders channel, opening the survey
+         * (`thelpy://survey/<id>`). One fixed id, so a new prompt replaces an unanswered one.
+         */
+        public fun showSurveyPrompt(surveyId: String) {
+            post(SURVEY_NOTIFICATION_ID, surveyPrompt(surveyId))
+        }
+
+        public fun cancelSurveyPrompt() {
+            manager.cancel(SURVEY_NOTIFICATION_ID)
+        }
+
+        /**
          * P15: "Twoje ciało było przed chwilą bardziej spięte" on the silent `moments` channel, with "Opisz teraz"
          * (opens P16, `thelpy://moment/{id}`) and "Później" (only dismisses; the moment stays "Do opisu").
          */
@@ -110,6 +122,13 @@ public class ThelpyNotifier
                 .setContentTitle(context.getString(R.string.notifications_rating_title))
                 .setContentText(context.getString(R.string.notifications_rating_text))
                 .setContentIntent(deepLink(RATING_DEEP_LINK, RATING_NOTIFICATION_ID))
+                .build()
+
+        internal fun surveyPrompt(surveyId: String): Notification =
+            reminderBuilder()
+                .setContentTitle(context.getString(R.string.notifications_survey_title))
+                .setContentText(context.getString(R.string.notifications_survey_text))
+                .setContentIntent(deepLink("$SURVEY_DEEP_LINK/${Uri.encode(surveyId)}", SURVEY_NOTIFICATION_ID))
                 .build()
 
         internal fun taskReminder(
@@ -220,7 +239,11 @@ public class ThelpyNotifier
             internal const val RATING_DEEP_LINK = "thelpy://rating"
             internal const val TASK_DEEP_LINK = "thelpy://task"
             internal const val MOMENT_DEEP_LINK = "thelpy://moment"
+            internal const val SURVEY_DEEP_LINK = "thelpy://survey"
             internal const val RATING_NOTIFICATION_ID = 1_000
+
+            /** Between the rating reminder (1_000) and the task range (2_000 …), so it never collides with either. */
+            internal const val SURVEY_NOTIFICATION_ID = 1_500
             private const val TASK_NOTIFICATION_BASE = 2_000
             private const val MOMENT_NOTIFICATION_BASE = 2_000_000
             private const val NOTIFICATION_RANGE = 1_000_000

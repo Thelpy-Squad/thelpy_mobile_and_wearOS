@@ -86,4 +86,35 @@ class ReminderPlannerTest {
         val onlyHomework = TestData.config.copy(widgets = setOf(WidgetType.HOMEWORK))
         assertTrue(planReminders(inputs.copy(config = onlyHomework), listOf(monday)).all { it is PlannedReminder.Task })
     }
+
+    @Test
+    fun randomSurveys_plannedOnlyWithTheArousalTestAndAnInstallDate() {
+        val install = monday.minusDays(30)
+        val on = inputs.copy(arousalTestEnabled = true, installDate = install)
+        val surveys = planReminders(on, listOf(monday)).filterIsInstance<PlannedReminder.RandomSurvey>()
+        assertEquals(listOf("random-2026-03-02-0", "random-2026-03-02-1", "random-2026-03-02-2"), surveys.map { it.id })
+
+        assertTrue(
+            planReminders(inputs.copy(installDate = install), listOf(monday)).none {
+                it is PlannedReminder.RandomSurvey
+            },
+        )
+        assertTrue(
+            planReminders(inputs.copy(arousalTestEnabled = true), listOf(monday)).none {
+                it is PlannedReminder.RandomSurvey
+            },
+        )
+        assertTrue(planReminders(on.copy(settings = AppSettings()), listOf(monday)).isEmpty())
+        assertTrue(planReminders(on.copy(config = null), listOf(monday)).isEmpty())
+    }
+
+    @Test
+    fun randomSurveys_keepTheRatingAndTaskRemindersAsTheyWere() {
+        val on = inputs.copy(arousalTestEnabled = true, installDate = monday.minusDays(30))
+        val withoutTest = planReminders(inputs, listOf(monday)).toSet()
+        assertEquals(
+            withoutTest,
+            planReminders(on, listOf(monday)).filter { it !is PlannedReminder.RandomSurvey }.toSet(),
+        )
+    }
 }

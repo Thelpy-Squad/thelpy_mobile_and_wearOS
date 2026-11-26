@@ -8,6 +8,8 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
 import pl.thelpy.core.common.AppError
+import pl.thelpy.core.data.battery.PhoneBatteryLog
+import pl.thelpy.core.data.repository.ArousalTestRepository
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.SensorRepository
 import pl.thelpy.core.data.repository.TaskRepository
@@ -70,7 +72,11 @@ internal class SyncWorker
         }
     }
 
-/** Deletes raw watch samples older than 7 days (SPEC §7.3); windows and baselines stay. */
+/**
+ * Deletes raw watch samples older than 7 days (SPEC §7.3); windows and baselines stay. With the arousal test on,
+ * 30 days instead, and the test's battery readings and raw watch files (with their files on disk) older than
+ * 30 days go too.
+ */
 @HiltWorker
 internal class RetentionWorker
     @AssistedInject
@@ -78,14 +84,40 @@ internal class RetentionWorker
         @Assisted context: Context,
         @Assisted params: WorkerParameters,
         private val sensorRepository: SensorRepository,
+        private val arousalTest: ArousalTestRepository,
         private val clock: Clock,
     ) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result {
-            sensorRepository.deleteRawDataBefore(clock.instant().minus(RAW_DATA_RETENTION))
+            val now = clock.instant()
+            if (arousalTest.enabled) {
+                sensorRepository.deleteRawDataBefore(now.minus(AROUSAL_TEST_RAW_DATA_RETENTION))
+                arousalTest.deleteDataBefore(now.minus(AROUSAL_TEST_RAW_DATA_RETENTION))
+            } else {
+                sensorRepository.deleteRawDataBefore(now.minus(RAW_DATA_RETENTION))
+            }
             return Result.success()
         }
 
         companion object {
             val RAW_DATA_RETENTION: Duration = Duration.ofDays(7)
+            val AROUSAL_TEST_RAW_DATA_RETENTION: Duration = Duration.ofDays(30)
+        }
+    }
+
+/**
+ * Arousal field test: samples the phone battery every 15 minutes. The repository keeps changes and one reading a
+ * minute.
+ */
+@HiltWorker
+internal class BatteryLogWorker
+    @AssistedInject
+    constructor(
+        @Assisted context: Context,
+        @Assisted params: WorkerParameters,
+        private val phoneBatteryLog: PhoneBatteryLog,
+    ) : CoroutineWorker(context, params) {
+        override suspend fun doWork(): Result {
+            phoneBatteryLog.sample()
+            return Result.success()
         }
     }

@@ -85,6 +85,42 @@ class ThelpyNotifierTest {
     }
 
     @Test
+    fun surveyPrompt_contentDeepLinkAndPublicVersion() {
+        val notification = notifier.surveyPrompt("random-2026-03-02-0")
+        assertEquals(ThelpyNotifier.CHANNEL_REMINDERS, notification.channelId)
+        assertEquals(
+            "Jak się teraz czujesz?",
+            notification.extras.getCharSequence(NotificationCompat.EXTRA_TITLE).toString(),
+        )
+        assertEquals(
+            "thelpy://survey/random-2026-03-02-0",
+            shadowOf(notification.contentIntent).savedIntent.dataString,
+        )
+        assertTrue(notification.actions.isNullOrEmpty())
+        assertPublicVersionWithoutContent(notification, "pobudzenie")
+    }
+
+    @Test
+    fun surveyNotificationId_isOutsideTheTaskAndMomentRanges() {
+        val id = ThelpyNotifier.SURVEY_NOTIFICATION_ID
+        // Task ids: 2_000 … 1_001_999; moment ids: 2_000_000 … 2_999_999; the rating reminder is 1_000.
+        assertEquals(1_500, id)
+        assertTrue(id > ThelpyNotifier.RATING_NOTIFICATION_ID)
+        assertTrue(id < 2_000)
+        assertTrue(listOf("", TASK_ID, "task-1").none { ThelpyNotifier.taskNotificationId(it) == id })
+        assertTrue(listOf("", MOMENT_ID, "moment-1").none { ThelpyNotifier.momentNotificationId(it) == id })
+    }
+
+    @Test
+    fun surveyPrompt_showReplacesTheUnansweredOneAndCancelRemovesIt() {
+        notifier.showSurveyPrompt("random-2026-03-02-0")
+        notifier.showSurveyPrompt("random-2026-03-02-1")
+        assertEquals(1, shadowOf(manager).allNotifications.size)
+        notifier.cancelSurveyPrompt()
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    }
+
+    @Test
     fun momentPrompt_contentDeepLinkAndActions() {
         val notification = notifier.momentPrompt(MOMENT_ID)
         assertEquals(ThelpyNotifier.CHANNEL_MOMENTS, notification.channelId)

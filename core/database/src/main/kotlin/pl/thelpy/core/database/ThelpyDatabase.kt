@@ -15,11 +15,14 @@ import pl.thelpy.core.database.dao.MomentBucketDao
 import pl.thelpy.core.database.dao.MomentDao
 import pl.thelpy.core.database.dao.NoteContentDao
 import pl.thelpy.core.database.dao.NoteCycleDao
+import pl.thelpy.core.database.dao.PhoneBatterySampleDao
 import pl.thelpy.core.database.dao.RatingDao
+import pl.thelpy.core.database.dao.RawWatchFileDao
 import pl.thelpy.core.database.dao.SensorBatchDao
 import pl.thelpy.core.database.dao.SensorSampleDao
 import pl.thelpy.core.database.dao.SensorWindowDao
 import pl.thelpy.core.database.dao.SentHistoryDao
+import pl.thelpy.core.database.dao.SurveyResponseDao
 import pl.thelpy.core.database.dao.TaskCompletionDao
 import pl.thelpy.core.database.dao.TaskDao
 import pl.thelpy.core.database.model.BaselineEntity
@@ -33,10 +36,13 @@ import pl.thelpy.core.database.model.MotionSampleEntity
 import pl.thelpy.core.database.model.NoteCycleEntity
 import pl.thelpy.core.database.model.NoteItemEntity
 import pl.thelpy.core.database.model.NoteSectionEntity
+import pl.thelpy.core.database.model.PhoneBatterySampleEntity
 import pl.thelpy.core.database.model.RatingEntity
 import pl.thelpy.core.database.model.RatingFeelingEntity
+import pl.thelpy.core.database.model.RawWatchFileEntity
 import pl.thelpy.core.database.model.SensorBatchReceiptEntity
 import pl.thelpy.core.database.model.SensorWindowEntity
+import pl.thelpy.core.database.model.SurveyResponseEntity
 import pl.thelpy.core.database.model.TaskCompletionEntity
 import pl.thelpy.core.database.model.TaskEntity
 import javax.inject.Inject
@@ -63,6 +69,9 @@ import javax.inject.Inject
         SensorWindowEntity::class,
         BaselineEntity::class,
         SensorBatchReceiptEntity::class,
+        SurveyResponseEntity::class,
+        PhoneBatterySampleEntity::class,
+        RawWatchFileEntity::class,
     ],
     version = ThelpyDatabase.VERSION,
     exportSchema = true,
@@ -96,9 +105,21 @@ public abstract class ThelpyDatabase : RoomDatabase() {
     /** Counts of what already left the phone (P30). */
     public abstract fun sentHistoryDao(): SentHistoryDao
 
+    /** Arousal field test: survey rows (debug builds only; the table stays empty elsewhere). */
+    public abstract fun surveyResponseDao(): SurveyResponseDao
+
+    /** Arousal field test: phone battery readings. */
+    public abstract fun phoneBatterySampleDao(): PhoneBatterySampleDao
+
+    /** Arousal field test: index of the raw watch files kept on disk. */
+    public abstract fun rawWatchFileDao(): RawWatchFileDao
+
     public companion object {
-        /** 2: IBI samples keyed by `(ts, seq)` (W-005, [ThelpyMigrations.MIGRATION_1_2]). */
-        public const val VERSION: Int = 2
+        /**
+         * 2: IBI samples keyed by `(ts, seq)` (W-005, [ThelpyMigrations.MIGRATION_1_2]). 3: arousal field test tables
+         * (survey, battery, raw watch files, [ThelpyMigrations.MIGRATION_2_3]).
+         */
+        public const val VERSION: Int = 3
         public const val NAME: String = "thelpy.db"
     }
 }

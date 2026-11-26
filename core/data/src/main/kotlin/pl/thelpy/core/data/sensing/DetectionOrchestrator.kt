@@ -3,6 +3,7 @@ package pl.thelpy.core.data.sensing
 import kotlinx.coroutines.flow.first
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.warsawDate
+import pl.thelpy.core.data.repository.ArousalTestRepository
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.LearningPeriodRepository
 import pl.thelpy.core.data.repository.SettingsRepository
@@ -92,6 +93,7 @@ internal class DetectionOrchestrator
         private val settingsRepository: SettingsRepository,
         private val configRepository: ConfigRepository,
         private val notifier: ThelpyNotifier,
+        private val arousalTest: ArousalTestRepository,
         private val clock: Clock,
     ) {
         private val momentDao: MomentDao = database.momentDao()
@@ -134,6 +136,7 @@ internal class DetectionOrchestrator
             val reason = silentReason(moment, sameDay, settings, config, prompt)
             return if (reason == null) {
                 notifier.showMomentPrompt(moment.id)
+                arousalTest.onAlertPrompted(moment.id, moment.startedAt)
                 DetectionOutcome.Prompted(moment)
             } else {
                 DetectionOutcome.Silent(moment, reason)

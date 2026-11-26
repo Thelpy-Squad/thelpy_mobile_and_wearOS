@@ -15,6 +15,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import pl.thelpy.core.database.model.IbiSampleEntity
+import pl.thelpy.core.database.model.PhoneBatterySampleEntity
+import pl.thelpy.core.database.model.RawWatchFileEntity
+import pl.thelpy.core.database.model.SurveyResponseEntity
+import pl.thelpy.core.model.SurveyTrigger
 import java.io.File
 import java.time.Instant
 
@@ -36,7 +40,7 @@ class MigrationTest {
 
     @Test
     fun theCurrentVersionHasAnExportedSchemaAndEveryStepHasAMigration() {
-        assertEquals(2, ThelpyDatabase.VERSION)
+        assertEquals(3, ThelpyDatabase.VERSION)
         assertEquals(true, schemaFile(ThelpyDatabase.VERSION).isFile)
         assertEquals(
             (1 until ThelpyDatabase.VERSION).map { it to it + 1 },
@@ -75,6 +79,51 @@ class MigrationTest {
                     listOf(800, 810, 790),
                     samples.ibiBetween(t0, t0.plusMillis(1)).map { it.ibiMs },
                 )
+            } finally {
+                migrated.close()
+            }
+        }
+
+    @Test
+    fun version2To3_keepsTheWatchDataAndAddsTheArousalTestTables() =
+        runTest {
+            createAtVersion(2) { db ->
+                db.execSQL(
+                    "INSERT INTO ibi_sample (ts, ibi_ms, status, seq) VALUES (?, 812, 0, 0)",
+                    arrayOf<Any>(t0.toEpochMilli()),
+                )
+            }
+
+            val migrated =
+                Room
+                    .databaseBuilder(context, ThelpyDatabase::class.java, NAME)
+                    .addMigrations(*ThelpyMigrations.ALL)
+                    .build()
+            try {
+                assertEquals(
+                    listOf(812),
+                    migrated.sensorSampleDao().ibiBetween(t0, t0.plusMillis(1)).map { it.ibiMs },
+                )
+                val survey =
+                    SurveyResponseEntity(
+                        id = "random-2026-03-02-0",
+                        trigger = SurveyTrigger.RANDOM,
+                        momentId = null,
+                        scheduledAt = t0,
+                        promptedAt = t0,
+                        answeredAt = null,
+                        updatedAt = null,
+                        arousal = null,
+                        valence = null,
+                    )
+                migrated.surveyResponseDao().insertIfAbsent(survey)
+                assertEquals(survey, migrated.surveyResponseDao().get(survey.id))
+                val battery = PhoneBatterySampleEntity(t0, 80, charging = true)
+                migrated.phoneBatterySampleDao().insert(battery)
+                assertEquals(battery, migrated.phoneBatterySampleDao().latest())
+                val file = RawWatchFileEntity("file-1", t0, t0, "node-1", 42, "/data/raw/file-1.csv.gz")
+                migrated.rawWatchFileDao().insert(file)
+                assertEquals(listOf(file), migrated.rawWatchFileDao().all())
             } finally {
                 migrated.close()
             }

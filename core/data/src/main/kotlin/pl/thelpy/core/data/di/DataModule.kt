@@ -6,14 +6,22 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import dagger.multibindings.Multibinds
 import pl.thelpy.core.common.SessionCalendar
+import pl.thelpy.core.data.battery.PhoneBatteryLog
+import pl.thelpy.core.data.battery.PhoneBatteryMonitor
+import pl.thelpy.core.data.notifications.InstallDateSource
+import pl.thelpy.core.data.notifications.PackageInstallDateSource
+import pl.thelpy.core.data.repository.ArousalTestFileEraser
+import pl.thelpy.core.data.repository.ArousalTestRepository
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.DefaultHelplineRepository
 import pl.thelpy.core.data.repository.DefaultSessionRepository
 import pl.thelpy.core.data.repository.DefaultSettingsRepository
 import pl.thelpy.core.data.repository.DefaultWatchRepository
 import pl.thelpy.core.data.repository.HelplineRepository
+import pl.thelpy.core.data.repository.LocalArousalTestRepository
 import pl.thelpy.core.data.repository.LocalDataEraser
 import pl.thelpy.core.data.repository.LocalMomentRepository
 import pl.thelpy.core.data.repository.LocalNotesRepository
@@ -25,6 +33,7 @@ import pl.thelpy.core.data.repository.OfflineFirstConfigRepository
 import pl.thelpy.core.data.repository.OfflineFirstTaskRepository
 import pl.thelpy.core.data.repository.OutboxSentDataRepository
 import pl.thelpy.core.data.repository.RatingRepository
+import pl.thelpy.core.data.repository.RawWatchFileStore
 import pl.thelpy.core.data.repository.SensorRepository
 import pl.thelpy.core.data.repository.SentDataRepository
 import pl.thelpy.core.data.repository.SessionAuthTokenStore
@@ -40,6 +49,7 @@ import pl.thelpy.core.network.auth.AuthTokenStore
 import pl.thelpy.core.sensing.NaiveStressDetector
 import pl.thelpy.core.sensing.SignalPipeline
 import pl.thelpy.core.sensing.StressDetector
+import pl.thelpy.core.sensors.RawFileSink
 import pl.thelpy.core.sensors.SensorBatchSink
 import pl.thelpy.core.sensors.SensorDataSource
 import java.time.Clock
@@ -96,8 +106,27 @@ internal interface DataBindingsModule {
     @Binds
     fun sensorBatchSink(impl: LocalSensorRepository): SensorBatchSink
 
+    /** Arousal test: raw watch files received over a channel (debug builds only, see `RawWatchFileStore`). */
+    @Binds
+    fun rawFileSink(impl: RawWatchFileStore): RawFileSink
+
     @Binds
     fun sentDataRepository(impl: OutboxSentDataRepository): SentDataRepository
+
+    /** Arousal field test: survey rows, prompts, battery log and raw-file retention (debug builds only). */
+    @Binds
+    fun arousalTestRepository(impl: LocalArousalTestRepository): ArousalTestRepository
+
+    @Binds
+    fun installDateSource(impl: PackageInstallDateSource): InstallDateSource
+
+    @Binds
+    fun phoneBatteryMonitor(impl: PhoneBatteryLog): PhoneBatteryMonitor
+
+    /** Delete-all removes the arousal test's raw watch files from disk (rows go with the database). */
+    @Binds
+    @IntoSet
+    fun arousalTestFileEraser(impl: ArousalTestFileEraser): LocalDataEraser
 
     @Binds
     fun watchRepository(impl: DefaultWatchRepository): WatchRepository

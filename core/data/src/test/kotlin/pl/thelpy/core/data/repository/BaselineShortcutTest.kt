@@ -1,5 +1,6 @@
 package pl.thelpy.core.data.repository
 
+import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -8,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.data.DataTest
+import pl.thelpy.core.data.battery.PhoneBatteryLog
 import pl.thelpy.core.data.sensing.DetectionRequester
 import pl.thelpy.core.data.sync.SyncRequester
 import pl.thelpy.core.database.model.SensorWindowEntity
@@ -16,6 +18,7 @@ import pl.thelpy.core.model.Consents
 import pl.thelpy.core.model.LearningPeriod
 import pl.thelpy.core.sensing.NaiveStressDetector
 import pl.thelpy.core.sensing.SignalPipeline
+import pl.thelpy.core.testing.fakes.repository.FakeArousalTestRepository
 import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
 import pl.thelpy.core.testing.fakes.repository.TestData
@@ -37,7 +40,24 @@ class BaselineShortcutTest : DataTest() {
                 SyncRequester {},
                 clock,
             )
-        LocalSensorRepository(db, SignalPipeline(), moments, DetectionRequester { _, _ -> }, settings, clock, io)
+        LocalSensorRepository(
+            db,
+            SignalPipeline(),
+            moments,
+            DetectionRequester {
+                _,
+                _,
+                ->
+            },
+            settings,
+            PhoneBatteryLog(
+                ApplicationProvider.getApplicationContext(),
+                FakeArousalTestRepository(enabled = false),
+                io,
+            ),
+            clock,
+            io,
+        )
     }
     private val learningPeriod by lazy { DefaultLearningPeriodRepository(db, settings, config, clock) }
     private val shortcut by lazy { DefaultBaselineShortcut(sensors, settings, config, NaiveStressDetector(), clock) }

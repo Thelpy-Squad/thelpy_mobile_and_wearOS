@@ -13,12 +13,17 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import pl.thelpy.core.model.MomentMarkEvent
+import pl.thelpy.core.model.RawFileAck
 import pl.thelpy.core.model.SensorBatch
 import pl.thelpy.core.model.SensorBatchAck
 import pl.thelpy.core.model.WatchConnection
 import pl.thelpy.core.model.WatchPaths
+import pl.thelpy.core.sensors.RawFileSink
 import pl.thelpy.core.sensors.SensorBatchSink
 import pl.thelpy.core.sensors.SensorDataSource
+import java.io.InputStream
+import java.time.Instant
+import java.util.UUID
 
 /**
  * Watch data from the Galaxy Watch over the Wearable Data Layer (SPEC §10.1–10.2). Bound as [SensorDataSource] only in
@@ -36,9 +41,13 @@ import pl.thelpy.core.sensors.SensorDataSource
  * [batches] and [marks] replay nothing and emit what was already handed to the sink (informational, e.g. to trigger
  * detection); collectors must not ingest them again (it would be a harmless no-op). [connection] is
  * [WatchConnection.Connected] while a watch with the Thelpy watch app ([WatchPaths.CAP_WATCH]) is reachable.
+ *
+ * Arousal test: raw per-minute files arrive over channels and go through [onRawChannel], with the same
+ * acknowledgement rule on [WatchPaths.ACK_RAW].
  */
 public class WearSensorSource internal constructor(
     private val sink: SensorBatchSink,
+    private val rawSink: RawFileSink,
     private val messenger: WatchMessenger,
     nodes: WatchNodes,
     scope: CoroutineScope,
@@ -71,6 +80,56 @@ public class WearSensorSource internal constructor(
             WatchPaths.MOMENT_MARK -> onMark(payload)
             else -> MessageOutcome.IGNORED
         }
+
+    /**
+     * Arousal test: handles one raw watch file streamed over a channel, path `<RAW_FILE_PREFIX><fileId>/<ms>`. The
+     * file is acknowledged on [WatchPaths.ACK_RAW] only when the sink reports it stored. [input] is closed here when
+     * the path is malformed; the caller closes it otherwise. Never throws (except cancellation).
+     */
+    internal suspend fun onRawChannel(
+        sourceNodeId: String,
+        path: String,
+        input: InputStream,
+    ): MessageOutcome {
+        val name = parseRawPath(path)
+        return when {
+            name == null -> {
+                runCatching { input.close() }
+                MessageOutcome.MALFORMED
+            }
+
+            !rawSink.accepts -> {
+                MessageOutcome.IGNORED
+            }
+
+            guarded { rawSink.storeRawFile(name.fileId, name.windowStart, sourceNodeId, input) } != true -> {
+                MessageOutcome.NOT_STORED
+            }
+
+            else -> {
+                acknowledgeRaw(sourceNodeId, name.fileId)
+            }
+        }
+    }
+
+    private suspend fun acknowledgeRaw(
+        sourceNodeId: String,
+        fileId: UUID,
+    ): MessageOutcome {
+        val ack = WatchMessageCodec.encodeRawAck(RawFileAck(fileId))
+        // A lost ack only makes the watch resend the file, which is stored once (idempotent by fileId).
+        val acked = guarded { messenger.send(sourceNodeId, WatchPaths.ACK_RAW, ack) } != null
+        return if (acked) MessageOutcome.STORED_AND_ACKED else MessageOutcome.STORED_ACK_FAILED
+    }
+
+    /** The file id and window start of a raw channel path; `null` when the path is malformed. */
+    private fun parseRawPath(path: String): RawFileName? {
+        val parts = path.removePrefix(WatchPaths.RAW_FILE_PREFIX).split('/')
+        val fileId = parts.firstOrNull()?.let(::canonicalUuid)
+        val windowStart = parts.getOrNull(1)?.toLongOrNull()?.let(::epochMillisOrNull)
+        val wellFormed = path.startsWith(WatchPaths.RAW_FILE_PREFIX) && parts.size == 2
+        return if (wellFormed && fileId != null && windowStart != null) RawFileName(fileId, windowStart) else null
+    }
 
     private suspend fun onBatch(
         sourceNodeId: String,
@@ -136,6 +195,18 @@ public class WearSensorSource internal constructor(
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
+
+/** A raw watch file's name in a channel path: the file id and the start of its watch minute. */
+private data class RawFileName(
+    val fileId: UUID,
+    val windowStart: Instant,
+)
+
+/** Only the canonical lower-case form the watch writes; anything else is malformed. */
+private fun canonicalUuid(text: String): UUID? =
+    runCatching { UUID.fromString(text) }.getOrNull()?.takeIf { it.toString() == text }
+
+private fun epochMillisOrNull(millis: Long): Instant? = runCatching { Instant.ofEpochMilli(millis) }.getOrNull()
 
 /** What [WearSensorSource.onMessage] did with a message (for tests and debugging). */
 internal enum class MessageOutcome {

@@ -12,6 +12,7 @@ import pl.thelpy.core.common.DefaultDispatcher
 import pl.thelpy.core.common.TaskDayStatus
 import pl.thelpy.core.common.statusOn
 import pl.thelpy.core.common.today
+import pl.thelpy.core.data.repository.ArousalTestRepository
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.LocalDataEraser
 import pl.thelpy.core.data.repository.RatingRepository
@@ -40,7 +41,8 @@ public interface Reminders {
 /**
  * Implements [Reminders] for the app and [ReminderCoordinator] for the receivers of `:core:notifications`. One inexact
  * alarm points at the next reminder of today or tomorrow ([planReminders]); when it fires, every reminder due since the
- * last alarm (at most [MAX_LATE] back) is shown — the rating one only if today has no rating yet.
+ * last alarm (at most [MAX_LATE] back) is shown — the rating one only if today has no rating yet. With the arousal test
+ * on, the random survey prompts are reminders too, shown with their survey row ([ArousalTestRepository]).
  */
 @Singleton
 @Suppress("LongParameterList") // Every input of the plan, the two outputs (notifier, alarm), clock and dispatcher.
@@ -51,6 +53,8 @@ public class DefaultReminders
         private val configRepository: ConfigRepository,
         private val taskRepository: TaskRepository,
         private val ratingRepository: RatingRepository,
+        private val arousalTest: ArousalTestRepository,
+        private val installDates: InstallDateSource,
         private val notifier: ThelpyNotifier,
         private val alarm: ReminderAlarm,
         private val clock: Clock,
@@ -77,8 +81,12 @@ public class DefaultReminders
             val today = clock.today()
             val earliest = now.minus(MAX_LATE)
             val from = alarm.lastHandled?.takeIf { it.isAfter(earliest) } ?: earliest
-            planReminders(inputs, listOf(today))
-                .filter { it.at.isAfter(from) && !it.at.isAfter(now) }
+            val due = planReminders(inputs, listOf(today)).filter { it.at.isAfter(from) && !it.at.isAfter(now) }
+            // One survey notification has one id, so of two prompts due at once only the later one can be seen. The
+            // earlier one is skipped: no row, as it was never shown.
+            val latestSurvey = due.filterIsInstance<PlannedReminder.RandomSurvey>().maxByOrNull { it.at }
+            due
+                .filter { it !is PlannedReminder.RandomSurvey || it == latestSurvey }
                 .forEach { reminder ->
                     when (reminder) {
                         is PlannedReminder.Rating -> {
@@ -87,6 +95,10 @@ public class DefaultReminders
 
                         is PlannedReminder.Task -> {
                             notifier.showTaskReminder(reminder.taskId, reminder.title)
+                        }
+
+                        is PlannedReminder.RandomSurvey -> {
+                            notifier.showSurveyPrompt(arousalTest.onRandomPrompted(reminder.id, reminder.at))
                         }
                     }
                 }
@@ -106,7 +118,17 @@ public class DefaultReminders
                 configRepository.config,
                 taskRepository.tasks,
                 taskRepository.observeCompletions(today.minusDays(COMPLETION_LOOKBACK_DAYS), today.plusDays(1)),
-            ) { settings, config, tasks, completions -> ReminderInputs(settings, config, tasks, completions) }
+            ) { settings, config, tasks, completions ->
+                val arousalTestEnabled = arousalTest.enabled
+                ReminderInputs(
+                    settings = settings,
+                    config = config,
+                    tasks = tasks,
+                    completions = completions,
+                    arousalTestEnabled = arousalTestEnabled,
+                    installDate = if (arousalTestEnabled) installDates.firstInstallDate() else null,
+                )
+            }
         }
 
         private fun schedule(inputs: ReminderInputs) {

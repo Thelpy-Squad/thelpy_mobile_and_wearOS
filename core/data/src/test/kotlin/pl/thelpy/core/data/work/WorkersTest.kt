@@ -13,8 +13,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.thelpy.core.data.DataTest
 import pl.thelpy.core.data.Fixtures
+import pl.thelpy.core.data.battery.PhoneBatteryLog
 import pl.thelpy.core.data.json
 import pl.thelpy.core.data.problem
+import pl.thelpy.core.data.repository.LocalArousalTestRepository
 import pl.thelpy.core.data.repository.LocalMomentRepository
 import pl.thelpy.core.data.repository.LocalSensorRepository
 import pl.thelpy.core.data.repository.OfflineFirstConfigRepository
@@ -36,6 +38,7 @@ import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.sensing.SignalPipeline
 import pl.thelpy.core.testing.fakes.FakeSessionStore
 import pl.thelpy.core.testing.fakes.FakeSettingsStore
+import pl.thelpy.core.testing.fakes.repository.FakeArousalTestRepository
 import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
 import java.time.Duration
 import java.time.Instant
@@ -63,6 +66,11 @@ class WorkersTest : DataTest() {
                 ->
             },
             FakeSettingsRepository(),
+            PhoneBatteryLog(
+                ApplicationProvider.getApplicationContext(),
+                FakeArousalTestRepository(enabled = false),
+                io,
+            ),
             clock,
             io,
         )
@@ -97,7 +105,13 @@ class WorkersTest : DataTest() {
                     }
 
                     RetentionWorker::class.java.name -> {
-                        RetentionWorker(appContext, workerParameters, sensors, clock)
+                        RetentionWorker(
+                            appContext,
+                            workerParameters,
+                            sensors,
+                            LocalArousalTestRepository(context, db, false, clock, io),
+                            clock,
+                        )
                     }
 
                     else -> {

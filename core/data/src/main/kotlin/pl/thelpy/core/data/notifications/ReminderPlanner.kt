@@ -5,6 +5,7 @@ import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.statusOn
 import pl.thelpy.core.model.AppSettings
 import pl.thelpy.core.model.HomeworkTask
+import pl.thelpy.core.model.MomentPromptSettings
 import pl.thelpy.core.model.PatientConfig
 import pl.thelpy.core.model.TaskCompletion
 import pl.thelpy.core.model.TherapyStatus
@@ -25,6 +26,12 @@ internal sealed interface PlannedReminder {
         val taskId: String,
         val title: String,
     ) : PlannedReminder
+
+    /** Arousal field test: a random survey prompt, row [id] (`random-<date>-<index>`). */
+    data class RandomSurvey(
+        override val at: Instant,
+        val id: String,
+    ) : PlannedReminder
 }
 
 /** Everything the plan depends on (all local; nothing is sent anywhere). */
@@ -33,6 +40,10 @@ internal data class ReminderInputs(
     val config: PatientConfig?,
     val tasks: List<HomeworkTask>,
     val completions: List<TaskCompletion>,
+    /** Arousal field test on: random survey prompts are planned. */
+    val arousalTestEnabled: Boolean = false,
+    /** Warsaw date of the phone app's first install: day 0 of the random survey plan; `null` = unknown. */
+    val installDate: LocalDate? = null,
 )
 
 /**
@@ -74,6 +85,20 @@ internal fun planReminders(
                 } else {
                     emptyList()
                 }
-            rating + tasks
+            rating + tasks + randomSurveys(inputs, config, date)
         }.sortedBy { it.at }
+}
+
+/** Arousal field test: the random prompts of [date] (see [RandomSurveyPlanner]); none when the test is off. */
+private fun randomSurveys(
+    inputs: ReminderInputs,
+    config: PatientConfig,
+    date: LocalDate,
+): List<PlannedReminder> {
+    val installDate = inputs.installDate
+    if (!inputs.arousalTestEnabled || installDate == null) return emptyList()
+    val quiet = MomentPromptSettings.resolve(inputs.settings, config.momentDefaults)
+    return RandomSurveyPlanner
+        .plan(date, installDate, quiet, RandomSurveyPlanner.SEED)
+        .map { PlannedReminder.RandomSurvey(it.at, it.id) }
 }

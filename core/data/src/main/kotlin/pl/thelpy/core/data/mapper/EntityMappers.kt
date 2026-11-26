@@ -12,12 +12,16 @@ import pl.thelpy.core.database.model.MotionSampleEntity
 import pl.thelpy.core.database.model.NoteCycleEntity
 import pl.thelpy.core.database.model.NoteItemEntity
 import pl.thelpy.core.database.model.NoteSectionEntity
+import pl.thelpy.core.database.model.PhoneBatterySampleEntity
 import pl.thelpy.core.database.model.RatingWithFeelings
+import pl.thelpy.core.database.model.RawWatchFileEntity
 import pl.thelpy.core.database.model.SensorWindowEntity
 import pl.thelpy.core.database.model.ShareMode
+import pl.thelpy.core.database.model.SurveyResponseEntity
 import pl.thelpy.core.database.model.TaskCompletionEntity
 import pl.thelpy.core.database.model.TaskEntity
 import pl.thelpy.core.model.Baseline
+import pl.thelpy.core.model.BatterySample
 import pl.thelpy.core.model.EdaSample
 import pl.thelpy.core.model.HomeworkTask
 import pl.thelpy.core.model.IbiSample
@@ -29,7 +33,9 @@ import pl.thelpy.core.model.NoteItem
 import pl.thelpy.core.model.NoteSectionText
 import pl.thelpy.core.model.NoteShareMode
 import pl.thelpy.core.model.Rating
+import pl.thelpy.core.model.RawWatchFile
 import pl.thelpy.core.model.SensorWindow
+import pl.thelpy.core.model.SurveyResponse
 import pl.thelpy.core.model.TaskCompletion
 import java.time.Instant
 
@@ -180,4 +186,30 @@ internal fun BaselineEntity.toModel(): Baseline =
         hrMedian = hrMedian,
         hrMad = hrMad,
         daysOfData = daysOfData,
+    )
+
+internal fun SurveyResponseEntity.toModel(): SurveyResponse =
+    SurveyResponse(
+        id = id,
+        trigger = trigger,
+        momentId = momentId,
+        scheduledAt = scheduledAt,
+        promptedAt = promptedAt,
+        answeredAt = answeredAt,
+        updatedAt = updatedAt,
+        arousal = arousal,
+        valence = valence,
+    )
+
+internal fun PhoneBatterySampleEntity.toModel(): BatterySample =
+    BatterySample(ts = ts, level = level, charging = charging)
+
+internal fun RawWatchFileEntity.toModel(): RawWatchFile =
+    RawWatchFile(
+        fileId = fileId,
+        windowStart = windowStart,
+        receivedAt = receivedAt,
+        sourceNode = sourceNode,
+        bytes = bytes,
+        path = path,
     )

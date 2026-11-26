@@ -2,6 +2,7 @@ package pl.thelpy.core.sensors.wear
 
 import kotlinx.serialization.SerializationException
 import pl.thelpy.core.model.MomentMarkEvent
+import pl.thelpy.core.model.RawFileAck
 import pl.thelpy.core.model.SensorBatch
 import pl.thelpy.core.model.SensorBatchAck
 import pl.thelpy.core.model.ThelpyWireJson
@@ -36,6 +37,10 @@ internal object WatchMessageCodec {
 
     fun encodeAck(ack: SensorBatchAck): ByteArray =
         ThelpyWireJson.encodeToString(SensorBatchAck.serializer(), ack).encodeToByteArray()
+
+    /** Arousal test: acknowledgement of a raw watch file, `{"fileId":"…"}`, sent on `WatchPaths.ACK_RAW`. */
+    fun encodeRawAck(ack: RawFileAck): ByteArray =
+        ThelpyWireJson.encodeToString(RawFileAck.serializer(), ack).encodeToByteArray()
 
     /** Encodes a batch exactly as the watch sends it (tests, simulator tools). */
     fun encodeBatch(batch: SensorBatch): ByteArray =

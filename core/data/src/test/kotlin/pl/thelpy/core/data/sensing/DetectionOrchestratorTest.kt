@@ -47,6 +47,7 @@ import pl.thelpy.core.model.WidgetType
 import pl.thelpy.core.notifications.ThelpyNotifier
 import pl.thelpy.core.sensing.SignalPipeline
 import pl.thelpy.core.sensing.StressDetector
+import pl.thelpy.core.testing.fakes.repository.FakeArousalTestRepository
 import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeLearningPeriodRepository
 import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
@@ -69,6 +70,7 @@ class DetectionOrchestratorTest : DataTest() {
     private val settings =
         FakeSettingsRepository(AppSettings(consents = Consents(notifications = true, sensorData = true)))
     private val config = FakeConfigRepository(TestData.config)
+    private val arousal = FakeArousalTestRepository()
     private val learning =
         FakeLearningPeriodRepository(LearningPeriod.Completed(monday.minusDays(14), monday.minusDays(7)))
     private val moments by lazy {
@@ -82,6 +84,7 @@ class DetectionOrchestratorTest : DataTest() {
             settings,
             config,
             ThelpyNotifier(app),
+            arousal,
             clock,
         )
     }
@@ -235,6 +238,26 @@ class DetectionOrchestratorTest : DataTest() {
 
             assertEquals(SilentReason.QUIET_HOURS, silentReason(episodeAt(at(13, 30))))
             assertTrue(episodeAt(at(22, 30)).single() is DetectionOutcome.Prompted)
+        }
+
+    @Test
+    fun onlyAPromptedMoment_isRecordedAsAnAlertPrompt() =
+        runTest {
+            episodeAt(at(14, 32))
+            assertEquals(
+                listOf(
+                    moments.moments
+                        .first()
+                        .single()
+                        .id,
+                ),
+                arousal.alertPrompts,
+            )
+
+            // Saved silently ("only record"): no notification, so no ALERT prompt either.
+            settings.update { it.copy(onlyRecordMode = true) }
+            episodeAt(at(16, 0))
+            assertEquals(1, arousal.alertPrompts.size)
         }
 
     @Test

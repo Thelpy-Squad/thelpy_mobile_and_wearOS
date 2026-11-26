@@ -19,6 +19,7 @@ import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.data.DataTest
+import pl.thelpy.core.data.battery.PhoneBatteryLog
 import pl.thelpy.core.data.repository.LocalMomentRepository
 import pl.thelpy.core.data.repository.LocalSensorRepository
 import pl.thelpy.core.data.sync.SyncRequester
@@ -36,6 +37,7 @@ import pl.thelpy.core.notifications.ThelpyNotifier
 import pl.thelpy.core.sensing.NaiveStressDetector
 import pl.thelpy.core.sensing.SignalPipeline
 import pl.thelpy.core.sensing.StressDetector
+import pl.thelpy.core.testing.fakes.repository.FakeArousalTestRepository
 import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeLearningPeriodRepository
 import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
@@ -79,6 +81,7 @@ class BurstAndBacklogTest : DataTest() {
             settings,
             FakeConfigRepository(TestData.config),
             ThelpyNotifier(app),
+            FakeArousalTestRepository(enabled = false),
             clock,
         )
     }
@@ -96,6 +99,11 @@ class BurstAndBacklogTest : DataTest() {
                 queued += DetectionWorker.input(range, pending.add(range))
             },
             settings,
+            PhoneBatteryLog(
+                ApplicationProvider.getApplicationContext(),
+                FakeArousalTestRepository(enabled = false),
+                io,
+            ),
             clock,
             io,
         )

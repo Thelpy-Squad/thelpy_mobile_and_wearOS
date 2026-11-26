@@ -1,13 +1,17 @@
 package pl.thelpy.core.sensors.wear
 
+import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.MessageEvent
+import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import dagger.hilt.EntryPoints
 import kotlinx.coroutines.runBlocking
+import pl.thelpy.core.model.WatchPaths
 
 /**
  * Receives the watch messages (SPEC §10.1) and hands them to [WearSensorSource]. Declared only in the manifest of
- * `:app/src/remote`: `exported="true"`, intent filter action `com.google.android.gms.wearable.MESSAGE_RECEIVED` with
+ * `:app/src/realWatch`: `exported="true"`, intent filter actions `com.google.android.gms.wearable.MESSAGE_RECEIVED` and
+ * (arousal test raw files) `com.google.android.gms.wearable.CHANNEL_EVENT`, with
  * `<data android:scheme="wear" android:host="*" android:pathPrefix="/thelpy" />` (SPEC §10.1, §12).
  *
  * Not an `@AndroidEntryPoint`: that would be aggregated into every Hilt component with this module on its classpath
@@ -28,6 +32,26 @@ public class WearSensorListenerService : WearableListenerService() {
         val path = messageEvent.path
         val payload = messageEvent.data
         runBlocking { source.onMessage(nodeId, path, payload) }
+    }
+
+    /**
+     * Arousal test: a raw watch file arrives as a channel on [WatchPaths.RAW_FILE_PREFIX]; other channels are ignored.
+     * Blocks like [onMessageReceived] until the file is stored and acknowledged, then closes stream and channel.
+     */
+    override fun onChannelOpened(channel: ChannelClient.Channel) {
+        if (!channel.path.startsWith(WatchPaths.RAW_FILE_PREFIX)) return
+        val channelClient = Wearable.getChannelClient(this)
+        runBlocking {
+            val input = runCatching { channelClient.getInputStream(channel).await() }.getOrNull()
+            if (input != null) {
+                try {
+                    source.onRawChannel(channel.nodeId, channel.path, input)
+                } finally {
+                    runCatching { input.close() }
+                }
+            }
+            runCatching { channelClient.close(channel).await() }
+        }
     }
 }
 

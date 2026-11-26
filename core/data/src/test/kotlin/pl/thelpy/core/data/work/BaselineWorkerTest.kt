@@ -16,6 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.data.DataTest
+import pl.thelpy.core.data.battery.PhoneBatteryLog
 import pl.thelpy.core.data.repository.DefaultLearningPeriodRepository
 import pl.thelpy.core.data.repository.LearningPeriodRepository
 import pl.thelpy.core.data.repository.LocalMomentRepository
@@ -29,6 +30,7 @@ import pl.thelpy.core.model.Consents
 import pl.thelpy.core.model.LearningPeriod
 import pl.thelpy.core.sensing.NaiveStressDetector
 import pl.thelpy.core.sensing.SignalPipeline
+import pl.thelpy.core.testing.fakes.repository.FakeArousalTestRepository
 import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
 import pl.thelpy.core.testing.fakes.repository.TestData
@@ -50,7 +52,24 @@ class BaselineWorkerTest : DataTest() {
                 SyncRequester {},
                 clock,
             )
-        LocalSensorRepository(db, SignalPipeline(), moments, DetectionRequester { _, _ -> }, settings, clock, io)
+        LocalSensorRepository(
+            db,
+            SignalPipeline(),
+            moments,
+            DetectionRequester {
+                _,
+                _,
+                ->
+            },
+            settings,
+            PhoneBatteryLog(
+                ApplicationProvider.getApplicationContext(),
+                FakeArousalTestRepository(enabled = false),
+                io,
+            ),
+            clock,
+            io,
+        )
     }
     private val learningPeriod by lazy { DefaultLearningPeriodRepository(db, settings, config, clock) }
     private val updater by lazy { BaselineUpdater(learningPeriod, sensors, NaiveStressDetector(), clock) }

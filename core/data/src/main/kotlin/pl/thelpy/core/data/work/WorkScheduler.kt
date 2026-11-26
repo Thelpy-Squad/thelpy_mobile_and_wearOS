@@ -8,6 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import pl.thelpy.core.data.repository.ArousalTestRepository
 import pl.thelpy.core.data.repository.LocalDataEraser
 import pl.thelpy.core.data.sync.SyncRequester
 import java.time.Duration
@@ -34,6 +35,7 @@ internal class WorkManagerScheduler
     @Inject
     constructor(
         private val workManager: WorkManager,
+        private val arousalTest: ArousalTestRepository,
     ) : WorkScheduler,
         SyncRequester,
         LocalDataEraser {
@@ -56,6 +58,15 @@ internal class WorkManagerScheduler
                     .addTag(WorkNames.TAG)
                     .build(),
             )
+            if (arousalTest.enabled) {
+                workManager.enqueueUniquePeriodicWork(
+                    WorkNames.BATTERY_LOG_PERIODIC,
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    PeriodicWorkRequestBuilder<BatteryLogWorker>(BATTERY_LOG_INTERVAL)
+                        .addTag(WorkNames.TAG)
+                        .build(),
+                )
+            }
             // Nightly in practice (device idle): learning period end and baseline (T-066). Local only, no network.
             workManager.enqueueUniquePeriodicWork(
                 WorkNames.BASELINE_PERIODIC,
@@ -104,6 +115,7 @@ internal class WorkManagerScheduler
             val RETENTION_INTERVAL: Duration = Duration.ofHours(24)
             val BASELINE_INTERVAL: Duration = Duration.ofHours(24)
             val BACKOFF_DELAY: Duration = Duration.ofSeconds(30)
+            val BATTERY_LOG_INTERVAL: Duration = Duration.ofMinutes(15)
         }
     }
 
@@ -116,4 +128,5 @@ public object WorkNames {
     public const val RETENTION_PERIODIC: String = "retention-periodic"
     public const val BASELINE_PERIODIC: String = "baseline-periodic"
     public const val DETECTION: String = "detection"
+    public const val BATTERY_LOG_PERIODIC: String = "battery-log-periodic"
 }

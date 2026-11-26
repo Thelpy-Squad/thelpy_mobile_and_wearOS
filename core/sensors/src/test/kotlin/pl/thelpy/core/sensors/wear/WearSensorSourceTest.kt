@@ -11,11 +11,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.thelpy.core.model.IbiSample
 import pl.thelpy.core.model.MomentMarkEvent
+import pl.thelpy.core.model.RawFileAck
 import pl.thelpy.core.model.SensorBatch
 import pl.thelpy.core.model.WatchConnection
 import pl.thelpy.core.model.WatchPaths
+import pl.thelpy.core.sensors.RawFileSink
 import pl.thelpy.core.sensors.SensorBatchSink
+import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.io.InputStream
 import java.time.Instant
 import java.util.UUID
 
@@ -68,11 +72,50 @@ class WearSensorSourceTest {
         override fun observeReachable(): Flow<List<WatchNode>> = flow
     }
 
+    /** Arousal test: records each stored file with its content, like `RawWatchFileStore` (by file id). */
+    private class FakeRawSink : RawFileSink {
+        data class Stored(
+            val fileId: UUID,
+            val windowStart: Instant,
+            val sourceNode: String,
+            val content: String,
+        )
+
+        val stored = mutableListOf<Stored>()
+        val calls = mutableListOf<UUID>()
+        override var accepts = true
+        var stores = true
+        var failure: Exception? = null
+
+        override suspend fun storeRawFile(
+            fileId: UUID,
+            windowStart: Instant,
+            sourceNode: String,
+            input: InputStream,
+        ): Boolean {
+            calls += fileId
+            failure?.let { throw it }
+            if (!stores) return false
+            stored += Stored(fileId, windowStart, sourceNode, input.readBytes().decodeToString())
+            return true
+        }
+    }
+
+    /** An in-memory stream that remembers whether the source closed it. */
+    private class TrackingInput : ByteArrayInputStream(ByteArray(0)) {
+        var closed = false
+
+        override fun close() {
+            closed = true
+        }
+    }
+
     private val sink = FakeSink()
+    private val rawSink = FakeRawSink()
     private val messenger = FakeMessenger()
 
     private fun TestScope.source(nodes: WatchNodes = FakeNodes()): WearSensorSource =
-        WearSensorSource(sink, messenger, nodes, backgroundScope)
+        WearSensorSource(sink, rawSink, messenger, nodes, backgroundScope)
 
     private val batchId = UUID.fromString("5f0c2a8e-4d1b-4b7a-9a52-2f7f3c1e9b10")
     private val batch =
@@ -86,6 +129,11 @@ class WearSensorSourceTest {
         )
     private val batchPayload = WatchMessageCodec.encodeBatch(batch)
     private val ackPayload = """{"batchId":"$batchId"}"""
+
+    private val rawFileId = UUID.fromString("0f6c1a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b")
+    private val rawWindowStart = Instant.parse("2026-03-02T08:00:00Z")
+    private val rawPath = "${WatchPaths.RAW_FILE_PREFIX}$rawFileId/${rawWindowStart.toEpochMilli()}"
+    private val rawAckPayload = """{"fileId":"$rawFileId"}"""
 
     @Test
     fun storedBatchIsAcknowledgedToTheSendingNode() =
@@ -230,5 +278,95 @@ class WearSensorSourceTest {
                 assertEquals(WatchConnection.Disconnected, awaitItem())
                 expectNoEvents()
             }
+        }
+
+    @Test
+    fun rawFileIsStoredAndAcknowledgedOnTheRawAckPath() =
+        runTest {
+            val source = source()
+
+            assertEquals(
+                MessageOutcome.STORED_AND_ACKED,
+                source.onRawChannel("node-a", rawPath, ByteArrayInputStream("ppgr,1\n".encodeToByteArray())),
+            )
+
+            assertEquals(
+                listOf(FakeRawSink.Stored(rawFileId, rawWindowStart, "node-a", "ppgr,1\n")),
+                rawSink.stored,
+            )
+            assertEquals(listOf(FakeMessenger.Sent("node-a", WatchPaths.ACK_RAW, rawAckPayload)), messenger.sent)
+        }
+
+    @Test
+    fun rawPathsAndAckPayloadAreTheContractValues() {
+        assertEquals("/thelpy/raw/", WatchPaths.RAW_FILE_PREFIX)
+        assertEquals("/thelpy/ack-raw", WatchPaths.ACK_RAW)
+        assertEquals(
+            """{"fileId":"0f6c1a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b"}""",
+            WatchMessageCodec.encodeRawAck(RawFileAck(rawFileId)).decodeToString(),
+        )
+    }
+
+    @Test
+    fun rawFileTheSinkCouldNotStoreIsNotAcknowledged() =
+        runTest {
+            val source = source()
+            rawSink.stores = false
+
+            assertEquals(MessageOutcome.NOT_STORED, source.onRawChannel("node-a", rawPath, TrackingInput()))
+
+            rawSink.stores = true
+            rawSink.failure = IOException("disk full")
+            assertEquals(MessageOutcome.NOT_STORED, source.onRawChannel("node-a", rawPath, TrackingInput()))
+
+            assertEquals(emptyList<FakeRawSink.Stored>(), rawSink.stored)
+            assertEquals(emptyList<FakeMessenger.Sent>(), messenger.sent)
+        }
+
+    @Test
+    fun failedRawAckKeepsTheStoredFile() =
+        runTest {
+            val source = source()
+            messenger.fails = true
+
+            assertEquals(
+                MessageOutcome.STORED_ACK_FAILED,
+                source.onRawChannel("node-a", rawPath, TrackingInput()),
+            )
+            assertEquals(listOf(rawFileId), rawSink.stored.map { it.fileId })
+        }
+
+    @Test
+    fun malformedRawPathClosesTheStreamWithoutAck() =
+        runTest {
+            val source = source()
+            val minute = rawWindowStart.toEpochMilli()
+            listOf(
+                "${WatchPaths.RAW_FILE_PREFIX}not-a-uuid/$minute",
+                "${WatchPaths.RAW_FILE_PREFIX}${rawFileId.toString().uppercase()}/$minute",
+                "${WatchPaths.RAW_FILE_PREFIX}$rawFileId/abc",
+                "${WatchPaths.RAW_FILE_PREFIX}$rawFileId",
+                "${WatchPaths.RAW_FILE_PREFIX}$rawFileId/$minute/extra",
+                "/thelpy/raw-other/$rawFileId/$minute",
+            ).forEach { path ->
+                val input = TrackingInput()
+                assertEquals(MessageOutcome.MALFORMED, source.onRawChannel("node-a", path, input))
+                assertTrue(input.closed)
+            }
+
+            assertEquals(emptyList<UUID>(), rawSink.calls)
+            assertEquals(emptyList<FakeMessenger.Sent>(), messenger.sent)
+        }
+
+    @Test
+    fun rawChannelsAreIgnoredWhileTheArousalTestIsOff() =
+        runTest {
+            val source = source()
+            rawSink.accepts = false
+
+            assertEquals(MessageOutcome.IGNORED, source.onRawChannel("node-a", rawPath, TrackingInput()))
+
+            assertEquals(emptyList<UUID>(), rawSink.calls)
+            assertEquals(emptyList<FakeMessenger.Sent>(), messenger.sent)
         }
 }
