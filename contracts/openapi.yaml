@@ -36,6 +36,8 @@ tags:
     description: Public list of crisis helplines.
   - name: patient
     description: Patient account.
+  - name: events
+    description: Live change notifications for the patient app (Server-Sent Events).
 paths:
   /patient/link:
     post:
@@ -380,6 +382,32 @@ paths:
                   sortOrder: 1
         default:
           $ref: '#/components/responses/UnexpectedError'
+  /patient/events:
+    get:
+      tags: [events]
+      operationId: streamPatientEvents
+      summary: Live change notifications (Server-Sent Events).
+      description: |
+        A long-lived `text/event-stream`. Each event has `event: <PatientEventType>` and a JSON `PatientEventPayload`
+        as `data`. `CONNECTED` comes first with the current config version; then `CONFIG_UPDATED`, `TASKS_UPDATED`,
+        `SESSIONS_UPDATED` when the therapist changes something, and `PATIENT_DELETED` (the server then closes the
+        stream). A `:ping` comment every 25 s keeps the connection alive. Events carry no patient content: the app
+        refetches the matching endpoint. The client reads the stream with OkHttp, not with the generated API (D-099).
+      responses:
+        '200':
+          description: The event stream.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              example: |
+                event:CONNECTED
+                data:{"type":"CONNECTED","patientId":"7f3e2d1c-0b9a-4c8d-9e7f-6a5b4c3d2e1f","configVersion":3,"occurredAt":"2026-03-02T09:00:00Z"}
+
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
   /patient:
     delete:
       tags: [patient]
@@ -400,7 +428,9 @@ components:
       bearerFormat: JWT
   responses:
     Unauthorized:
-      description: Missing, invalid or expired access token (`UNAUTHORIZED`). The client refreshes once and retries.
+      description: |
+        Missing, invalid or expired access token (`UNAUTHORIZED`): the client refreshes once and retries.
+        `PATIENT_DELETED`: the patient account no longer exists; the client ends the session without a refresh.
       content:
         application/problem+json:
           schema:
@@ -687,6 +717,27 @@ components:
         sortOrder:
           type: integer
           nullable: true
+    PatientEventType:
+      type: string
+      enum: [CONNECTED, CONFIG_UPDATED, TASKS_UPDATED, SESSIONS_UPDATED, PATIENT_DELETED]
+    PatientEventPayload:
+      type: object
+      required: [type]
+      description: The `data` of one `/patient/events` event. No patient content.
+      properties:
+        type:
+          $ref: '#/components/schemas/PatientEventType'
+        patientId:
+          type: string
+          format: uuid
+          nullable: true
+        configVersion:
+          type: integer
+          nullable: true
+        occurredAt:
+          type: string
+          nullable: true
+          description: ISO-8601 instant; informational only, so not parsed as a date-time.
     ProblemDetail:
       type: object
       required: [type, title, status, code]

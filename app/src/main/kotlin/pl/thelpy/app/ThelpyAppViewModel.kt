@@ -29,6 +29,9 @@ internal enum class AppSession {
 
     /** The server rejected the session: link screen P03 with an explanation (T-045). */
     EXPIRED,
+
+    /** The therapist deleted the account: P03 with its own explanation (D-099). */
+    ACCOUNT_DELETED,
 }
 
 internal sealed interface AppUiState {
@@ -54,6 +57,9 @@ internal enum class AppStart {
     /** Linked and onboarding completed: Dziś. */
     MAIN,
 }
+
+/** The server ended the session (expired or account deleted): P03 with an explanation. */
+internal fun AppSession.endedByServer(): Boolean = this == AppSession.EXPIRED || this == AppSession.ACCOUNT_DELETED
 
 internal fun AppUiState.Content.start(): AppStart =
     when {
@@ -108,4 +114,5 @@ private fun SessionState.toAppSession(): AppSession =
         SessionState.SignedOut -> AppSession.SIGNED_OUT
         is SessionState.Linked -> AppSession.LINKED
         SessionState.Expired -> AppSession.EXPIRED
+        SessionState.AccountDeleted -> AppSession.ACCOUNT_DELETED
     }

@@ -56,6 +56,9 @@ internal class OnboardingAccessibilityTest {
             "P03 connection error" to { Link(LinkUiState.Editing("K7M4QX", LinkError.Connection)) },
             "P03 rate limited" to { Link(LinkUiState.Editing("K7M4QX", LinkError.RateLimited)) },
             "P03 session expired" to { Link(LinkUiState.Editing(code = "", sessionExpired = true), back = false) },
+            "P03 account deleted" to {
+                Link(LinkUiState.Editing(code = "", sessionExpired = true), back = false, accountDeleted = true)
+            },
             "P04 scanning" to { QrScan(QrScanState.Scanning) },
             "P04 denied" to { QrScan(QrScanState.PermissionDenied) },
             "P05" to { Linked(linked) },
@@ -153,8 +156,15 @@ internal class OnboardingAccessibilityTest {
     private fun Link(
         state: LinkUiState,
         back: Boolean = true,
+        accountDeleted: Boolean = false,
     ) {
-        LinkScreen(state = state, onEvent = {}, onBack = if (back) ({}) else null, onScanQr = {})
+        LinkScreen(
+            state = state,
+            onEvent = {},
+            onBack = if (back) ({}) else null,
+            onScanQr = {},
+            accountDeleted = accountDeleted,
+        )
     }
 
     @Composable

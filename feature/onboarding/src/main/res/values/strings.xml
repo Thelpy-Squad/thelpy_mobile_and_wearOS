@@ -23,6 +23,8 @@
     <string name="onboarding_link_connect">Połącz</string>
     <!-- P03 after the server ended the session (T-045); "sesja" would be confused with the therapy session. -->
     <string name="onboarding_session_expired_title">Połączenie z terapeutą wygasło</string>
+    <string name="onboarding_account_deleted_title">Twoje konto w Thelpy zostało usunięte</string>
+    <string name="onboarding_account_deleted_body">Terapeuta usunął konto. Notatki, oceny i momenty zostały na tym telefonie. Jeśli chcesz dalej korzystać z aplikacji, poproś terapeutę o nowy kod i wpisz go poniżej.</string>
     <string name="onboarding_session_expired_body">Twoje notatki, oceny i momenty zostały na telefonie. Poproś terapeutę o nowy kod i wpisz go poniżej.</string>
     <string name="onboarding_error_network">Nie udało się połączyć. Spróbuj ponownie za chwilę.</string>
     <string name="onboarding_error_rate_limited">Było kilka prób z rzędu. Spróbuj ponownie za kilka minut.</string>

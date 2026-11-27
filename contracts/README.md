@@ -13,8 +13,8 @@ content follows mobile SPEC §8.
   new major version.
 - **Privacy:** private patient data (wellbeing ratings, notes, moment descriptions, raw sensor data, HRV windows,
   baselines) must never get an endpoint. Only link/token calls, config, tasks, task completions, moment counters,
-  note sections, emotions, upcoming sessions, helplines and account deletion are part of the contract (the
-  backend has no shared-note endpoint yet, B-014).
+  note sections, emotions, upcoming sessions, helplines, the change-notification stream (`/patient/events`, D-099)
+  and account deletion are part of the contract (the backend has no shared-note endpoint yet, B-014).
 - **Examples:** use the fixture persona P-27 only; never real personal data.
 - **Validation:** `./gradlew :core:network:openApiValidate` (part of `./scripts/verify.sh`).
 - **Mock server:** `./scripts/mock-server.sh` serves the examples with Prism on `127.0.0.1:4010` (needs Node/npm).

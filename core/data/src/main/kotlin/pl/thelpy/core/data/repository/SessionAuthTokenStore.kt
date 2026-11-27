@@ -3,6 +3,7 @@ package pl.thelpy.core.data.repository
 import kotlinx.coroutines.flow.first
 import pl.thelpy.core.datastore.SessionStore
 import pl.thelpy.core.network.auth.AuthTokenStore
+import pl.thelpy.core.network.auth.SessionEndReason
 import java.time.Clock
 import javax.inject.Inject
 import pl.thelpy.core.datastore.AuthTokens as StoredTokens
@@ -31,9 +32,12 @@ internal class SessionAuthTokenStore
             sessionStore.updateTokens(StoredTokens(tokens.accessToken, tokens.refreshToken, expiresAt))
         }
 
-        /** Only the authenticator clears tokens, when the refresh was rejected: the session has expired (T-045). */
-        override suspend fun clear() {
-            sessionExpiry.markExpired()
+        /**
+         * Only the network layer clears tokens, when the server ended the session: refresh rejected (T-045) or the
+         * account deleted (D-099). The reason is recorded before the tokens go, so the state never shows SignedOut.
+         */
+        override suspend fun clear(reason: SessionEndReason) {
+            sessionExpiry.markEnded(reason)
             sessionStore.clear()
         }
     }
