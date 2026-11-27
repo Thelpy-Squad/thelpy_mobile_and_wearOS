@@ -19,7 +19,7 @@ If SPEC and PLAN disagree, SPEC wins and you log the conflict in DECISIONS.md.
 - **Private data never leaves the phone.** Wellbeing ratings, notes, moment descriptions, raw sensor
   data, HRV windows and baselines have NO remote implementation. Only these go to the server:
   link/token calls, `GET /patient/config` (+ `/notes`, `/emotions`), `GET /patient/sessions/upcoming`,
-  `GET /helplines`, `GET /patient/tasks`, task completions, moment counters (date × part of day × source), a note
+  `GET /helplines`, `GET /patient/tasks`, `GET /patient/events` (change notifications, D-099), task completions, moment counters (date × part of day × source), a note
   the patient explicitly shares on session day (no backend endpoint yet, B-014), and `DELETE /patient` (delete-all). Adding any other outbound data path is forbidden. Single exception: the **debug-build-only**,
   user-initiated CSV export of sensor windows and raw watch samples via the share sheet (T-065, D-090) for the
   algorithm team; a test guarantees it does not exist in release.

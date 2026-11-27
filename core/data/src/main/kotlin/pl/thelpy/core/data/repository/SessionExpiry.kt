@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import pl.thelpy.core.network.auth.AuthEvents
+import pl.thelpy.core.network.auth.SessionEndReason
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -19,20 +20,21 @@ internal class SessionExpiry
     constructor(
         private val authEvents: AuthEvents,
     ) {
-        private val flag = MutableStateFlow(false)
+        private val reason = MutableStateFlow<SessionEndReason?>(null)
 
-        val expired: StateFlow<Boolean> = flag.asStateFlow()
+        /** Why the server ended the session, `null` while it has not. */
+        val ended: StateFlow<SessionEndReason?> = reason.asStateFlow()
 
-        fun markExpired() {
-            flag.value = true
+        fun markEnded(reason: SessionEndReason) {
+            this.reason.value = reason
         }
 
-        /** Fallback for the network layer's expiry event; suspends while collecting. */
+        /** Fallback for the network layer's event; suspends while collecting. */
         suspend fun followAuthEvents() {
-            authEvents.sessionExpired.collect { markExpired() }
+            authEvents.sessionEnded.collect { markEnded(it) }
         }
 
         fun reset() {
-            flag.value = false
+            reason.value = null
         }
     }

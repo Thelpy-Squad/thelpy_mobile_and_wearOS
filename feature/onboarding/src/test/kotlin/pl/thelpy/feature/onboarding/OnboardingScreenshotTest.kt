@@ -89,6 +89,18 @@ internal class OnboardingScreenshotTest {
         }
 
     @Test
+    fun p03AccountDeleted() =
+        capture("onboarding_p03_link_account_deleted") {
+            LinkScreen(
+                state = LinkUiState.Editing(code = "", sessionExpired = true),
+                onEvent = {},
+                onBack = null,
+                onScanQr = {},
+                accountDeleted = true,
+            )
+        }
+
+    @Test
     fun p04Scanning() = capture("onboarding_p04_qr_scanning") { QrScan(QrScanState.Scanning) }
 
     @Test

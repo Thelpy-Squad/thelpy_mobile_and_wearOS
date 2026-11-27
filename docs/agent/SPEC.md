@@ -237,7 +237,7 @@ Disabling a widget hides UI but never deletes local data. Unknown types are igno
 | --- | --- | --- | --- |
 | P01 | Powitanie | Wordmark "Thelpy" (Figtree 600), tagline "Spokojna przestrzeń między sesjami", illustration, Filled "Zaczynamy" | default |
 | P02 | Zanim zaczniesz | Neutral banner: app is not monitored and not an emergency service; "W kryzysie zadzwoń pod 112 lub 116 123"; link "Zobacz numery pomocy" (→ P28); checkbox "Rozumiem"; "Dalej" | unchecked (Dalej disabled), checked |
-| P03 | Połącz z terapeutą | "Wpisz kod od terapeuty", CodeInput, Text "Skanuj kod QR", Privacy banner "Nie podajesz maila ani numeru telefonu", "Połącz" | empty, filled, invalid code, expired code, loading |
+| P03 | Połącz z terapeutą | "Wpisz kod od terapeuty", CodeInput, Text "Skanuj kod QR", Privacy banner "Nie podajesz maila ani numeru telefonu", "Połącz" | empty, filled, invalid code, expired code, loading, session expired (T-045), account deleted (D-099) |
 | P04 | Skanowanie QR | Camera preview with rounded frame, hint, Text "Wpisz kod ręcznie" | scanning, camera permission denied (EmptyState + "Otwórz ustawienia") |
 | P05 | Połączono | "Połączono z: {therapist}", list of enabled widgets with one-line descriptions, "Wszystkie ustawienia zobaczysz w Profilu", "Dalej" | default |
 | P06 | Połącz zegarek | Watch illustration, steps, status | searching, connected (model name), no watch → Text "Pomiń na razie" |
@@ -391,6 +391,7 @@ Errors: RFC 7807 `application/problem+json` (`ProblemDetail`) with extra `code`.
 | `GET /patient/config/emotions` | — | 200 `[PatientEmotion]` | 401 |
 | `GET /patient/sessions/upcoming?limit=` | — | 200 `[UpcomingSession]` | 401 |
 | `GET /helplines` (no auth) | — | 200 `[Helpline]` | — |
+| `GET /patient/events` | — | 200 `text/event-stream` of `PatientEventPayload` | 401 |
 | `GET /patient/tasks` | — | 200 `TaskListResponse { tasks: [TaskDefinition] }` | 401 |
 | `POST /patient/tasks/{taskId}/completions` | `TaskCompletion { id, completionDate, note? }` | 201 (body ignored by the client) | 404 `NOT_FOUND` |
 | `PUT /patient/moment-stats/{weekStart}` | `{ "buckets": [ { "date", "partOfDay", "source", "count" } ] }` | 204 | 422 `INVALID_INPUT` |
@@ -408,6 +409,13 @@ cache untouched. Mapping (`:core:data` `NetworkMappers.kt`):
 - `partOfDay` on the wire is MORNING / AFTERNOON / EVENING / NIGHT; the domain's MIDDAY is sent as AFTERNOON
   (counts on the same key are summed).
 - The backend has no shared-note endpoint: P25 offers no "Pokaż w widoku sesji" until it returns (B-014).
+- Live updates (D-099): while the app is visible (`MainActivity` STARTED) and the phone is linked, `LiveUpdates` reads
+  `GET /patient/events` (Server-Sent Events, ping every 25 s, read timeout 60 s). `CONNECTED` → refetch config and
+  tasks (at most once a minute: changes made while the app was away are not replayed); `CONFIG_UPDATED` and
+  `SESSIONS_UPDATED` → config; `TASKS_UPDATED` → tasks; `PATIENT_DELETED` → session ends as "account deleted"
+  (P03 with its own banner, local data kept). Reconnects with backoff 1 s → 1 min; stops on `404` (server without
+  the stream, mock flavor) or when the session ends. Any call answered `401 PATIENT_DELETED` ends the session the
+  same way, without a token refresh.
 
 All optional fields are explicitly `nullable: true`. Enums are strings; the client tolerates unknown values:
 generate with `enumUnknownDefaultCase = true` and decode with `Json { ignoreUnknownKeys = true;

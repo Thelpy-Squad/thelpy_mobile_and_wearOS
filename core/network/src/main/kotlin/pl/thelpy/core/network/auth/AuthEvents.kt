@@ -8,19 +8,19 @@ import javax.inject.Singleton
 
 /**
  * Authentication events raised by the network layer. `SessionRepository` (`:core:data`) collects
- * [sessionExpired] and moves the app back to linking.
+ * [sessionEnded] and moves the app back to linking.
  */
 @Singleton
 public class AuthEvents
     @Inject
     constructor() {
-        // Conflated: an expiry raised before anyone collects is kept, repeated expiries collapse into one.
-        private val expired = Channel<Unit>(Channel.CONFLATED)
+        // Conflated: an end raised before anyone collects is kept, repeated ones collapse into the latest.
+        private val ended = Channel<SessionEndReason>(Channel.CONFLATED)
 
-        /** Emits when the refresh token was rejected; the stored tokens have already been cleared. */
-        public val sessionExpired: Flow<Unit> = expired.receiveAsFlow()
+        /** Emits when the server ended the session; the stored tokens have already been cleared. */
+        public val sessionEnded: Flow<SessionEndReason> = ended.receiveAsFlow()
 
-        internal fun notifySessionExpired() {
-            expired.trySend(Unit)
+        internal fun notifySessionEnded(reason: SessionEndReason) {
+            ended.trySend(reason)
         }
     }
