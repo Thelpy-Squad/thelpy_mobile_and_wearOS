@@ -123,6 +123,9 @@ Prism serves the contract examples; any code that matches the schema links (use 
 pass its origin: `-Pthelpy.baseUrl=https://host/` (the backend serves the contract paths from the root, D-096). Only `10.0.2.2` and `localhost` may be cleartext, and only in debug builds. Without a cached config and
 without a reachable server, Dziś shows the connection error with "Spróbuj ponownie".
 
+remoteDebug logs every API call (request, response or failure, pretty JSON, tokens and link code masked) to Logcat:
+`adb logcat -s ThelpyApi` (D-098). Mock and release builds do not log network traffic.
+
 ## 5. Quality gate
 
 `./scripts/verify.sh` is the single gate for humans, CI and the agent. Run it before every commit; HEAD must stay

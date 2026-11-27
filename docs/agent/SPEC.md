@@ -582,7 +582,9 @@ Masz chwilę?"). Actions: moment → "Opisz teraz" (deep link P16) / "Później"
 - App lock: `BiometricPrompt` with `BIOMETRIC_WEAK or DEVICE_CREDENTIAL`, default on, re-lock after 5 min in background.
   Requires `MainActivity : FragmentActivity`. Do not call `setNegativeButtonText` when `DEVICE_CREDENTIAL` is allowed.
 - `FLAG_SECURE` on P16–P18, P24–P27, P11–P14.
-- Release: R8, no Timber tree, no OkHttp logging, no `Log.*` calls (detekt rule).
+- Release: R8, no Timber tree, no OkHttp logging, no `Log.*` calls (detekt rule). API traffic is logged in remoteDebug
+  only (`ApiLoggingInterceptor`, Logcat tag `ThelpyApi`, through Timber; tokens, link code and `Authorization` masked,
+  D-098); mock and release do not contain it.
 - No exported components of our own except `MainActivity` (launcher + deep links) and the Wear listener service
   as required by the Data Layer. Library components in the merged manifest protected by `BIND_JOB_SERVICE` or
   `android.permission.DUMP` (WorkManager `SystemJobService`, `DiagnosticsReceiver`, `ProfileInstallReceiver`) are

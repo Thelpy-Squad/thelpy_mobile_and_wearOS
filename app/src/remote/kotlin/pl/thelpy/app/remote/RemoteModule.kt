@@ -31,9 +31,9 @@ internal class NoOpDebugControls
     }
 
 /**
- * Remote flavor: the real client from `:core:network` (no `@AppInterceptors` contributed, requests go to
- * `BuildConfig.BASE_URL`). The real watch (sensor source, no-op simulator controls) is bound in `src/realWatch`
- * (`WearModule`, D-082).
+ * Remote flavor: the real client from `:core:network`, requests go to `BuildConfig.BASE_URL`. remoteDebug adds
+ * `ApiLoggingInterceptor` (D-098); release contributes no `@AppInterceptors`. The real watch (sensor source, no-op
+ * simulator controls) is bound in `src/realWatch` (`WearModule`, D-082).
  */
 @Module
 @InstallIn(SingletonComponent::class)
