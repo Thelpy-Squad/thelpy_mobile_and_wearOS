@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 import pl.thelpy.core.database.model.PhoneBatterySampleEntity
 import pl.thelpy.core.database.model.RawWatchFileEntity
+import pl.thelpy.core.database.model.RawWatchFileTotalsRow
 import pl.thelpy.core.database.model.SurveyResponseEntity
 import java.time.Instant
 
@@ -108,6 +109,17 @@ public abstract class RawWatchFileDao {
 
     @Query("SELECT COUNT(*) FROM raw_watch_file")
     public abstract suspend fun count(): Int
+
+    /** Count, total bytes and newest arrival of the rows; emits again on every insert or delete (debug menu). */
+    @Query(
+        "SELECT COUNT(*) AS count, COALESCE(SUM(bytes), 0) AS bytes, MAX(received_at) AS lastReceivedAt " +
+            "FROM raw_watch_file",
+    )
+    public abstract fun observeTotals(): Flow<RawWatchFileTotalsRow>
+
+    /** The [limit] most recently received rows, newest first; emits again on every insert or delete (debug menu). */
+    @Query("SELECT * FROM raw_watch_file ORDER BY received_at DESC, file_id LIMIT :limit")
+    public abstract fun observeLatestReceived(limit: Int): Flow<List<RawWatchFileEntity>>
 
     /** Rows with `window_start < cutoff`, oldest first. */
     @Query("SELECT * FROM raw_watch_file WHERE window_start < :cutoff ORDER BY window_start, file_id")

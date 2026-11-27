@@ -21,6 +21,7 @@ import pl.thelpy.core.database.model.SurveyResponseEntity
 import pl.thelpy.core.model.BatterySample
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.RawWatchFile
+import pl.thelpy.core.model.RawWatchFileTotals
 import pl.thelpy.core.model.SurveyResponse
 import pl.thelpy.core.model.SurveyTrigger
 import java.io.File
@@ -100,6 +101,12 @@ public interface ArousalTestRepository {
         from: Instant,
         until: Instant,
     ): List<RawWatchFile>
+
+    /** Totals of the stored raw watch files; emits again on every store or delete (debug menu). */
+    public fun observeRawFileTotals(): Flow<RawWatchFileTotals>
+
+    /** The [limit] most recently received raw watch files, newest first; emits again on every store or delete. */
+    public fun observeLatestRawFiles(limit: Int): Flow<List<RawWatchFile>>
 
     /**
      * Retention (30 days, `RetentionWorker`): deletes the battery readings and the raw watch files (rows and files on
@@ -231,6 +238,11 @@ internal class LocalArousalTestRepository
             from: Instant,
             until: Instant,
         ): List<RawWatchFile> = rawFiles.between(from, until).map { it.toModel() }
+
+        override fun observeRawFileTotals(): Flow<RawWatchFileTotals> = rawFiles.observeTotals().map { it.toModel() }
+
+        override fun observeLatestRawFiles(limit: Int): Flow<List<RawWatchFile>> =
+            rawFiles.observeLatestReceived(limit).map { files -> files.map { it.toModel() } }
 
         override suspend fun deleteDataBefore(cutoff: Instant): Int {
             if (!enabled) return 0

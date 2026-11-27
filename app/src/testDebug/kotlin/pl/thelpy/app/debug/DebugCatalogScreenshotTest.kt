@@ -32,7 +32,9 @@ internal class DebugCatalogScreenshotTest {
         )
     }
 
+    /** Polish qualifier: the plurals of the menu (deliveries "5 plików") render their Polish forms. */
     @Test
+    @Config(qualifiers = "pl")
     fun debugMenu() {
         capture("debug_menu", heightDp = MENU_HEIGHT_DP) {
             DebugMenuScreen(state = sampleDebugMenuState(), onEvent = {}, onOpenCatalog = {})
@@ -40,6 +42,7 @@ internal class DebugCatalogScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "pl")
     fun debugMenuRemote() {
         capture("debug_menu_remote") {
             DebugMenuScreen(state = sampleDebugMenuState(remote = true), onEvent = {}, onOpenCatalog = {})
@@ -71,8 +74,8 @@ internal class DebugCatalogScreenshotTest {
     private companion object {
         const val PHONE_HEIGHT_DP = 915
 
-        /** The whole mock-flavor menu in one image. */
-        const val MENU_HEIGHT_DP = 1320
+        /** The whole mock-flavor menu in one image (with the "Dane z zegarka" section, about 250 dp more). */
+        const val MENU_HEIGHT_DP = 1600
 
         /** Tall enough for the whole list, so one image documents every entry. */
         const val CATALOG_HEIGHT_DP = 2400

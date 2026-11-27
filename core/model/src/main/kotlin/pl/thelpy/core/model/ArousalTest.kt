@@ -60,3 +60,10 @@ public data class RawWatchFile(
     val bytes: Long,
     val path: String,
 )
+
+/** Totals of the raw watch files stored on the phone (debug menu). [lastReceivedAt] is `null` when there are none. */
+public data class RawWatchFileTotals(
+    val count: Int,
+    val bytes: Long,
+    val lastReceivedAt: Instant?,
+)

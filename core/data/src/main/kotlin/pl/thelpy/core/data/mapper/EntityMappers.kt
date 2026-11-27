@@ -15,6 +15,7 @@ import pl.thelpy.core.database.model.NoteSectionEntity
 import pl.thelpy.core.database.model.PhoneBatterySampleEntity
 import pl.thelpy.core.database.model.RatingWithFeelings
 import pl.thelpy.core.database.model.RawWatchFileEntity
+import pl.thelpy.core.database.model.RawWatchFileTotalsRow
 import pl.thelpy.core.database.model.SensorWindowEntity
 import pl.thelpy.core.database.model.ShareMode
 import pl.thelpy.core.database.model.SurveyResponseEntity
@@ -34,6 +35,7 @@ import pl.thelpy.core.model.NoteSectionText
 import pl.thelpy.core.model.NoteShareMode
 import pl.thelpy.core.model.Rating
 import pl.thelpy.core.model.RawWatchFile
+import pl.thelpy.core.model.RawWatchFileTotals
 import pl.thelpy.core.model.SensorWindow
 import pl.thelpy.core.model.SurveyResponse
 import pl.thelpy.core.model.TaskCompletion
@@ -213,3 +215,6 @@ internal fun RawWatchFileEntity.toModel(): RawWatchFile =
         bytes = bytes,
         path = path,
     )
+
+internal fun RawWatchFileTotalsRow.toModel(): RawWatchFileTotals =
+    RawWatchFileTotals(count = count, bytes = bytes, lastReceivedAt = lastReceivedAt)

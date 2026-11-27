@@ -5,25 +5,32 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pl.thelpy.app.R
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.nowInWarsaw
+import pl.thelpy.core.data.repository.ArousalTestRepository
 import pl.thelpy.core.data.repository.BaselineShortcut
 import pl.thelpy.core.data.repository.BaselineShortcutResult
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.SessionRepository
 import pl.thelpy.core.model.MomentSource
+import pl.thelpy.core.model.RawWatchFileTotals
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
@@ -51,6 +58,17 @@ internal data class DebugClockSection(
     val overridden: Boolean,
 )
 
+/**
+ * "Dane z zegarka" (arousal test): totals of the stored raw watch files and their recent deliveries. [totals] is `null`
+ * until the first rows are read, when the section shows that it is loading. [today] is the app's date, for the date
+ * prefix of the times.
+ */
+internal data class DebugWatchFilesSection(
+    val totals: RawWatchFileTotals?,
+    val deliveries: List<WatchDelivery>,
+    val today: LocalDate,
+)
+
 internal sealed interface DebugMenuUiState {
     data object Loading : DebugMenuUiState
 
@@ -59,6 +77,8 @@ internal sealed interface DebugMenuUiState {
         val sensors: DebugSensorSection?,
         val clock: DebugClockSection,
         val busy: Boolean,
+        /** `null` when the arousal test is off. */
+        val watchFiles: DebugWatchFilesSection?,
     ) : DebugMenuUiState
 }
 
@@ -126,13 +146,14 @@ internal class DebugMenuViewModel
         private val momentRepository: MomentRepository,
         private val sessionRepository: SessionRepository,
         private val baselineShortcut: BaselineShortcut,
+        private val arousalTest: ArousalTestRepository,
     ) : ViewModel() {
         private val busy = MutableStateFlow(false)
         private val effects = Channel<DebugMenuEffect>(Channel.BUFFERED)
 
         val effect: Flow<DebugMenuEffect> = effects.receiveAsFlow()
 
-        val uiState: StateFlow<DebugMenuUiState> =
+        private val content: Flow<DebugMenuUiState.Content> =
             combine(
                 apiControls.settings,
                 sensorControls.simulation,
@@ -161,8 +182,49 @@ internal class DebugMenuViewModel
                         },
                     clock = DebugClockSection(clock.nowInWarsaw().toLocalDateTime(), overridden = !offset.isZero),
                     busy = isBusy,
+                    watchFiles = null,
                 )
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DebugMenuUiState.Loading)
+            }
+
+        /**
+         * Emits now and once at the next Warsaw midnight, so the date prefixes roll over while the menu is open. One
+         * timer, not a loop: a periodic timer would keep the menu's scheduler busy for as long as it is shown.
+         */
+        private val midnight: Flow<Unit> =
+            flow {
+                emit(Unit)
+                val now = clock.nowInWarsaw()
+                val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay(WARSAW_ZONE)
+                delay(Duration.between(now, nextMidnight).toMillis())
+                emit(Unit)
+            }
+
+        /**
+         * The "Dane z zegarka" section, or `null` when the arousal test is off. It starts as a loading section until
+         * the first rows are read, so the menu never waits for the database. Emits again on every store or delete,
+         * when the debug clock moves, and at midnight.
+         */
+        private val watchFiles: Flow<DebugWatchFilesSection?> =
+            if (arousalTest.enabled) {
+                combine(
+                    arousalTest.observeRawFileTotals(),
+                    arousalTest.observeLatestRawFiles(LATEST_FILES_LIMIT),
+                    clock.offset,
+                    midnight,
+                ) { totals, files, _, _ ->
+                    DebugWatchFilesSection(
+                        totals = totals,
+                        deliveries = groupDeliveries(files, truncated = files.size >= LATEST_FILES_LIMIT),
+                        today = clock.nowInWarsaw().toLocalDate(),
+                    )
+                }.onStart<DebugWatchFilesSection?> { emit(loadingWatchFiles()) }
+            } else {
+                flowOf(null)
+            }
+
+        val uiState: StateFlow<DebugMenuUiState> =
+            combine(content, watchFiles) { state, files -> state.copy(watchFiles = files) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DebugMenuUiState.Loading)
 
         fun onEvent(event: DebugMenuEvent) {
             when (event) {
@@ -219,6 +281,10 @@ internal class DebugMenuViewModel
                 }
             }
         }
+
+        /** The section while the first rows are read: no totals yet, today's date. */
+        private fun loadingWatchFiles(): DebugWatchFilesSection =
+            DebugWatchFilesSection(totals = null, deliveries = emptyList(), today = clock.nowInWarsaw().toLocalDate())
 
         /** Next Thursday (or today when it is Thursday before then) at 16:30 Europe/Warsaw. */
         private fun nextSessionDay(): Instant {

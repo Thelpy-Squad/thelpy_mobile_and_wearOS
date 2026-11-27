@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // The debug menu sections, one composable each, with their small helpers.
+
 package pl.thelpy.app.debug
 
 import androidx.compose.foundation.layout.Arrangement
@@ -6,10 +8,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import pl.thelpy.app.R
+import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.designsystem.component.EmotionChip
 import pl.thelpy.core.designsystem.component.ThelpyButton
 import pl.thelpy.core.designsystem.component.ThelpyButtonSize
@@ -17,6 +21,7 @@ import pl.thelpy.core.designsystem.component.ThelpyButtonVariant
 import pl.thelpy.core.designsystem.component.ToggleRow
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import java.time.Duration
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -138,6 +143,61 @@ private fun SensorSimulationState.describe(): String =
             stringResource(R.string.debug_menu_sensors_finished, scenario, storedBatches)
         }
     }
+
+/**
+ * "Dane z zegarka" (arousal test): how many raw watch files the phone holds and how big, then the recent deliveries,
+ * one row each. Metadata only; the times are in [zone] (Europe/Warsaw). Loading and empty are both one caption line, so
+ * the rows below do not move when the first rows arrive.
+ */
+@Composable
+internal fun WatchFilesSection(
+    section: DebugWatchFilesSection,
+    zone: ZoneId = WARSAW_ZONE,
+) {
+    val totals = section.totals
+    Section(title = stringResource(R.string.debug_menu_watch_files)) {
+        val last = totals?.lastReceivedAt
+        when {
+            totals == null -> {
+                Caption(stringResource(R.string.debug_menu_watch_files_loading))
+            }
+
+            totals.count == 0 || last == null -> {
+                Caption(stringResource(R.string.debug_menu_watch_files_empty))
+            }
+
+            else -> {
+                Text(
+                    text =
+                        stringResource(
+                            R.string.debug_menu_watch_files_summary,
+                            totals.count,
+                            formatMb(totals.bytes),
+                            formatArrival(last, section.today, zone, "HH:mm"),
+                        ),
+                    style = ThelpyTheme.typography.body,
+                    color = ThelpyTheme.colors.textPrimary,
+                )
+                Caption(stringResource(R.string.debug_menu_watch_files_log))
+                section.deliveries.forEach { delivery ->
+                    Text(
+                        text =
+                            pluralStringResource(
+                                R.plurals.debug_menu_watch_delivery,
+                                delivery.fileCount,
+                                formatArrival(delivery.arrivedAt, section.today, zone, "HH:mm:ss"),
+                                delivery.fileCount,
+                                formatWindows(delivery.firstWindow, delivery.lastWindow, section.today, zone),
+                                formatKb(delivery.bytes),
+                            ),
+                        style = ThelpyTheme.typography.bodySmall,
+                        color = ThelpyTheme.colors.textPrimary,
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun ClockSection(

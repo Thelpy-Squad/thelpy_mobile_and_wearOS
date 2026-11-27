@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.map
 import pl.thelpy.core.data.repository.ArousalTestRepository
 import pl.thelpy.core.model.BatterySample
 import pl.thelpy.core.model.RawWatchFile
+import pl.thelpy.core.model.RawWatchFileTotals
 import pl.thelpy.core.model.SurveyResponse
 import pl.thelpy.core.model.SurveyTrigger
 import java.time.Instant
@@ -30,7 +31,14 @@ public class FakeArousalTestRepository(
 
     public val batteries: MutableList<BatterySample> = mutableListOf()
 
-    public val rawFiles: MutableList<RawWatchFile> = mutableListOf()
+    /**
+     * The raw watch files. The other methods read them, and [rawFilesFlow] (which the observing methods read) follows
+     * every change made through this list, so one source serves both.
+     */
+    public val rawFilesFlow: MutableStateFlow<List<RawWatchFile>> = MutableStateFlow(emptyList())
+
+    public val rawFiles: MutableList<RawWatchFile> =
+        PublishingList(mutableListOf()) { rawFilesFlow.value = it }
 
     override fun observeResponse(id: String): Flow<SurveyResponse?> = responses.map { it[id] }
 
@@ -127,6 +135,18 @@ public class FakeArousalTestRepository(
         return before.size
     }
 
+    override fun observeRawFileTotals(): Flow<RawWatchFileTotals> =
+        rawFilesFlow.map { files ->
+            RawWatchFileTotals(
+                count = files.size,
+                bytes = files.sumOf { it.bytes },
+                lastReceivedAt = files.maxOfOrNull { it.receivedAt },
+            )
+        }
+
+    override fun observeLatestRawFiles(limit: Int): Flow<List<RawWatchFile>> =
+        rawFilesFlow.map { files -> files.sortedByDescending { it.receivedAt }.take(limit) }
+
     private fun put(row: SurveyResponse) {
         responses.value = responses.value + (row.id to row)
     }
@@ -139,4 +159,51 @@ public class FakeArousalTestRepository(
         val now = Instant.EPOCH
         put(row.copy(arousal = arousal, valence = valence, answeredAt = row.answeredAt ?: now, updatedAt = now))
     }
+}
+
+/**
+ * A list that hands its whole content to [onChange] after each change made through its mutators (add, remove, set,
+ * clear, ...), so a flow can follow a list that tests write with `+=`. Removal through an iterator is not published.
+ */
+@Suppress("TooManyFunctions") // One override per mutator of a list, each publishes.
+private class PublishingList(
+    private val items: MutableList<RawWatchFile>,
+    private val onChange: (List<RawWatchFile>) -> Unit,
+) : MutableList<RawWatchFile> by items {
+    override fun add(element: RawWatchFile): Boolean = items.add(element).also { publish() }
+
+    override fun add(
+        index: Int,
+        element: RawWatchFile,
+    ) {
+        items.add(index, element)
+        publish()
+    }
+
+    override fun addAll(elements: Collection<RawWatchFile>): Boolean = items.addAll(elements).also { publish() }
+
+    override fun addAll(
+        index: Int,
+        elements: Collection<RawWatchFile>,
+    ): Boolean = items.addAll(index, elements).also { publish() }
+
+    override fun remove(element: RawWatchFile): Boolean = items.remove(element).also { publish() }
+
+    override fun removeAll(elements: Collection<RawWatchFile>): Boolean = items.removeAll(elements).also { publish() }
+
+    override fun retainAll(elements: Collection<RawWatchFile>): Boolean = items.retainAll(elements).also { publish() }
+
+    override fun removeAt(index: Int): RawWatchFile = items.removeAt(index).also { publish() }
+
+    override fun set(
+        index: Int,
+        element: RawWatchFile,
+    ): RawWatchFile = items.set(index, element).also { publish() }
+
+    override fun clear() {
+        items.clear()
+        publish()
+    }
+
+    private fun publish() = onChange(items.toList())
 }

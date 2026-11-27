@@ -43,3 +43,13 @@ public data class RawWatchFileEntity(
     val bytes: Long,
     val path: String,
 )
+
+/**
+ * Totals of the raw watch file index (a query result, not a table): [count] rows, their [bytes] and the newest
+ * [lastReceivedAt] (`null` when there are none). See `RawWatchFileDao.observeTotals`.
+ */
+public data class RawWatchFileTotalsRow(
+    val count: Int,
+    val bytes: Long,
+    val lastReceivedAt: Instant?,
+)

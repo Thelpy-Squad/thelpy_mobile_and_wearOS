@@ -27,10 +27,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import pl.thelpy.app.R
 import pl.thelpy.app.debug.catalog.CatalogRow
+import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.designsystem.component.ThelpyBanner
 import pl.thelpy.core.designsystem.component.ThelpySnackbarHost
 import pl.thelpy.core.designsystem.component.ThelpyTopBar
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
+import pl.thelpy.core.model.RawWatchFileTotals
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 /** Scroll container of the debug menu (tests scroll to nodes in it). */
@@ -100,6 +104,7 @@ internal fun DebugMenuScreen(
                     }
                     state.api?.let { ApiSection(it, onEvent) }
                     state.sensors?.let { SensorSection(it, onEvent) }
+                    state.watchFiles?.let { WatchFilesSection(it) }
                     ClockSection(state.clock, onEvent)
                     DataSection(busy = state.busy, onEvent = onEvent)
                 }
@@ -145,7 +150,30 @@ internal fun sampleDebugMenuState(remote: Boolean = false): DebugMenuUiState.Con
             },
         clock = DebugClockSection(LocalDateTime.of(2026, 3, 5, 16, 30), overridden = true),
         busy = false,
+        watchFiles = sampleWatchFiles(),
     )
+
+/** "Dane z zegarka" sample for previews and screenshots: 1004 files, the newest delivery at 13:59:12. */
+@Suppress("MagicNumber") // Sample values.
+internal fun sampleWatchFiles(): DebugWatchFilesSection {
+    fun at(
+        hour: Int,
+        minute: Int,
+        second: Int = 0,
+    ): Instant = LocalDateTime.of(2026, 3, 5, hour, minute, second).atZone(WARSAW_ZONE).toInstant()
+
+    return DebugWatchFilesSection(
+        totals = RawWatchFileTotals(count = 1004, bytes = 114_294_784L, lastReceivedAt = at(13, 59, 12)),
+        deliveries =
+            listOf(
+                WatchDelivery(at(13, 59, 12), 5, at(13, 54), at(13, 58), 748_544L),
+                WatchDelivery(at(13, 20, 5), 1, at(13, 19), at(13, 19), 153_600L),
+                WatchDelivery(at(12, 49, 41), 4, at(12, 45), at(12, 48), 614_400L),
+                WatchDelivery(at(12, 20, 33), 3, at(12, 16), at(12, 18), 491_520L),
+            ),
+        today = LocalDate.of(2026, 3, 5),
+    )
+}
 
 @Preview(name = "light")
 @Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)

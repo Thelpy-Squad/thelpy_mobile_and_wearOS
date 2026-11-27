@@ -2,6 +2,7 @@ package pl.thelpy.core.data.repository
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.cash.turbine.test
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -19,6 +20,7 @@ import pl.thelpy.core.model.BatterySample
 import pl.thelpy.core.model.Consents
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.MomentStatus
+import pl.thelpy.core.model.RawWatchFileTotals
 import pl.thelpy.core.model.SurveyResponse
 import pl.thelpy.core.model.SurveyTrigger
 import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
@@ -316,5 +318,38 @@ class ArousalTestRepositoryTest : DataTest() {
             assertTrue(youngOrphan.exists())
             assertTrue(indexed.exists())
             dir.deleteRecursively()
+        }
+
+    @Test
+    fun observeRawFileTotals_countsTheRowsBytesAndNewestArrival_andIsEmptyWithoutRows() =
+        runTest {
+            val dao = db.rawWatchFileDao()
+            repo.observeRawFileTotals().test {
+                assertEquals(RawWatchFileTotals(0, 0, null), awaitItem())
+
+                dao.insert(RawWatchFileEntity("a", start, start.plusSeconds(60), "node", 100, "/no/a"))
+                assertEquals(RawWatchFileTotals(1, 100, start.plusSeconds(60)), awaitItem())
+
+                dao.insert(RawWatchFileEntity("b", start.plusSeconds(120), start.plusSeconds(30), "node", 250, "/no/b"))
+                assertEquals(RawWatchFileTotals(2, 350, start.plusSeconds(60)), awaitItem())
+
+                // Retention by window start removes "a" only, the newest arrival; the newest one left is "b".
+                dao.deleteBefore(start.plusSeconds(1))
+                assertEquals(RawWatchFileTotals(1, 250, start.plusSeconds(30)), awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun observeLatestRawFiles_isNewestFirstByArrival_andTakesTheLimit() =
+        runTest {
+            // The window order differs from the arrival order: the newest arrival comes first.
+            val dao = db.rawWatchFileDao()
+            dao.insert(RawWatchFileEntity("w0", start, start.plusSeconds(300), "node", 1, "/no/w0"))
+            dao.insert(RawWatchFileEntity("w1", start.plusSeconds(60), start.plusSeconds(100), "node", 1, "/no/w1"))
+            dao.insert(RawWatchFileEntity("w2", start.plusSeconds(120), start.plusSeconds(200), "node", 1, "/no/w2"))
+
+            assertEquals(listOf("w0", "w2"), repo.observeLatestRawFiles(2).first().map { it.fileId })
+            assertEquals(listOf("w0", "w2", "w1"), repo.observeLatestRawFiles(10).first().map { it.fileId })
         }
 }

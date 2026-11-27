@@ -7,6 +7,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,11 +20,14 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import pl.thelpy.app.R
 import pl.thelpy.core.common.WARSAW_ZONE
+import pl.thelpy.core.data.repository.ArousalTestRepository
 import pl.thelpy.core.data.repository.BaselineShortcut
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.NotesRepository
 import pl.thelpy.core.data.repository.RatingRepository
 import pl.thelpy.core.data.repository.SessionRepository
+import pl.thelpy.core.database.ThelpyDatabase
+import pl.thelpy.core.database.model.RawWatchFileEntity
 import pl.thelpy.core.model.Feelings
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.MomentStatus
@@ -70,6 +74,10 @@ internal class DebugMenuViewModelTest {
 
     @Inject lateinit var baselineShortcut: BaselineShortcut
 
+    @Inject lateinit var arousalTest: ArousalTestRepository
+
+    @Inject lateinit var database: ThelpyDatabase
+
     private val viewModel by lazy {
         DebugMenuViewModel(
             apiControls,
@@ -79,6 +87,7 @@ internal class DebugMenuViewModelTest {
             momentRepository,
             sessionRepository,
             baselineShortcut,
+            arousalTest,
         )
     }
 
@@ -93,6 +102,13 @@ internal class DebugMenuViewModelTest {
 
     private suspend fun content(): DebugMenuUiState.Content =
         viewModel.uiState.filterIsInstance<DebugMenuUiState.Content>().first()
+
+    /** The "Dane z zegarka" section once [ready] holds for it (the first one is the loading section). */
+    private suspend fun watchFiles(ready: (DebugWatchFilesSection) -> Boolean): DebugWatchFilesSection =
+        viewModel.uiState
+            .filterIsInstance<DebugMenuUiState.Content>()
+            .mapNotNull { it.watchFiles }
+            .first { ready(it) }
 
     @Test
     fun theAppClockIsTheDebugClock() {
@@ -146,6 +162,36 @@ internal class DebugMenuViewModelTest {
             viewModel.onEvent(DebugMenuEvent.ResetClock)
             assertEquals(Duration.ZERO, debugClock.offset.value)
             assertFalse(content().clock.overridden)
+        }
+
+    @Test
+    fun watchFilesSectionFollowsTheStoredFiles() =
+        runTest {
+            // Debug builds have the arousal test on (AppModule: BuildConfig.AROUSAL_TEST), so the section is there.
+            assertTrue(arousalTest.enabled)
+            val empty = watchFiles { it.totals != null }
+            assertEquals(0, empty.totals?.count)
+            assertTrue(empty.deliveries.isEmpty())
+            assertEquals(LocalDate.of(2026, 3, 5), empty.today)
+
+            database.rawWatchFileDao().insert(
+                RawWatchFileEntity("watch-1", thursdayNoon, thursdayNoon, "node", 2_048L, "/no/watch-1"),
+            )
+            val stored = watchFiles { it.totals?.count == 1 }
+            assertEquals(2_048L, stored.totals?.bytes)
+            assertEquals(thursdayNoon, stored.totals?.lastReceivedAt)
+            val delivery = WatchDelivery(thursdayNoon, 1, thursdayNoon, thursdayNoon, 2_048L)
+            assertEquals(delivery, stored.deliveries.single())
+        }
+
+    @Test
+    fun watchFilesDatesFollowTheDebugClock() =
+        runTest {
+            assertEquals(LocalDate.of(2026, 3, 5), watchFiles { it.totals != null }.today)
+
+            viewModel.onEvent(DebugMenuEvent.ShiftClock(Duration.ofDays(1)))
+
+            assertEquals(LocalDate.of(2026, 3, 6), watchFiles { it.today == LocalDate.of(2026, 3, 6) }.today)
         }
 
     @Test
