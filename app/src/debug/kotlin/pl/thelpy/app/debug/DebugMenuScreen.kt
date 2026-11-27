@@ -107,6 +107,7 @@ internal fun DebugMenuScreen(
                     state.watchFiles?.let { WatchFilesSection(it) }
                     ClockSection(state.clock, onEvent)
                     DataSection(busy = state.busy, onEvent = onEvent)
+                    state.confirmation?.let { DebugConfirmationDialog(it, busy = state.busy, onEvent = onEvent) }
                 }
                 CatalogRow(
                     title = stringResource(R.string.debug_menu_catalog),

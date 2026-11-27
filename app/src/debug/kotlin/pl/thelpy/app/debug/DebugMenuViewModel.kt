@@ -79,6 +79,8 @@ internal sealed interface DebugMenuUiState {
         val busy: Boolean,
         /** `null` when the arousal test is off. */
         val watchFiles: DebugWatchFilesSection?,
+        /** The action waiting for the tester's confirmation, `null` when none (see [DebugConfirmation]). */
+        val confirmation: DebugConfirmation? = null,
     ) : DebugMenuUiState
 }
 
@@ -122,6 +124,12 @@ internal sealed interface DebugMenuEvent {
     data object BaselineFromRecentData : DebugMenuEvent
 
     data object ClearData : DebugMenuEvent
+
+    /** The tester confirmed the action waiting in [DebugMenuUiState.Content.confirmation]. */
+    data object ConfirmPending : DebugMenuEvent
+
+    /** The tester cancelled the action waiting for confirmation. */
+    data object DismissPending : DebugMenuEvent
 }
 
 internal sealed interface DebugMenuEffect {
@@ -133,6 +141,8 @@ internal sealed interface DebugMenuEffect {
 /**
  * Debug menu (T-028, SPEC §9.1). Talks to flavor code only through [DebugControls] and [DebugSensorControls]; local
  * data goes through the `:core:data` repositories, so "Symuluj moment" and the seed behave like real app data.
+ * Actions that write data or change app behaviour wait in [pending] until the tester confirms them; the safe choices
+ * (going back to the default, no forced error, resetting the clock) apply at once.
  */
 @HiltViewModel
 @Suppress("TooManyFunctions", "LongParameterList") // One handler and one dependency per debug action.
@@ -149,6 +159,7 @@ internal class DebugMenuViewModel
         private val arousalTest: ArousalTestRepository,
     ) : ViewModel() {
         private val busy = MutableStateFlow(false)
+        private val pending = MutableStateFlow<DebugConfirmation?>(null)
         private val effects = Channel<DebugMenuEffect>(Channel.BUFFERED)
 
         val effect: Flow<DebugMenuEffect> = effects.receiveAsFlow()
@@ -223,24 +234,108 @@ internal class DebugMenuViewModel
             }
 
         val uiState: StateFlow<DebugMenuUiState> =
-            combine(content, watchFiles) { state, files -> state.copy(watchFiles = files) }
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DebugMenuUiState.Loading)
+            combine(content, watchFiles, pending) { state, files, confirmation ->
+                state.copy(watchFiles = files, confirmation = confirmation)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DebugMenuUiState.Loading)
 
+        @Suppress("CyclomaticComplexMethod") // One branch per event; each branch is a single call.
         fun onEvent(event: DebugMenuEvent) {
             when (event) {
-                is DebugMenuEvent.SelectScenario -> apiControls.setScenario(event.scenario)
+                is DebugMenuEvent.SelectScenario -> selectScenario(event.scenario)
                 is DebugMenuEvent.SelectLatency -> apiControls.setLatency(event.latencyMs)
-                is DebugMenuEvent.SelectForcedError -> apiControls.setForcedError(event.error)
-                is DebugMenuEvent.PlaySensorScenario -> sensorControls.play(event.scenario)
+                is DebugMenuEvent.SelectForcedError -> selectForcedError(event.error)
+                is DebugMenuEvent.PlaySensorScenario -> ask(DebugConfirmation.PlaySensorScenario(event.scenario))
                 DebugMenuEvent.StopSensorScenario -> sensorControls.stop()
                 is DebugMenuEvent.SetWatchConnected -> sensorControls.setWatchConnected(event.connected)
-                is DebugMenuEvent.ShiftClock -> clock.shiftBy(event.by)
-                DebugMenuEvent.ClockToSessionDay -> clock.setTo(nextSessionDay())
+                is DebugMenuEvent.ShiftClock -> ask(DebugConfirmation.ShiftClock(event.by))
+                DebugMenuEvent.ClockToSessionDay -> ask(DebugConfirmation.ClockToSessionDay)
                 DebugMenuEvent.ResetClock -> clock.reset()
-                DebugMenuEvent.SimulateMoment -> simulateMoment()
-                DebugMenuEvent.SeedSampleData -> runBusy(R.string.debug_menu_seeded) { sampleData.seed() }
-                DebugMenuEvent.BaselineFromRecentData -> baselineFromRecentData()
-                DebugMenuEvent.ClearData -> runBusy(R.string.debug_menu_cleared) { sessionRepository.deleteLocalData() }
+                DebugMenuEvent.SimulateMoment -> askForData(DebugConfirmation.SimulateMoment)
+                DebugMenuEvent.SeedSampleData -> askForData(DebugConfirmation.SeedSampleData)
+                DebugMenuEvent.BaselineFromRecentData -> askForData(DebugConfirmation.BaselineFromRecentData)
+                DebugMenuEvent.ClearData -> askForData(DebugConfirmation.ClearData)
+                DebugMenuEvent.ConfirmPending -> confirmPending()
+                DebugMenuEvent.DismissPending -> pending.value = null
+            }
+        }
+
+        /** Going back to the default scenario is safe, like resetting the clock; other changes wait for the tester. */
+        private fun selectScenario(scenario: String) {
+            val current = apiControls.settings.value.scenario
+            when {
+                scenario == current -> Unit
+                scenario == DEFAULT_SCENARIO -> apiControls.setScenario(scenario)
+                else -> ask(DebugConfirmation.SelectScenario(scenario))
+            }
+        }
+
+        /** Switching the forced error off is safe; forcing one waits for the tester. */
+        private fun selectForcedError(error: ForcedError) {
+            val current = apiControls.settings.value.forcedError
+            when {
+                error == current -> Unit
+                error == ForcedError.NONE -> apiControls.setForcedError(error)
+                else -> ask(DebugConfirmation.SelectForcedError(error))
+            }
+        }
+
+        /** Nothing runs until [DebugMenuEvent.ConfirmPending]; a new request replaces the pending one. */
+        private fun ask(confirmation: DebugConfirmation) {
+            pending.value = confirmation
+        }
+
+        /** Data actions also wait for an earlier one that is still running. */
+        private fun askForData(confirmation: DebugConfirmation) {
+            if (!busy.value) ask(confirmation)
+        }
+
+        /** A data action confirmed while another one still runs stays pending: the tester can confirm again later. */
+        private fun confirmPending() {
+            val confirmation = pending.value
+            if (confirmation == null) return
+            if (confirmation.usesData && busy.value) return
+            pending.value = null
+            perform(confirmation)
+        }
+
+        /** Runs the action behind [confirmation]: the code that ran straight from the menu before confirmations. */
+        private fun perform(confirmation: DebugConfirmation) {
+            when (confirmation) {
+                is DebugConfirmation.ShiftClock -> {
+                    clock.shiftBy(confirmation.by)
+                }
+
+                DebugConfirmation.ClockToSessionDay -> {
+                    clock.setTo(nextSessionDay())
+                }
+
+                DebugConfirmation.SimulateMoment -> {
+                    simulateMoment()
+                }
+
+                DebugConfirmation.SeedSampleData -> {
+                    runBusy(R.string.debug_menu_seeded) { sampleData.seed() }
+                }
+
+                DebugConfirmation.BaselineFromRecentData -> {
+                    baselineFromRecentData()
+                }
+
+                DebugConfirmation.ClearData -> {
+                    runBusy(R.string.debug_menu_cleared) { sessionRepository.deleteLocalData() }
+                }
+
+                is DebugConfirmation.SelectScenario -> {
+                    apiControls.setScenario(confirmation.scenario)
+                }
+
+                is DebugConfirmation.SelectForcedError -> {
+                    apiControls.setForcedError(confirmation.error)
+                }
+
+                is DebugConfirmation.PlaySensorScenario -> {
+                    sensorControls.play(confirmation.scenario)
+                }
             }
         }
 
@@ -297,6 +392,7 @@ internal class DebugMenuViewModel
         private companion object {
             const val STOP_TIMEOUT_MS = 5_000L
             const val SIMULATED_DETECTOR = "debug-menu"
+            const val DEFAULT_SCENARIO = "default"
             val SESSION_DAY_TIME: LocalTime = LocalTime.of(16, 30)
         }
     }

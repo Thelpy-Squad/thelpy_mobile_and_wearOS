@@ -3,9 +3,15 @@ package pl.thelpy.app.debug
 import android.app.Application
 import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -13,16 +19,22 @@ import pl.thelpy.app.debug.catalog.CatalogEntryScreen
 import pl.thelpy.app.debug.catalog.CatalogScreen
 import pl.thelpy.core.designsystem.catalog.ThelpyCatalog
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
+import pl.thelpy.core.testing.Screenshots
 import pl.thelpy.core.testing.captureDark
 import pl.thelpy.core.testing.captureLight
+import java.io.File
 
 /**
- * T-017/T-028 baselines in `app/src/test/screenshots/`: the debug menu (mock and remote flavor), the whole catalog list (tall frame) and
- * one component page, light and dark. The component showcases themselves have their baselines in `:core:designsystem`.
+ * T-017/T-028 baselines in `app/src/test/screenshots/`: the debug menu (mock and remote flavor), the whole catalog list
+ * (tall frame), one component page, light and dark, and the clear-data confirmation over the menu. The component
+ * showcases themselves have their baselines in `:core:designsystem`.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
 internal class DebugCatalogScreenshotTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
     @Before
     fun disableAnimations() {
         Settings.Global.putFloat(
@@ -60,6 +72,38 @@ internal class DebugCatalogScreenshotTest {
         capture("debug_catalog_widget_card", heightDp = ENTRY_HEIGHT_DP) {
             CatalogEntryScreen(entry = entry, onBack = {})
         }
+    }
+
+    /** The dialog opens in its own window, which `captureRoboImage` does not record: the whole screen is captured. */
+    @Test
+    @Config(qualifiers = "pl-w412dp-h915dp")
+    fun debugMenuClearDialog() {
+        captureClearDialog("debug_menu_clear_dialog_light")
+    }
+
+    @Test
+    @Config(qualifiers = "pl-w412dp-h915dp-night")
+    fun debugMenuClearDialogDark() {
+        captureClearDialog("debug_menu_clear_dialog_dark")
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun captureClearDialog(name: String) {
+        composeRule.setContent {
+            ThelpyTheme {
+                DebugMenuScreen(
+                    state = sampleDebugMenuState().copy(confirmation = DebugConfirmation.ClearData),
+                    onEvent = {},
+                    onOpenCatalog = {},
+                )
+            }
+        }
+        // The confirm button stays disabled until the arm delay has passed: capture it enabled, as a tester sees it.
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(hasText("Usuń wszystko") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitForIdle()
+        captureScreenRoboImage(File(Screenshots.outputDir, "$name.png").path)
     }
 
     private fun capture(

@@ -59,4 +59,31 @@
     <string name="debug_catalog_section_input">Wprowadzanie danych</string>
     <string name="debug_catalog_section_content">Treść</string>
     <string name="debug_catalog_section_dataviz">Wizualizacja danych</string>
+
+    <!-- Confirmation dialogs: the menu runs on a field tester's phone with real data. -->
+    <string name="debug_menu_confirm_cancel">Anuluj</string>
+    <string name="debug_menu_confirm_clear_title">Usunąć wszystkie dane z telefonu?</string>
+    <string name="debug_menu_confirm_clear_text">Znikną pliki z zegarka, ankiety i momenty. Tego nie da się cofnąć. Najpierw zrób eksport.</string>
+    <string name="debug_menu_confirm_clear_action">Usuń wszystko</string>
+    <string name="debug_menu_confirm_moment_title">Dodać udawany moment?</string>
+    <string name="debug_menu_confirm_moment_text">Trafi do danych testu i do eksportu jako moment z zegarka.</string>
+    <string name="debug_menu_confirm_moment_action">Dodaj</string>
+    <string name="debug_menu_confirm_seed_title">Dodać przykładowe dane?</string>
+    <string name="debug_menu_confirm_seed_text">Przykładowe momenty i notatki wymieszają się z prawdziwymi danymi testu.</string>
+    <string name="debug_menu_confirm_seed_action">Dodaj</string>
+    <string name="debug_menu_confirm_baseline_title">Ustalić punkt odniesienia teraz?</string>
+    <string name="debug_menu_confirm_baseline_text">Kończy okres nauki: powiadomienia o momentach mogą zacząć przychodzić od razu. Nic nie zostanie usunięte.</string>
+    <string name="debug_menu_confirm_baseline_action">Ustal</string>
+    <string name="debug_menu_confirm_clock_title">Przesunąć zegar aplikacji?</string>
+    <string name="debug_menu_confirm_clock_text">Godziny ankiet i dostaw z zegarka będą przesunięte, dopóki nie wrócisz do czasu systemowego.</string>
+    <string name="debug_menu_confirm_clock_action">Przesuń</string>
+    <string name="debug_menu_confirm_scenario_title">Zmienić scenariusz backendu?</string>
+    <string name="debug_menu_confirm_scenario_text">Aplikacja dostanie inne odpowiedzi serwera (terapia, sesje, zadania), dopóki nie wybierzesz „default”.</string>
+    <string name="debug_menu_confirm_scenario_action">Zmień</string>
+    <string name="debug_menu_confirm_error_title">Włączyć wymuszony błąd?</string>
+    <string name="debug_menu_confirm_error_text">Każde połączenie z serwerem skończy się błędem, dopóki nie wybierzesz opcji „Brak”.</string>
+    <string name="debug_menu_confirm_error_action">Włącz</string>
+    <string name="debug_menu_confirm_play_title">Odtworzyć scenariusz symulatora?</string>
+    <string name="debug_menu_confirm_play_text">Udawane dane z czujników trafią do bazy, a jeśli nie ma punktu odniesienia, zostanie z nich ustalony.</string>
+    <string name="debug_menu_confirm_play_action">Odtwórz</string>
 </resources>

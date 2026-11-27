@@ -5,8 +5,11 @@ import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -120,10 +123,28 @@ internal class DebugMenuActionsTest {
     fun simulateMoment_showsConfirmation() {
         composeRule.onNodeWithTag(DEBUG_MENU_LIST_TAG).performScrollToNode(hasText("Symuluj moment"))
         composeRule.onNodeWithText("Symuluj moment").performClick()
+        composeRule.onNodeWithText("Dodać udawany moment?").assertIsDisplayed()
+        composeRule.onNodeWithText("Dodaj").assertIsNotEnabled()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(hasText("Dodaj") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Dodaj").performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Dodano moment z zegarka").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Wyczyść dane").assertExists()
+    }
+
+    @Test
+    fun clearData_cancel_keepsData() {
+        composeRule.onNodeWithTag(DEBUG_MENU_LIST_TAG).performScrollToNode(hasText("Wyczyść dane"))
+        composeRule.onNodeWithText("Wyczyść dane").performClick()
+        composeRule.onNodeWithText("Usunąć wszystkie dane z telefonu?").assertIsDisplayed()
+        composeRule.onNodeWithText("Anuluj").performClick()
+
+        composeRule.onAllNodesWithText("Usunąć wszystkie dane z telefonu?").assertCountEquals(0)
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText("Dane wyczyszczone").assertCountEquals(0)
     }
 }
