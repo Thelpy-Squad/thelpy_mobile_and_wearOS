@@ -11,6 +11,10 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,6 +45,7 @@ import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.MomentStatus
 import pl.thelpy.core.testing.MainDispatcherRule
 import pl.thelpy.core.testing.fakes.repository.FakeArousalTestRepository
+import pl.thelpy.core.testing.jvm.TestClock
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.Duration
@@ -95,11 +100,12 @@ internal class DebugMenuViewModelTest {
     private fun viewModelWith(
         arousal: ArousalTestRepository,
         settings: ModelSettingsStore,
+        menuClock: DebugClock = debugClock,
     ): DebugMenuViewModel =
         DebugMenuViewModel(
             apiControls,
             sensorControls,
-            debugClock,
+            menuClock,
             sampleData,
             momentRepository,
             sessionRepository,
@@ -504,6 +510,64 @@ internal class DebugMenuViewModelTest {
         }
 
     @Test
+    fun modelCountsReadTheDayBeforeSoTheyMatchAFullHistoryRun() =
+        runTest {
+            // Bursts from 22:15 on the previous day. At 25 min apart one starts at 22:40; at 20 min apart the cooldown
+            // chain of the first bursts after midnight is in another phase than a run starting at 23:00 would be.
+            val today = LocalDate.of(2026, 3, 5)
+            for (spacingMinutes in listOf(25L, 20L)) {
+                val history = burstHistory(spacingMinutes)
+                val arousal = FakeArousalTestRepository()
+                arousal.verdicts.value = history.associateBy { it.t }
+
+                val menuStats = model(viewModelWith(arousal, modelSettings)) { it.stats != null }.stats
+                assertEquals("every $spacingMinutes min", modelDayStats(history, today), menuStats)
+            }
+        }
+
+    @Test
+    fun aMenuLeftOpenOverTwoMidnightsRollsOverTwice() =
+        runTest {
+            val base = TestClock(LocalDateTime.of(2026, 3, 5, 23, 59, 30))
+            val menu = viewModelWith(FakeArousalTestRepository(), modelSettings, DebugClock.forTest(base))
+            backgroundScope.launch { menu.uiState.collect {} }
+            assertEquals(LocalDate.of(2026, 3, 5), model(menu) { true }.today)
+
+            moveBoth(base, Duration.ofSeconds(30))
+            assertEquals(LocalDate.of(2026, 3, 6), model(menu) { it.today == LocalDate.of(2026, 3, 6) }.today)
+
+            moveBoth(base, Duration.ofDays(1))
+            assertEquals(LocalDate.of(2026, 3, 7), model(menu) { it.today == LocalDate.of(2026, 3, 7) }.today)
+        }
+
+    @Test
+    fun aClockShiftReschedulesTheMidnightRollover() =
+        runTest {
+            val base = TestClock(LocalDateTime.of(2026, 3, 5, 12, 0))
+            val menuClock = DebugClock.forTest(base)
+            val menu = viewModelWith(FakeArousalTestRepository(), modelSettings, menuClock)
+            backgroundScope.launch { menu.uiState.collect {} }
+            assertEquals(LocalDate.of(2026, 3, 5), model(menu) { true }.today)
+
+            // Shifted to 00:00 of the 6th: the next midnight is 24 h away, not the 12 h the old timer was set for.
+            menuClock.shiftBy(Duration.ofHours(12))
+            assertEquals(LocalDate.of(2026, 3, 6), model(menu) { it.today == LocalDate.of(2026, 3, 6) }.today)
+
+            moveBoth(base, Duration.ofHours(24))
+            assertEquals(LocalDate.of(2026, 3, 7), model(menu) { it.today == LocalDate.of(2026, 3, 7) }.today)
+        }
+
+    /** Moves the test clock and the virtual time together, so the menu's midnight waits fire at the same instant. */
+    private fun TestScope.moveBoth(
+        base: TestClock,
+        by: Duration,
+    ) {
+        base.advanceBy(by)
+        advanceTimeBy(by.toMillis())
+        runCurrent()
+    }
+
+    @Test
     fun modelSwitchesApplyAtOnceWithoutConfirmation() =
         runTest {
             assertEquals(ModelSwitches(notifications = true), modelSettings.switches.first())
@@ -528,3 +592,14 @@ internal class DebugMenuViewModelTest {
 }
 
 private val EFFECT_TIMEOUT = 10.seconds
+
+/** Bursts of three fired steps, 30 s apart, every [spacingMinutes] from 22:15 on 2026-03-04 (Warsaw). */
+private fun burstHistory(spacingMinutes: Long): List<ModelVerdict> {
+    val firstBurst = ZonedDateTime.of(2026, 3, 4, 22, 15, 0, 0, WARSAW_ZONE).toInstant()
+    return (0 until BURST_COUNT).flatMap { index ->
+        val start = firstBurst.plus(Duration.ofMinutes(spacingMinutes * index))
+        listOf(0L, 30L, 60L).map { modelVerdict(start.plusSeconds(it), fired = true) }
+    }
+}
+
+private const val BURST_COUNT = 34

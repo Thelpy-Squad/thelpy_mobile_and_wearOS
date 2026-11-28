@@ -13,14 +13,15 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import pl.thelpy.app.R
+import pl.thelpy.app.debug.model.ModelPromptEvaluator
 import pl.thelpy.app.debug.model.ModelSettingsStore
 import pl.thelpy.app.debug.model.ModelSwitches
 import pl.thelpy.core.common.WARSAW_ZONE
@@ -225,16 +226,20 @@ internal class DebugMenuViewModel
             }
 
         /**
-         * Emits now and once at the next Warsaw midnight, so the date prefixes roll over while the menu is open. One
-         * timer, not a loop: a periodic timer would keep the menu's scheduler busy for as long as it is shown.
+         * Emits now, at every Warsaw midnight while the menu is open (so the date prefixes roll over), and again when
+         * the debug clock moves. A move restarts the wait, so the delay to midnight is computed from the shifted clock.
+         * Each wait is one delay to the next midnight, not a periodic timer, so the scheduler stays idle between.
          */
+        @OptIn(ExperimentalCoroutinesApi::class)
         private val midnight: Flow<Unit> =
-            flow {
+            clock.offset.transformLatest {
                 emit(Unit)
-                val now = clock.nowInWarsaw()
-                val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay(WARSAW_ZONE)
-                delay(Duration.between(now, nextMidnight).toMillis())
-                emit(Unit)
+                while (true) {
+                    val now = clock.nowInWarsaw()
+                    val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay(WARSAW_ZONE)
+                    delay(Duration.between(now, nextMidnight).toMillis())
+                    emit(Unit)
+                }
             }
 
         /**
@@ -280,8 +285,8 @@ internal class DebugMenuViewModel
 
         /**
          * Today's date with the verdicts from [MODEL_WINDOW_BEFORE_DAY] before its start on. The window moves at
-         * midnight and when the debug clock moves; the hour before the day lets the filters see the steps just before
-         * midnight.
+         * midnight and when the debug clock moves; the day before lets the filters and the cooldown chain see the same
+         * history as the MODEL decision, so the counts match a run over the full history.
          */
         @OptIn(ExperimentalCoroutinesApi::class)
         private fun modelWindow(): Flow<Pair<LocalDate, List<ModelVerdict>>> =
@@ -483,7 +488,7 @@ internal class DebugMenuViewModel
             const val DEFAULT_SCENARIO = "default"
             val SESSION_DAY_TIME: LocalTime = LocalTime.of(16, 30)
 
-            /** The "Model" counts start an hour before the day: mute, persistence and cooldown look back that far. */
-            val MODEL_WINDOW_BEFORE_DAY: Duration = Duration.ofHours(1)
+            /** The "Model" counts start a day before: the same lookback as the MODEL decision (its cooldown chain). */
+            val MODEL_WINDOW_BEFORE_DAY: Duration = ModelPromptEvaluator.LOOKBACK
         }
     }

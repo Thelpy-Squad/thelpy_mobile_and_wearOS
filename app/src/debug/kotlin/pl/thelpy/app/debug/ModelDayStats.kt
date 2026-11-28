@@ -53,9 +53,10 @@ internal data class ModelDayStats(
 )
 
 /**
- * The day's numbers over [verdicts]. The caller loads them from the start of [today] minus one hour, so persistence,
- * mute and cooldown see the steps just before midnight. A verdict is on [today] when its time falls on that date in
- * [zone]. The filters get the on-wrist verdicts only ([onWristSteps]): an off-wrist verdict is a gap for every stage.
+ * The day's numbers over [verdicts]. The caller loads them from the start of [today] minus 24 hours (the MODEL
+ * decision's lookback), so persistence, mute and cooldown see the same history as the decision. A verdict is on
+ * [today] when its time falls on that date in [zone]. The filters get the on-wrist verdicts only ([onWristSteps]): an
+ * off-wrist verdict is a gap for every stage.
  *
  * Kept-by rule: a later-stage alert at time `a` belongs to the latest raw signal `r <= a`, because persistence moves a
  * signal later within its run and mute moves it to the end of the muted stretch. A raw signal is kept by a stage when

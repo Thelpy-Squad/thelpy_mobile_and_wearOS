@@ -25,6 +25,7 @@ import pl.thelpy.core.model.RawWatchFileTotals
 import pl.thelpy.core.model.SurveyResponse
 import pl.thelpy.core.model.SurveyTrigger
 import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
+import pl.thelpy.core.testing.jvm.TestClock
 import java.io.File
 import java.time.Duration
 import java.time.Instant
@@ -483,6 +484,21 @@ class ArousalTestRepositoryTest : DataTest() {
         }
 
     @Test
+    fun storeVerdicts_withTheDebugClockADayBehind_storesAVerdictOfTheRealTime() =
+        runTest {
+            // The debug menu moved the app clock a day back; the phone's real time is still `start`.
+            clock.setTo(start.minus(Duration.ofDays(1)))
+            val realTime =
+                LocalArousalTestRepository(context, db, settings, true, clock, io, systemClock = TestClock(start))
+
+            val result = realTime.storeVerdicts(listOf(verdict(0)))
+
+            assertEquals(listOf(start), result.handled)
+            assertEquals(listOf(start), result.inserted)
+            assertEquals(listOf(start), realTime.verdictsBetween(start, start.plusSeconds(1)).map { it.t })
+        }
+
+    @Test
     fun storeVerdicts_withTheTestOff_isNoneAndStoresNothing() =
         runTest {
             clock.setTo(start)
@@ -556,6 +572,21 @@ class ArousalTestRepositoryTest : DataTest() {
 
             assertFalse(off.onModelPrompted(start))
             assertTrue(repo.allResponses().isEmpty())
+        }
+
+    @Test
+    fun onModelPrompted_inTheQuietPeriodOfADeleteAll_isFalseAndWritesNoRow() =
+        runTest {
+            // A decision that started before the delete-all reaches the insert: no row, so no prompt follows.
+            clock.setTo(start)
+            ModelVerdictEraser(repo).erase()
+
+            assertFalse(repo.onModelPrompted(start))
+            assertNull(repo.lastPromptedAt())
+            assertTrue(repo.allResponses().isEmpty())
+
+            clock.advanceBy(RawWatchFileStore.ERASE_QUIET_PERIOD.plusSeconds(1))
+            assertTrue(repo.onModelPrompted(start))
         }
 
     @Test

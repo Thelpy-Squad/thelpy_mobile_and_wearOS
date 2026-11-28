@@ -13,6 +13,7 @@ import pl.thelpy.app.debug.model.ModelPromptOutcome.NO_CANDIDATE
 import pl.thelpy.app.debug.model.ModelPromptOutcome.OFF
 import pl.thelpy.app.debug.model.ModelPromptOutcome.PROMPTED
 import pl.thelpy.app.debug.model.ModelPromptOutcome.QUIET_HOURS
+import pl.thelpy.core.data.repository.ArousalTestRepository
 import pl.thelpy.core.model.AppSettings
 import pl.thelpy.core.model.Consents
 import pl.thelpy.core.model.ModelVerdict
@@ -22,6 +23,7 @@ import pl.thelpy.core.testing.fakes.repository.FakeArousalTestRepository
 import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
 import pl.thelpy.core.testing.jvm.TestClock
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 
@@ -41,8 +43,11 @@ class ModelPromptEvaluatorTest {
     private val poster = RecordingSurveyPromptPoster()
     private val clock = TestClock(end.plusSeconds(ONE_MINUTE))
 
-    private fun evaluator(): ModelPromptEvaluator =
-        ModelPromptEvaluator(repository, switches, settings, config, poster, clock)
+    /** The app clock and the phone's real clock; both are the test clock unless a test moves one of them. */
+    private fun evaluator(
+        appClock: Clock = clock,
+        realClock: Clock = clock,
+    ): ModelPromptEvaluator = ModelPromptEvaluator(repository, switches, settings, config, poster, appClock, realClock)
 
     /** Stores one message as the ingest does and returns the times it inserted. */
     private suspend fun store(verdicts: List<ModelVerdict>): List<Instant> = repository.storeVerdicts(verdicts).inserted
@@ -117,6 +122,45 @@ class ModelPromptEvaluatorTest {
 
             assertEquals(NO_CANDIDATE, evaluator().evaluate(inserted))
             assertTrue(poster.shown.isEmpty())
+        }
+
+    @Test
+    fun aDebugClockADayAheadStillPromptsForAFreshVerdict() =
+        runTest {
+            // The app clock is a day ahead, the phone's real time one minute after the verdict: the verdict is fresh.
+            val inserted = store(burst())
+            val appClock = TestClock(end.plus(Duration.ofDays(1)))
+            val realClock = TestClock(end.plusSeconds(ONE_MINUTE))
+
+            assertEquals(PROMPTED, evaluator(appClock, realClock).evaluate(inserted))
+            assertEquals(listOf("model-${end.toEpochMilli()}"), poster.shown)
+        }
+
+    @Test
+    fun aDebugClockADayBehindStillPromptsForAFreshVerdict() =
+        runTest {
+            val inserted = store(burst())
+            val appClock = TestClock(end.minus(Duration.ofDays(1)))
+            val realClock = TestClock(end.plusSeconds(ONE_MINUTE))
+
+            assertEquals(PROMPTED, evaluator(appClock, realClock).evaluate(inserted))
+            assertEquals(listOf("model-${end.toEpochMilli()}"), poster.shown)
+        }
+
+    @Test
+    fun anEraseDuringTheDecisionPostsNothing() =
+        runTest {
+            val inserted = store(burst())
+            // The delete-all ran after the decision started: its insert is refused, so no row and no notification.
+            val erased =
+                object : ArousalTestRepository by repository {
+                    override suspend fun onModelPrompted(t: Instant): Boolean = false
+                }
+            val decision = ModelPromptEvaluator(erased, switches, settings, config, poster, clock, clock)
+
+            assertEquals(ALREADY_PROMPTED, decision.evaluate(inserted))
+            assertTrue(poster.shown.isEmpty())
+            assertTrue(repository.modelPrompts.isEmpty())
         }
 
     @Test

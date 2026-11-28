@@ -11,6 +11,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import pl.thelpy.core.common.ArousalTestEnabled
 import pl.thelpy.core.common.IoDispatcher
+import pl.thelpy.core.data.di.SystemClock
 import pl.thelpy.core.data.mapper.toEntity
 import pl.thelpy.core.data.mapper.toModel
 import pl.thelpy.core.database.ThelpyDatabase
@@ -115,8 +116,9 @@ public interface ArousalTestRepository {
     /**
      * Stores watch model verdicts, insert-or-ignore by `t` (a resent verdict keeps its first values). The result says
      * which `t`s are handled for the watch's ack and which of them were stored now ([VerdictStoreResult]). Empty when
-     * the test is off (no ack). An unreadable consent or a database failure throws: nothing is acked and the watch
-     * resends.
+     * the test is off (no ack). A verdict more than 5 min ahead of the phone's real time (not the debug clock
+     * offset) is handled but not stored. An unreadable consent or a database failure throws: nothing is acked and
+     * the watch resends.
      */
     public suspend fun storeVerdicts(verdicts: List<ModelVerdict>): VerdictStoreResult
 
@@ -138,7 +140,7 @@ public interface ArousalTestRepository {
     /**
      * MODEL prompt posted for the verdict at [t]: inserts row `model-<t epoch ms>` (trigger MODEL, moment_id null,
      * scheduled_at = t, prompted_at = now) when absent. `true` only when the row was inserted now (one row per t);
-     * `false` when it existed or the test is off.
+     * `false` when it existed, the test is off, or a delete-all is in its quiet period (no row then).
      */
     public suspend fun onModelPrompted(t: Instant): Boolean
 
@@ -183,7 +185,8 @@ public data class VerdictStoreResult(
  * the same change. Verdict stores are serialised too, so a delete-all waits for one in progress ([markErased]).
  */
 @Singleton
-@Suppress("TooManyFunctions") // One method per use of the test: prompts, answers, battery, files, retention.
+// TooManyFunctions: one method per use of the test. LongParameterList: the app clock and the real clock.
+@Suppress("TooManyFunctions", "LongParameterList")
 internal class LocalArousalTestRepository
     @Inject
     constructor(
@@ -193,6 +196,9 @@ internal class LocalArousalTestRepository
         @param:ArousalTestEnabled private val isEnabled: Boolean,
         private val clock: Clock,
         @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+        // The phone's real time for the clock-ahead rule; the app clock (shifted in debug) would park real verdicts.
+        // Defaults to the app clock where the two are the same (tests with no offset).
+        @param:SystemClock private val systemClock: Clock = clock,
     ) : ArousalTestRepository {
         private val surveys: SurveyResponseDao = database.surveyResponseDao()
         private val batteries: PhoneBatterySampleDao = database.phoneBatterySampleDao()
@@ -332,12 +338,13 @@ internal class LocalArousalTestRepository
                 settingsRepository.settings
                     .first()
                     .consents.sensorData
-            // The phone's clock at storing, whatever the caller passed as receivedAt.
-            val now = clock.instant()
+            // The clock-ahead rule compares with the phone's real time, never the debug clock offset.
+            val realNow = systemClock.instant()
             // Without the consent the verdicts are discarded, as raw files are. A watch clock far ahead would park its
             // verdicts in the future: they are acked and dropped, never stored.
-            val storable = if (consented) verdicts.filterNot { it.t > now.plus(MAX_CLOCK_AHEAD) } else emptyList()
-            val inserted = if (storable.isEmpty()) emptyList() else insertRows(storable, now)
+            val storable = if (consented) verdicts.filterNot { it.t > realNow.plus(MAX_CLOCK_AHEAD) } else emptyList()
+            // The row's receivedAt is the app clock at storing, whatever the caller passed.
+            val inserted = if (storable.isEmpty()) emptyList() else insertRows(storable, clock.instant())
             return VerdictStoreResult(handled = handled, inserted = inserted)
         }
 
@@ -379,17 +386,24 @@ internal class LocalArousalTestRepository
             until: Instant,
         ): List<ModelVerdict> = modelVerdicts.between(from, until).map { it.toModel() }
 
+        /**
+         * Under [storeLock], like the verdict stores: a delete-all either ran before (refused here, no row) or waits
+         * for this insert, and its clear then removes the row.
+         */
         override suspend fun onModelPrompted(t: Instant): Boolean {
             if (!enabled) return false
-            return surveys.insertIfAbsent(
-                unanswered(
-                    id = modelRowId(t),
-                    trigger = SurveyTrigger.MODEL,
-                    momentId = null,
-                    scheduledAt = t,
-                    promptedAt = clock.instant(),
-                ),
-            ) != -1L
+            return storeLock.withLock {
+                !refusedAfterErase() &&
+                    surveys.insertIfAbsent(
+                        unanswered(
+                            id = modelRowId(t),
+                            trigger = SurveyTrigger.MODEL,
+                            momentId = null,
+                            scheduledAt = t,
+                            promptedAt = clock.instant(),
+                        ),
+                    ) != -1L
+            }
         }
 
         override suspend fun lastPromptedAt(): Instant? = surveys.latestPromptedAt()

@@ -5,6 +5,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.warsawDate
+import pl.thelpy.core.data.di.SystemClock
 import pl.thelpy.core.data.repository.ArousalTestRepository
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.SettingsRepository
@@ -62,7 +63,8 @@ internal enum class ModelPromptOutcome {
  * stragglers.
  */
 @Singleton
-@Suppress("ReturnCount") // One return per check, in the order of the spec; each returns its outcome.
+// ReturnCount: one return per check, in the order of the spec. LongParameterList: the app clock and the real clock.
+@Suppress("ReturnCount", "LongParameterList")
 internal class ModelPromptEvaluator
     @Inject
     constructor(
@@ -72,6 +74,7 @@ internal class ModelPromptEvaluator
         private val configRepository: ConfigRepository,
         private val poster: SurveyPromptPoster,
         private val clock: Clock,
+        @param:SystemClock private val systemClock: Clock,
     ) {
         // Messages arrive one after another and each decision reads, then writes: one evaluation at a time.
         private val mutex = Mutex()
@@ -82,8 +85,8 @@ internal class ModelPromptEvaluator
         private suspend fun decide(inserted: List<Instant>): ModelPromptOutcome {
             val switches = modelSettings.switches.first()
             if (!switches.notifications) return ModelPromptOutcome.OFF
-            val now = clock.instant()
-            val candidates = freshOnWristVerdicts(inserted, now)
+            // Freshness is judged on the phone's real time: a debug clock offset must not drop a real verdict.
+            val candidates = freshOnWristVerdicts(inserted, systemClock.instant())
             if (candidates.isEmpty()) return ModelPromptOutcome.NO_CANDIDATE
 
             // The candidates are oldest first, so the history ends at the newest one and the last kept is the newest.
@@ -109,7 +112,8 @@ internal class ModelPromptEvaluator
             }
 
             val last = arousalTest.lastPromptedAt()
-            if (last != null && now < last.plus(PROMPT_COOLDOWN)) return ModelPromptOutcome.COOLDOWN
+            // The cooldown compares app times: the prompts it reads were stored with the app clock.
+            if (last != null && clock.instant() < last.plus(PROMPT_COOLDOWN)) return ModelPromptOutcome.COOLDOWN
             if (!settings.consents.notifications || !poster.canPost()) return ModelPromptOutcome.NOTIFICATIONS_OFF
 
             // The row first, then the notification: a crash in between leaves a row without a notification, never two.
@@ -118,7 +122,7 @@ internal class ModelPromptEvaluator
             return ModelPromptOutcome.PROMPTED
         }
 
-        /** The verdicts [inserted] that are on the wrist and within [FRESHNESS] of [now], oldest first. */
+        /** The verdicts [inserted] on the wrist and within [FRESHNESS] of [now] (either side), oldest first. */
         private suspend fun freshOnWristVerdicts(
             inserted: List<Instant>,
             now: Instant,
@@ -131,7 +135,10 @@ internal class ModelPromptEvaluator
         }
 
         companion object {
-            /** A verdict notifies only this close to now: a late or backlog one never asks, nor a clock ahead. */
+            /**
+             * A verdict notifies only when it lies within 5 min of now, by the phone's real time: a late or backlog one
+             * never asks, and neither does one from a watch clock more than 5 min ahead.
+             */
             val FRESHNESS: Duration = Duration.ofMinutes(5)
 
             /** How far back the filters look: mute and persistence need the verdicts before the newest one. */
