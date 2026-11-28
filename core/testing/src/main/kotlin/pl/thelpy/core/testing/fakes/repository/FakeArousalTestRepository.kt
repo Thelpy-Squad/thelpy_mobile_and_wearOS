@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import pl.thelpy.core.data.repository.ArousalTestRepository
+import pl.thelpy.core.data.repository.VerdictStoreResult
 import pl.thelpy.core.model.BatterySample
 import pl.thelpy.core.model.ModelVerdict
 import pl.thelpy.core.model.RawWatchFile
@@ -138,12 +139,13 @@ public class FakeArousalTestRepository(
         until: Instant,
     ): List<RawWatchFile> = rawFiles.filter { it.windowStart >= from && it.windowStart < until }
 
-    override suspend fun storeVerdicts(verdicts: List<ModelVerdict>): List<Instant> {
-        if (!enabled || verdicts.isEmpty()) return emptyList()
+    override suspend fun storeVerdicts(verdicts: List<ModelVerdict>): VerdictStoreResult {
+        if (!enabled || verdicts.isEmpty()) return VerdictStoreResult.NONE
         val stored = this.verdicts.value.toMutableMap()
+        val inserted = verdicts.filterNot { stored.containsKey(it.t) }.map { it.t }.distinct()
         verdicts.forEach { stored.putIfAbsent(it.t, it) }
         this.verdicts.value = stored
-        return verdicts.map { it.t }.distinct()
+        return VerdictStoreResult(handled = verdicts.map { it.t }.distinct(), inserted = inserted)
     }
 
     override fun observeVerdictsFrom(from: Instant): Flow<List<ModelVerdict>> =

@@ -112,12 +112,60 @@ class ThelpyNotifierTest {
     }
 
     @Test
+    fun surveySlots_haveTheirOwnIdsBelowTheTaskRange() {
+        assertEquals(1_500, ThelpyNotifier.surveyNotificationId(SurveyPromptSlot.RANDOM))
+        assertEquals(1_501, ThelpyNotifier.surveyNotificationId(SurveyPromptSlot.MODEL))
+        assertTrue(ThelpyNotifier.MODEL_SURVEY_NOTIFICATION_ID < 2_000)
+    }
+
+    @Test
     fun surveyPrompt_showReplacesTheUnansweredOneAndCancelRemovesIt() {
         notifier.showSurveyPrompt("random-2026-03-02-0")
         notifier.showSurveyPrompt("random-2026-03-02-1")
         assertEquals(1, shadowOf(manager).allNotifications.size)
         notifier.cancelSurveyPrompt()
         assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    }
+
+    @Test
+    fun surveyPrompt_randomAndModelSlotsAreTwoNotificationsWithTheirOwnDeepLinks() {
+        notifier.showSurveyPrompt("random-2026-03-02-0")
+        notifier.showSurveyPrompt("model-1764331230000", SurveyPromptSlot.MODEL)
+
+        val posted = shadowOf(manager).allNotifications
+        assertEquals(2, posted.size)
+        assertEquals(
+            setOf("thelpy://survey/random-2026-03-02-0", "thelpy://survey/model-1764331230000"),
+            posted.map { shadowOf(it.contentIntent).savedIntent.dataString }.toSet(),
+        )
+    }
+
+    @Test
+    fun surveyPrompt_modelReplacesOnlyTheUnansweredModelOne_andCancelRemovesIt() {
+        notifier.showSurveyPrompt("random-2026-03-02-0")
+        notifier.showSurveyPrompt("model-1764331230000", SurveyPromptSlot.MODEL)
+        notifier.showSurveyPrompt("model-1764331260000", SurveyPromptSlot.MODEL)
+        assertEquals(2, shadowOf(manager).allNotifications.size)
+
+        notifier.cancelSurveyPrompt(SurveyPromptSlot.MODEL)
+        assertEquals(
+            listOf("thelpy://survey/random-2026-03-02-0"),
+            shadowOf(manager).allNotifications.map { shadowOf(it.contentIntent).savedIntent.dataString },
+        )
+    }
+
+    @Test
+    fun surveyPrompt_randomSlotKeepsTheRandomIdAndDeepLink() {
+        val notification = notifier.surveyPrompt("random-2026-03-02-0")
+        assertEquals(
+            "thelpy://survey/random-2026-03-02-0",
+            shadowOf(notification.contentIntent).savedIntent.dataString,
+        )
+        val explicit = notifier.surveyPrompt("random-2026-03-02-0", SurveyPromptSlot.RANDOM)
+        assertEquals(
+            "thelpy://survey/random-2026-03-02-0",
+            shadowOf(explicit.contentIntent).savedIntent.dataString,
+        )
     }
 
     @Test

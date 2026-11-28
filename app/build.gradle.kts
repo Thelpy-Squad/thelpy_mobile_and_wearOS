@@ -224,6 +224,7 @@ val releaseCheckTests =
         "pl.thelpy.app.ReleaseHasNoApiLoggerTest",
         "pl.thelpy.app.ArousalVerdictReceiverBindingTest",
         "pl.thelpy.app.ModelVerdictReleaseGuardTest",
+        "pl.thelpy.app.ReleaseHasNoArousalModelTest",
     )
 tasks.withType<Test>().named { it == "testRemoteReleaseCheckUnitTest" }.configureEach {
     val expectedClasses = releaseCheckTests.toList()

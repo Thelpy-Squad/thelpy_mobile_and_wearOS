@@ -4,9 +4,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The phone's verdict codec on what the watch can send: extra and missing keys, garbage, and invalid verdicts. */
+/**
+ * The phone's verdict codec on what the watch can send: extra and missing keys, garbage at the top level, and elements
+ * read one by one (an unusable element is dropped, its readable time is discarded and acked).
+ */
 class VerdictCodecTest {
     private val t0 = 1_764_331_230_000L
+    private val t1 = t0 + STEP_MS
 
     private val expected =
         WireVerdict(
@@ -59,7 +63,7 @@ class VerdictCodecTest {
         val newerVerdict = verdictJson().removeSuffix("}") + ",\"quality\":{\"level\":2}}"
         val payload = """{"v":1,"from":"newer watch","verdicts":[$newerVerdict]}"""
 
-        assertEquals(listOf(expected), VerdictCodec.decode(payload.encodeToByteArray()))
+        assertEquals(listOf(expected), VerdictCodec.decode(payload.encodeToByteArray())?.valid)
     }
 
     @Test
@@ -89,7 +93,7 @@ class VerdictCodecTest {
                     computeMs = null,
                 ),
             ),
-            VerdictCodec.decode(payload.encodeToByteArray()),
+            VerdictCodec.decode(payload.encodeToByteArray())?.valid,
         )
     }
 
@@ -97,14 +101,14 @@ class VerdictCodecTest {
     fun missingOnWristReadsAsOffWrist() {
         val withoutKey = verdictJson().replace("\"onWrist\":true,", "")
 
-        assertEquals(listOf(expected.copy(onWrist = false)), VerdictCodec.decode(message(withoutKey)))
+        assertEquals(listOf(expected.copy(onWrist = false)), VerdictCodec.decode(message(withoutKey))?.valid)
     }
 
     @Test
     fun onWristFalseIsKept() {
         val offWrist = verdictJson(onWrist = "false")
 
-        assertEquals(listOf(expected.copy(onWrist = false)), VerdictCodec.decode(message(offWrist)))
+        assertEquals(listOf(expected.copy(onWrist = false)), VerdictCodec.decode(message(offWrist))?.valid)
     }
 
     @Test
@@ -115,19 +119,19 @@ class VerdictCodecTest {
     }
 
     @Test
-    fun garbagePayloadsAreNullNotAnEmptyList() {
+    fun garbageAtTheTopLevelIsNullNotAnEmptyMessage() {
         val garbage =
             listOf(
                 "".encodeToByteArray(),
                 "not json".encodeToByteArray(),
                 "{}".encodeToByteArray(),
                 "[]".encodeToByteArray(),
+                """[{"v":1,"verdicts":[]}]""".encodeToByteArray(),
                 """{"v":1}""".encodeToByteArray(),
-                """{"v":"one","verdicts":[]}""".encodeToByteArray(),
-                """{"v":1,"verdicts":[{"t":$t0}]}""".encodeToByteArray(),
-                // Numbers the Double parser cannot hold make the whole message garbage, as NaN does (not one verdict).
-                message(verdictJson(p = "NaN")),
-                message(verdictJson(p = "1e400")),
+                """{"v":"1","verdicts":[]}""".encodeToByteArray(),
+                """{"v":1.0,"verdicts":[]}""".encodeToByteArray(),
+                """{"v":1,"verdicts":{}}""".encodeToByteArray(),
+                """{"v":1,"verdicts":"none"}""".encodeToByteArray(),
                 byteArrayOf(0xFF.toByte()),
             )
 
@@ -139,21 +143,72 @@ class VerdictCodecTest {
         val invalid =
             listOf(
                 "time not positive" to verdictJson(t = "0"),
-                "time off the 30 s grid" to verdictJson(t = "${t0 + 1_000}"),
-                "probability above one" to verdictJson(p = "1.5"),
-                "probability negative" to verdictJson(p = "-0.1"),
-                "motion negative" to verdictJson(motion = "-1.0"),
-                "imputed negative" to verdictJson(imputed = "-1"),
-                "computeMs negative" to verdictJson(computeMs = "-5"),
-                "fired without probability" to verdictJson(fired = "true", p = "null"),
-                "fired while not worn" to verdictJson(fired = "true", worn = "false"),
-                "blank model" to verdictJson(model = "\" \""),
-                "blank version" to verdictJson(version = "\"\""),
+                "time off the 30 s grid" to verdictJson(t = "${t1 + 1_000}"),
+                "probability above one" to verdictJson(t = "$t1", p = "1.5"),
+                "probability negative" to verdictJson(t = "$t1", p = "-0.1"),
+                "motion negative" to verdictJson(t = "$t1", motion = "-1.0"),
+                "imputed negative" to verdictJson(t = "$t1", imputed = "-1"),
+                "computeMs negative" to verdictJson(t = "$t1", computeMs = "-5"),
+                "fired without probability" to verdictJson(t = "$t1", fired = "true", p = "null"),
+                "fired while not worn" to verdictJson(t = "$t1", fired = "true", worn = "false"),
+                "blank model" to verdictJson(t = "$t1", model = "\" \""),
+                "blank version" to verdictJson(t = "$t1", version = "\"\""),
             )
 
         invalid.forEach { (rule, bad) ->
-            assertEquals(rule, listOf(expected), VerdictCodec.decode(message(verdictJson(), bad)))
+            assertEquals(rule, listOf(expected), VerdictCodec.decode(message(verdictJson(), bad))?.valid)
         }
+    }
+
+    @Test
+    fun aNonFiniteNumberDiscardsItsElementWithItsTime() {
+        // NaN and 1e400 are not finite doubles: the element is unusable, its readable time is acked.
+        listOf("NaN", "1e400").forEach { value ->
+            val decoded = VerdictCodec.decode(message(verdictJson(t = "$t1", p = value), verdictJson()))
+
+            assertEquals(value, listOf(expected), decoded?.valid)
+            assertEquals(value, listOf(t1), decoded?.discarded)
+        }
+    }
+
+    @Test
+    fun badElementAmongGoodOnesIsDiscardedAndTheTimesKeepTheElementOrder() {
+        val payload =
+            message(verdictJson(t = "$t1", p = "\"x\""), verdictJson(), verdictJson(t = "${t0 + 1_000}"))
+
+        val decoded = VerdictCodec.decode(payload)
+
+        assertEquals(listOf(expected), decoded?.valid)
+        assertEquals(listOf(t1, t0 + 1_000), decoded?.discarded)
+        assertEquals(listOf(t1, t0, t0 + 1_000), decoded?.times)
+    }
+
+    @Test
+    fun anElementWithoutAReadableTimeIsDroppedSilently() {
+        val payload =
+            message(
+                """{"p":0.5,"fired":false}""",
+                """{"t":"$t1","p":"x"}""",
+                """{"t":1.5,"fired":false}""",
+                """{"t":true}""",
+                "5",
+                verdictJson(),
+            )
+
+        val decoded = VerdictCodec.decode(payload)
+
+        assertEquals(listOf(expected), decoded?.valid)
+        assertEquals(emptyList<Long>(), decoded?.discarded)
+        assertEquals(listOf(t0), decoded?.times)
+    }
+
+    @Test
+    fun aTimeThatIsValidInOneElementAndDiscardedInAnotherCountsAsValidOnly() {
+        val decoded = VerdictCodec.decode(message(verdictJson(t = "$t0", p = "\"x\""), verdictJson()))
+
+        assertEquals(listOf(expected), decoded?.valid)
+        assertEquals(emptyList<Long>(), decoded?.discarded)
+        assertEquals(listOf(t0), decoded?.times)
     }
 
     @Test
@@ -162,12 +217,19 @@ class VerdictCodecTest {
 
         assertEquals(
             listOf(expected.copy(p = 1.0, fired = true, motion = 0.0, computeMs = 0)),
-            VerdictCodec.decode(message(edge)),
+            VerdictCodec.decode(message(edge))?.valid,
         )
     }
 
     @Test
     fun emptyVerdictListIsEmptyNotGarbage() {
-        assertEquals(emptyList<WireVerdict>(), VerdictCodec.decode("""{"v":1,"verdicts":[]}""".encodeToByteArray()))
+        assertEquals(
+            DecodedVerdicts(valid = emptyList(), discarded = emptyList(), times = emptyList()),
+            VerdictCodec.decode("""{"v":1,"verdicts":[]}""".encodeToByteArray()),
+        )
+    }
+
+    private companion object {
+        const val STEP_MS = 30_000L
     }
 }

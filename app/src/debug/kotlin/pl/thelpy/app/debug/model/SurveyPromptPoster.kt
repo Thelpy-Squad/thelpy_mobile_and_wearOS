@@ -1,5 +1,6 @@
 package pl.thelpy.app.debug.model
 
+import pl.thelpy.core.notifications.SurveyPromptSlot
 import pl.thelpy.core.notifications.ThelpyNotifier
 import javax.inject.Inject
 
@@ -12,7 +13,10 @@ internal interface SurveyPromptPoster {
     fun showSurveyPrompt(surveyId: String)
 }
 
-/** The app's poster: the same survey notification the RANDOM and MODEL prompts share. */
+/**
+ * The app's poster: the survey notification in the MODEL slot, so it never replaces an unanswered RANDOM prompt (and
+ * the other way round).
+ */
 internal class NotifierSurveyPromptPoster
     @Inject
     constructor(
@@ -21,6 +25,6 @@ internal class NotifierSurveyPromptPoster
         override fun canPost(): Boolean = notifier.canPost()
 
         override fun showSurveyPrompt(surveyId: String) {
-            notifier.showSurveyPrompt(surveyId)
+            notifier.showSurveyPrompt(surveyId, SurveyPromptSlot.MODEL)
         }
     }

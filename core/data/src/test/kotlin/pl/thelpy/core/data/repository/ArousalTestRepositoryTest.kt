@@ -250,6 +250,7 @@ class ArousalTestRepositoryTest : DataTest() {
             moment("m-erase", MomentSource.WATCH)
             repo.onAlertPrompted("m-erase", start)
             repo.recordBattery(60, charging = true)
+            clock.setTo(start)
             repo.storeVerdicts(listOf(verdict(0)))
             db.clearAllTables()
 
@@ -383,9 +384,11 @@ class ArousalTestRepositoryTest : DataTest() {
     @Test
     fun storeVerdicts_returnsEveryWindow_andStoresItWithThePhonesReceiveTime() =
         runTest {
-            val handled = repo.storeVerdicts(listOf(verdict(0), verdict(30, probability = null)))
+            clock.setTo(start)
+            val stored = repo.storeVerdicts(listOf(verdict(0), verdict(30, probability = null)))
 
-            assertEquals(listOf(start, start.plusSeconds(30)), handled)
+            assertEquals(listOf(start, start.plusSeconds(30)), stored.handled)
+            assertEquals(listOf(start, start.plusSeconds(30)), stored.inserted)
             val received = clock.instant()
             assertEquals(
                 listOf(verdict(0), verdict(30, probability = null)).map { it.copy(receivedAt = received) },
@@ -396,6 +399,7 @@ class ArousalTestRepositoryTest : DataTest() {
     @Test
     fun storeVerdicts_keepsOnWristOfEachWindow() =
         runTest {
+            clock.setTo(start)
             repo.storeVerdicts(listOf(verdict(0, onWrist = true), verdict(30, onWrist = false)))
 
             assertEquals(listOf(true, false), repo.verdictsBetween(start, start.plusSeconds(60)).map { it.onWrist })
@@ -404,36 +408,94 @@ class ArousalTestRepositoryTest : DataTest() {
     @Test
     fun storeVerdicts_aResentWindowKeepsItsFirstValues_andIsStillHandled() =
         runTest {
+            clock.setTo(start)
             repo.storeVerdicts(listOf(verdict(0, probability = 0.2)))
             clock.advanceBy(Duration.ofMinutes(1))
 
-            assertEquals(listOf(start), repo.storeVerdicts(listOf(verdict(0, probability = 0.9))))
-            assertEquals(listOf(start), repo.storeVerdicts(listOf(verdict(0, 0.1), verdict(0, 0.8))))
+            val resent = repo.storeVerdicts(listOf(verdict(0, probability = 0.9)))
+            assertEquals(listOf(start), resent.handled)
+            assertEquals(emptyList<Instant>(), resent.inserted)
+            assertEquals(listOf(start), repo.storeVerdicts(listOf(verdict(0, 0.1), verdict(0, 0.8))).handled)
             assertEquals(listOf(0.2), repo.verdictsBetween(start, start.plusSeconds(1)).map { it.probability })
+        }
+
+    @Test
+    fun storeVerdicts_insertsOnlyTheWindowsNotStoredBefore() =
+        runTest {
+            clock.setTo(start)
+            repo.storeVerdicts(listOf(verdict(0)))
+
+            val result = repo.storeVerdicts(listOf(verdict(0), verdict(30)))
+
+            assertEquals(listOf(start, start.plusSeconds(30)), result.handled)
+            assertEquals(listOf(start.plusSeconds(30)), result.inserted)
+        }
+
+    @Test
+    fun storeVerdicts_aWindowMoreThanFiveMinutesAheadOfThePhoneIsHandledButNotStored() =
+        runTest {
+            // Exactly five minutes ahead is still stored; the next window is not.
+            clock.setTo(start.minusSeconds(300))
+            val result = repo.storeVerdicts(listOf(verdict(0), verdict(30)))
+
+            assertEquals(listOf(start, start.plusSeconds(30)), result.handled)
+            assertEquals(listOf(start), result.inserted)
+            assertEquals(listOf(start), repo.verdictsBetween(Instant.EPOCH, start.plusSeconds(60)).map { it.t })
+        }
+
+    @Test
+    fun storeVerdicts_rightAfterADeleteAll_isRefusedAndStoresNothing() =
+        runTest {
+            clock.setTo(start)
+            ModelVerdictEraser(repo).erase()
+
+            val result = repo.storeVerdicts(listOf(verdict(0)))
+
+            assertEquals(VerdictStoreResult(emptyList(), emptyList(), refused = true), result)
+            assertTrue(repo.verdictsBetween(Instant.EPOCH, start.plusSeconds(1)).isEmpty())
+        }
+
+    @Test
+    fun storeVerdicts_afterTheQuietPeriodOfADeleteAll_isStoredAgain() =
+        runTest {
+            clock.setTo(start)
+            ModelVerdictEraser(repo).erase()
+            clock.advanceBy(RawWatchFileStore.ERASE_QUIET_PERIOD.plusSeconds(1))
+
+            val result = repo.storeVerdicts(listOf(verdict(0)))
+
+            assertEquals(listOf(start), result.inserted)
+            assertEquals(listOf(start), repo.verdictsBetween(Instant.EPOCH, start.plusSeconds(1)).map { it.t })
         }
 
     @Test
     fun storeVerdicts_withoutTheSensorDataConsent_isHandledButNotStored() =
         runTest {
+            clock.setTo(start)
             val withoutConsent =
                 LocalArousalTestRepository(context, db, FakeSettingsRepository(AppSettings()), true, clock, io)
 
-            assertEquals(listOf(start), withoutConsent.storeVerdicts(listOf(verdict(0))))
+            val result = withoutConsent.storeVerdicts(listOf(verdict(0)))
+
+            assertEquals(listOf(start), result.handled)
+            assertEquals(emptyList<Instant>(), result.inserted)
             assertTrue(repo.verdictsBetween(start, start.plusSeconds(1)).isEmpty())
         }
 
     @Test
-    fun storeVerdicts_withTheTestOff_isEmptyAndStoresNothing() =
+    fun storeVerdicts_withTheTestOff_isNoneAndStoresNothing() =
         runTest {
+            clock.setTo(start)
             val off = LocalArousalTestRepository(context, db, settings, false, clock, io)
 
-            assertTrue(off.storeVerdicts(listOf(verdict(0))).isEmpty())
+            assertEquals(VerdictStoreResult.NONE, off.storeVerdicts(listOf(verdict(0))))
             assertTrue(repo.verdictsBetween(start, start.plusSeconds(1)).isEmpty())
         }
 
     @Test
     fun verdictsBetween_fromIsInclusive_untilIsExclusive_andOldestFirst() =
         runTest {
+            clock.setTo(start)
             repo.storeVerdicts(listOf(verdict(60), verdict(0), verdict(30), verdict(90)))
 
             assertEquals(
@@ -445,6 +507,7 @@ class ArousalTestRepositoryTest : DataTest() {
     @Test
     fun observeVerdicts_emitAfterAStore() =
         runTest {
+            clock.setTo(start)
             repo.observeVerdictsFrom(start.plusSeconds(30)).test {
                 assertEquals(emptyList<ModelVerdict>(), awaitItem())
                 repo.storeVerdicts(listOf(verdict(60), verdict(0), verdict(30)))

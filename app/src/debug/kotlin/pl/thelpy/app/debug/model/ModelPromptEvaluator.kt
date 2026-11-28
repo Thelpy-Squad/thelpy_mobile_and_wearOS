@@ -12,30 +12,28 @@ import pl.thelpy.core.model.ModelVerdict
 import pl.thelpy.core.model.MomentPromptSettings
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** What the evaluator decided about the newest verdict. The first check that fails names the outcome. */
+/** What the evaluator decided about one message. The first check that fails names the outcome. */
 internal enum class ModelPromptOutcome {
     /** "Powiadomienia modelu" is off. */
     OFF,
 
-    /** No verdict is stored yet. */
-    NO_VERDICT,
+    /**
+     * No verdict the message inserted is on the wrist and within [ModelPromptEvaluator.FRESHNESS] of now: a resent
+     * message, a late or backlog one, or one with off-wrist verdicts only.
+     */
+    NO_CANDIDATE,
 
-    /** The newest verdict is more than [ModelPromptEvaluator.FRESHNESS] away from now: late or backlog, no prompt. */
-    STALE,
-
-    /** The newest verdict is off-wrist (spec §2.7): an off-wrist newest verdict never prompts. */
-    OFF_WRIST,
-
-    /** The enabled filters drop the newest verdict, so it is not an alert. */
+    /** The enabled filters keep none of the candidates as an alert. */
     NOT_AN_ALERT,
 
-    /** The verdict falls into the quiet hours of the moment prompt settings. */
+    /** The newest kept alert falls into the quiet hours of the moment prompt settings. */
     QUIET_HOURS,
 
-    /** The verdict's Warsaw day already has `dailyPromptLimit` MODEL prompts. */
+    /** The alert's Warsaw day already has `dailyPromptLimit` MODEL prompts. */
     DAILY_LIMIT,
 
     /** A survey prompt of any trigger was posted less than [ModelPromptEvaluator.PROMPT_COOLDOWN] ago. */
@@ -52,11 +50,16 @@ internal enum class ModelPromptOutcome {
 }
 
 /**
- * Decides whether the newest model verdict gets a survey notification (spec §5.5, debug field test). Checks run in the
- * order of [evaluate]; the first failing one is the outcome. Only the newest verdict can prompt, and only when it is on
- * the wrist and the enabled filters keep it as an alert over the last [LOOKBACK] of on-wrist verdicts (spec §2.7).
- * `onlyRecordMode` and the MOMENTS widget do not apply: they are about moments, and a MODEL prompt is not one.
- * Exceptions propagate; the ingest guards the call.
+ * Decides whether a message gets a MODEL survey notification (spec §5.5, debug field test). The candidates are the
+ * verdicts the message inserted that are on the wrist and within [FRESHNESS] of now. The enabled filters run over the
+ * on-wrist verdicts up to the newest candidate (every filter is causal, so one pass serves all candidates), and the
+ * newest kept alert is the only one that goes on to the remaining checks: at most one prompt per message. Quiet hours,
+ * the daily limit and the cooldown are checked in the order of [decide]. `onlyRecordMode` and the MOMENTS widget do not
+ * apply: they are about moments, and a MODEL prompt is not one. Exceptions propagate; the ingest guards the call.
+ *
+ * Known limit: a verdict that arrives after a later one (out of order, e.g. the step t−30 s delivered after t) can make
+ * t look like a rising edge that it would not be with the full history. There is deliberately no delay to wait for
+ * stragglers.
  */
 @Singleton
 @Suppress("ReturnCount") // One return per check, in the order of the spec; each returns its outcome.
@@ -70,23 +73,29 @@ internal class ModelPromptEvaluator
         private val poster: SurveyPromptPoster,
         private val clock: Clock,
     ) {
-        // Verdicts of one message arrive together and the checks read, then write: one evaluation at a time.
+        // Messages arrive one after another and each decision reads, then writes: one evaluation at a time.
         private val mutex = Mutex()
 
-        suspend fun evaluate(): ModelPromptOutcome = mutex.withLock { decide() }
+        /** Decides about the verdicts [inserted] by one message, as the store reported them (oldest first or not). */
+        suspend fun evaluate(inserted: List<Instant>): ModelPromptOutcome = mutex.withLock { decide(inserted) }
 
-        private suspend fun decide(): ModelPromptOutcome {
+        private suspend fun decide(inserted: List<Instant>): ModelPromptOutcome {
             val switches = modelSettings.switches.first()
             if (!switches.notifications) return ModelPromptOutcome.OFF
-            val latest = arousalTest.latestVerdict() ?: return ModelPromptOutcome.NO_VERDICT
             val now = clock.instant()
-            if (Duration.between(latest.t, now).abs() > FRESHNESS) return ModelPromptOutcome.STALE
-            if (!latest.onWrist) return ModelPromptOutcome.OFF_WRIST
-            if (latest.t.toEpochMilli() !in
-                keptAlerts(latest, switches.filters())
-            ) {
-                return ModelPromptOutcome.NOT_AN_ALERT
-            }
+            val candidates = freshOnWristVerdicts(inserted, now)
+            if (candidates.isEmpty()) return ModelPromptOutcome.NO_CANDIDATE
+
+            // The candidates are oldest first, so the history ends at the newest one and the last kept is the newest.
+            val history =
+                arousalTest.verdictsBetween(
+                    candidates.first().t.minus(LOOKBACK),
+                    candidates.last().t.plusMillis(1),
+                )
+            val alerts = ModelFilters.alerts(history.onWristSteps(), switches.filters()).toSet()
+            val kept = candidates.filter { it.t.toEpochMilli() in alerts }
+            val latest = kept.lastOrNull()
+            if (latest == null) return ModelPromptOutcome.NOT_AN_ALERT
 
             val settings = settingsRepository.settings.first()
             val prompt = MomentPromptSettings.resolve(settings, configRepository.config.first()?.momentDefaults)
@@ -109,13 +118,16 @@ internal class ModelPromptEvaluator
             return ModelPromptOutcome.PROMPTED
         }
 
-        /** The alert times (epoch ms, oldest first) the [filters] keep, over the on-wrist verdicts up to [latest]. */
-        private suspend fun keptAlerts(
-            latest: ModelVerdict,
-            filters: FilterSwitches,
-        ): List<Long> {
-            val verdicts = arousalTest.verdictsBetween(latest.t.minus(LOOKBACK), latest.t.plusMillis(1))
-            return ModelFilters.alerts(verdicts.onWristSteps(), filters)
+        /** The verdicts [inserted] that are on the wrist and within [FRESHNESS] of [now], oldest first. */
+        private suspend fun freshOnWristVerdicts(
+            inserted: List<Instant>,
+            now: Instant,
+        ): List<ModelVerdict> {
+            if (inserted.isEmpty()) return emptyList()
+            val times = inserted.toSet()
+            return arousalTest
+                .verdictsBetween(inserted.min(), inserted.max().plusMillis(1))
+                .filter { it.t in times && it.onWrist && Duration.between(it.t, now).abs() <= FRESHNESS }
         }
 
         companion object {

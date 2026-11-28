@@ -113,12 +113,12 @@ public interface ArousalTestRepository {
     public fun observeLatestRawFiles(limit: Int): Flow<List<RawWatchFile>>
 
     /**
-     * Stores watch model verdicts, insert-or-ignore by `t` (a resent verdict keeps its first values). Returns the `t`
-     * of every verdict that is now handled, for the watch's ack: stored now or earlier, or discarded because the
-     * sensor-data consent is off (like raw files and batches: the watch may then drop them). Empty when the test is off
-     * (no ack). An unreadable consent or a database failure throws: nothing is acked and the watch resends.
+     * Stores watch model verdicts, insert-or-ignore by `t` (a resent verdict keeps its first values). The result says
+     * which `t`s are handled for the watch's ack and which of them were stored now ([VerdictStoreResult]). Empty when
+     * the test is off (no ack). An unreadable consent or a database failure throws: nothing is acked and the watch
+     * resends.
      */
-    public suspend fun storeVerdicts(verdicts: List<ModelVerdict>): List<Instant>
+    public suspend fun storeVerdicts(verdicts: List<ModelVerdict>): VerdictStoreResult
 
     /** Verdicts with `t >= from`, oldest first; emits again on every store or delete (debug menu). */
     public fun observeVerdictsFrom(from: Instant): Flow<List<ModelVerdict>>
@@ -161,9 +161,26 @@ public interface ArousalTestRepository {
 }
 
 /**
+ * Outcome of storing one verdict message. [handled]: the `t`s the watch may drop (ack), stored now or earlier, or
+ * discarded (no sensor-data consent, or a clock far ahead). [inserted]: the `t`s this store wrote. [refused]: the
+ * store is in the quiet period after a delete-all; nothing is stored and nothing may be acked, so the watch keeps the
+ * message.
+ */
+public data class VerdictStoreResult(
+    val handled: List<Instant>,
+    val inserted: List<Instant>,
+    val refused: Boolean = false,
+) {
+    public companion object {
+        /** Nothing handled: the test is off, or the message had no verdicts. */
+        public val NONE: VerdictStoreResult = VerdictStoreResult(emptyList(), emptyList())
+    }
+}
+
+/**
  * Stores what the arousal test writes; [enabled] comes from the `@ArousalTestEnabled` flag
  * (`BuildConfig.AROUSAL_TEST`). The battery writes are serialised, so two sampling paths at once cannot both store
- * the same change.
+ * the same change. Verdict stores are serialised too, so a delete-all waits for one in progress ([markErased]).
  */
 @Singleton
 @Suppress("TooManyFunctions") // One method per use of the test: prompts, answers, battery, files, retention.
@@ -184,6 +201,13 @@ internal class LocalArousalTestRepository
         private val moments: MomentDao = database.momentDao()
         private val rawDir = File(context.filesDir, RawWatchFileStore.DIR_NAME)
         private val batteryLock = Mutex()
+        private val storeLock = Mutex()
+
+        /**
+         * When [markErased] last ran: verdicts arriving within [RawWatchFileStore.ERASE_QUIET_PERIOD] after it are
+         * refused.
+         */
+        @Volatile private var erasedAt: Instant? = null
 
         override val enabled: Boolean get() = isEnabled
 
@@ -290,21 +314,58 @@ internal class LocalArousalTestRepository
         override fun observeLatestRawFiles(limit: Int): Flow<List<RawWatchFile>> =
             rawFiles.observeLatestReceived(limit).map { files -> files.map { it.toModel() } }
 
-        override suspend fun storeVerdicts(verdicts: List<ModelVerdict>): List<Instant> {
-            if (!enabled || verdicts.isEmpty()) return emptyList()
+        override suspend fun storeVerdicts(verdicts: List<ModelVerdict>): VerdictStoreResult {
+            if (!enabled) return VerdictStoreResult.NONE
+            return storeLock.withLock {
+                when {
+                    refusedAfterErase() -> VerdictStoreResult(emptyList(), emptyList(), refused = true)
+                    verdicts.isEmpty() -> VerdictStoreResult.NONE
+                    else -> insertVerdicts(verdicts)
+                }
+            }
+        }
+
+        /** Stores the verdicts that the consent and the clock allow; the others are handled, without a row. */
+        private suspend fun insertVerdicts(verdicts: List<ModelVerdict>): VerdictStoreResult {
             val handled = verdicts.map { it.t }.distinct()
             val consented =
                 settingsRepository.settings
                     .first()
                     .consents.sensorData
-            // Without the consent the verdicts are discarded, as raw files are; the watch may then drop them.
-            if (consented) {
-                // The phone's clock at storing, whatever the caller passed as receivedAt.
-                val now = clock.instant()
-                modelVerdicts.insertAll(verdicts.map { it.copy(receivedAt = now).toEntity() })
-            }
-            return handled
+            // The phone's clock at storing, whatever the caller passed as receivedAt.
+            val now = clock.instant()
+            // Without the consent the verdicts are discarded, as raw files are. A watch clock far ahead would park its
+            // verdicts in the future: they are acked and dropped, never stored.
+            val storable = if (consented) verdicts.filterNot { it.t > now.plus(MAX_CLOCK_AHEAD) } else emptyList()
+            val inserted = if (storable.isEmpty()) emptyList() else insertRows(storable, now)
+            return VerdictStoreResult(handled = handled, inserted = inserted)
         }
+
+        /** Inserts [verdicts] and returns the `t`s whose rows were new; a resent `t` keeps the row it had. */
+        private suspend fun insertRows(
+            verdicts: List<ModelVerdict>,
+            receivedAt: Instant,
+        ): List<Instant> {
+            val rowIds = modelVerdicts.insertAll(verdicts.map { it.copy(receivedAt = receivedAt).toEntity() })
+            return verdicts.filterIndexed { index, _ -> rowIds[index] != -1L }.map { it.t }
+        }
+
+        /**
+         * Delete-all (see [ModelVerdictEraser]): waits for a store in progress, then refuses verdicts for a while. The
+         * lock is taken and released by hand, so the `try` is visible; `withLock` is inline.
+         */
+        @Suppress("RedundantSuspendModifier") // False positive: `Mutex.lock` suspends, detekt does not count it.
+        internal suspend fun markErased() {
+            storeLock.lock()
+            try {
+                erasedAt = clock.instant()
+            } finally {
+                storeLock.unlock()
+            }
+        }
+
+        private fun refusedAfterErase(): Boolean =
+            erasedAt?.let { clock.instant().isBefore(it.plus(RawWatchFileStore.ERASE_QUIET_PERIOD)) } ?: false
 
         override fun observeVerdictsFrom(from: Instant): Flow<List<ModelVerdict>> =
             modelVerdicts.observeFrom(from).map { rows -> rows.map { it.toModel() } }
@@ -414,6 +475,12 @@ internal val BATTERY_HEARTBEAT: Duration = Duration.ofSeconds(60)
 /** A raw file or `.part` file with no index row is an orphan of a crash or a race; retention deletes it after this. */
 internal val ORPHAN_AGE: Duration = Duration.ofHours(1)
 
+/**
+ * How far after the phone's clock a verdict may lie and still be stored (a watch whose clock runs ahead). Such a
+ * verdict is acked, so the watch drops it, but not stored: no row may lie in the future for the MODEL prompt decision.
+ */
+internal val MAX_CLOCK_AHEAD: Duration = Duration.ofMinutes(5)
+
 /** Whether a reading is stored, given the latest stored one (`null` = none yet). Pure, so the rule is tested alone. */
 internal fun shouldStoreBattery(
     latest: BatterySample?,
@@ -438,5 +505,20 @@ internal class ArousalTestFileEraser
     ) : LocalDataEraser {
         override suspend fun erase() {
             store.eraseAll()
+        }
+    }
+
+/**
+ * Delete-all of the model verdicts (arousal field test). It starts the quiet period before the rows are cleared: a
+ * verdict arriving meanwhile is refused, not acked, so the watch keeps it and it is discarded once the consent is
+ * cleared. Erasers run before the database is cleared (`SessionRepository`).
+ */
+internal class ModelVerdictEraser
+    @Inject
+    constructor(
+        private val repository: LocalArousalTestRepository,
+    ) : LocalDataEraser {
+        override suspend fun erase() {
+            repository.markErased()
         }
     }

@@ -39,7 +39,11 @@ class VerdictContractFixturesTest {
 
     @Test
     fun decodesTheGoldenVerdictMessage() {
-        assertEquals(listOf(worn, notWorn), VerdictCodec.decode(WearContractExamples.read(verdictsFile)))
+        val decoded = VerdictCodec.decode(WearContractExamples.read(verdictsFile))
+
+        assertEquals(listOf(worn, notWorn), decoded?.valid)
+        assertEquals(emptyList<Long>(), decoded?.discarded)
+        assertEquals(listOf(worn.t, notWorn.t), decoded?.times)
     }
 
     @Test

@@ -27,6 +27,7 @@ import pl.thelpy.core.data.repository.LocalMomentRepository
 import pl.thelpy.core.data.repository.LocalNotesRepository
 import pl.thelpy.core.data.repository.LocalRatingRepository
 import pl.thelpy.core.data.repository.LocalSensorRepository
+import pl.thelpy.core.data.repository.ModelVerdictEraser
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.NotesRepository
 import pl.thelpy.core.data.repository.OfflineFirstConfigRepository
@@ -127,6 +128,11 @@ internal interface DataBindingsModule {
     @Binds
     @IntoSet
     fun arousalTestFileEraser(impl: ArousalTestFileEraser): LocalDataEraser
+
+    /** Delete-all starts the quiet period of the model verdicts, so a verdict arriving meanwhile is refused. */
+    @Binds
+    @IntoSet
+    fun modelVerdictEraser(impl: ModelVerdictEraser): LocalDataEraser
 
     @Binds
     fun watchRepository(impl: DefaultWatchRepository): WatchRepository

@@ -73,6 +73,30 @@ class ModelVerdictReleaseGuardTest {
         assertTrue("src/debug does not bind ArousalVerdictReceiver", BINDS_RECEIVER.containsMatchIn(debugText))
     }
 
+    @Test
+    fun onlyTheDebugBuildPostsAModelSurvey() {
+        // The MODEL slot of the survey notification is used by the debug poster and by nothing else in production.
+        val offenders =
+            productionFiles()
+                .filterNot { it.relativePath().startsWith(CORE_NOTIFICATIONS_MAIN) }
+                .filter { it.readText().contains(MODEL_SLOT) }
+                .map { it.relativePath() }
+
+        assertTrue("SurveyPromptSlot.MODEL outside core/notifications/src/main: $offenders", offenders.isEmpty())
+    }
+
+    @Test
+    fun debugSourceSetPostsTheModelSurvey() {
+        // Positive control: the debug poster really uses the MODEL slot, so the check above is not vacuous.
+        val debugText =
+            File(appDir, "src/debug")
+                .walkTopDown()
+                .filter { it.isFile && it.extension == "kt" }
+                .joinToString("\n") { it.readText() }
+
+        assertTrue("src/debug does not post the MODEL slot", debugText.contains(MODEL_SLOT))
+    }
+
     private fun productionFiles(): List<File> =
         rootDir
             .walkTopDown()
@@ -99,6 +123,10 @@ class ModelVerdictReleaseGuardTest {
         val TEST_HELPERS = listOf("core/testing/", "core/testing-jvm/")
         const val CORE_MODEL = "core/model/"
         const val CORE_SENSORS_MAIN = "core/sensors/src/main/"
+        const val CORE_NOTIFICATIONS_MAIN = "core/notifications/src/main/"
+
+        /** The MODEL survey slot: declared in core:notifications, posted only by the debug build. */
+        const val MODEL_SLOT = "SurveyPromptSlot.MODEL"
 
         /** The MODEL prompt is created by the repository's implementation and declared in `core/model`. */
         val MODEL_PROMPT_OWNERS =

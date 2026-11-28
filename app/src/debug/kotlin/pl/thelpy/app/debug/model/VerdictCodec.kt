@@ -2,6 +2,11 @@ package pl.thelpy.app.debug.model
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 // Phone side of the arousal field test's verdict messages (spec §1.1; golden examples in contracts/wear). Debug only:
 // the verdicts are read here and stored in the debug build, never sent anywhere. The wire keys are the watch's short
@@ -37,6 +42,28 @@ internal data class WireVerdictAck(
     val t: List<Long>,
 )
 
+/**
+ * One message as the phone reads it, element by element. [valid]: the usable verdicts, in element order. [discarded]:
+ * the readable `t` of each unusable element; it is acked too, so the watch stops resending it. A `t` that is valid in
+ * one element counts as valid only. [times]: every readable `t` of the message, in element order and distinct, which
+ * is the order of the ack.
+ */
+internal data class DecodedVerdicts(
+    val valid: List<WireVerdict>,
+    val discarded: List<Long>,
+    val times: List<Long>,
+)
+
+/** Whether the `v` of a message is the integer [VerdictCodec.VERSION] (a quoted or fractional one is not). */
+private fun isVersionOne(version: JsonElement?): Boolean =
+    (version as? JsonPrimitive)?.let { !it.isString && it.intOrNull == VerdictCodec.VERSION } == true
+
+/** The `t` of an element when it is a JSON integer that fits a Long; a quoted or fractional one is not readable. */
+private fun readableTime(element: JsonElement): Long? {
+    val time = (element as? JsonObject)?.get("t") as? JsonPrimitive ?: return null
+    return if (time.isString) null else time.content.toLongOrNull()
+}
+
 internal object VerdictCodec {
     const val VERSION: Int = 1
 
@@ -59,21 +86,45 @@ internal object VerdictCodec {
         }
 
     /**
-     * The verdicts of one message, or `null` when the payload is garbage: not UTF-8 JSON of this shape, or a `v` other
-     * than [VERSION]. Garbage is ignored and never acked. Invalid verdicts (see [isValid]) are dropped, the rest kept;
-     * they are never acked either, so the watch keeps them until its 24 h retention runs out.
+     * The message's verdicts, or `null` when the payload is garbage: not UTF-8 JSON of an object, a `v` other than
+     * [VERSION], or a `verdicts` that is not an array. Garbage is ignored and never acked. Every element is read on its
+     * own, so one bad element does not cost the others (see [DecodedVerdicts]).
      */
-    fun decode(payload: ByteArray): List<WireVerdict>? {
-        val message = parseMessage(payload)
-        return if (message != null && message.v == VERSION) message.verdicts.filter { isValid(it) } else null
+    fun decode(payload: ByteArray): DecodedVerdicts? {
+        val message = parseObject(payload)
+        val elements = message?.get("verdicts") as? JsonArray
+        if (message == null || elements == null || !isVersionOne(message["v"])) return null
+        return decodeElements(elements)
     }
 
-    /** The message as the watch wrote it, or `null` when the bytes are not UTF-8 JSON of [WireVerdictMessage]. */
-    private fun parseMessage(payload: ByteArray): WireVerdictMessage? =
+    private fun decodeElements(elements: JsonArray): DecodedVerdicts {
+        val valid = mutableListOf<WireVerdict>()
+        val discarded = mutableListOf<Long>()
+        val times = mutableListOf<Long>()
+        elements.forEach { element ->
+            val verdict = decodeElement(element)?.takeIf(::isValid)
+            val time = verdict?.t ?: readableTime(element)
+            if (verdict != null) valid += verdict else time?.let { discarded += it }
+            time?.let { times += it }
+        }
+        val validTimes = valid.map { it.t }.toSet()
+        return DecodedVerdicts(
+            valid = valid,
+            discarded = discarded.filterNot { it in validTimes }.distinct(),
+            times = times.distinct(),
+        )
+    }
+
+    /** The message as a JSON object, or `null` when the bytes are not UTF-8 JSON of one. */
+    private fun parseObject(payload: ByteArray): JsonObject? =
         runCatching {
             val text = payload.decodeToString(throwOnInvalidSequence = true)
-            json.decodeFromString(WireVerdictMessage.serializer(), text)
+            json.parseToJsonElement(text) as? JsonObject
         }.getOrNull()
+
+    /** One element as a verdict, or `null` when it does not have the shape of [WireVerdict]. */
+    private fun decodeElement(element: JsonElement): WireVerdict? =
+        runCatching { json.decodeFromJsonElement(WireVerdict.serializer(), element) }.getOrNull()
 
     /** The ack `{"v":1,"t":[...]}` for [times], in the given order. */
     fun encodeAck(times: List<Long>): ByteArray =

@@ -1,0 +1,64 @@
+package pl.thelpy.app
+
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Arousal field test (spec §5.8): the watch model's verdict ingest, filters, MODEL prompt decision and the model
+ * section of the debug menu are compiled only into debug builds. Checks the compiled release variant
+ * (`releaseCheckTests`, through `checkReleaseBuild`): no class or `FileKt` facade declared in those sources is on its
+ * classpath. The names are read from the sources, so a new file in them is covered at once; a positive control keeps
+ * the scan honest.
+ */
+class ReleaseHasNoArousalModelTest {
+    @Test
+    fun arousalModelClassesAreNotCompiledIntoRelease() {
+        val names = arousalModelDeclarations()
+
+        assertTrue("scan misses the model's classes: $names", names.containsAll(EXPECTED))
+        names.forEach { name ->
+            assertThrows(name, ClassNotFoundException::class.java) {
+                Class.forName(name, false, javaClass.classLoader)
+            }
+        }
+    }
+
+    /** `package.Name` of every type and `FileKt` facade declared in the model sources and the model section's files. */
+    private fun arousalModelDeclarations(): Set<String> {
+        val src = listOf(File("src"), File("app/src")).first { File(it, "main").isDirectory }
+        val debugPackage = File(src, "debug/kotlin/pl/thelpy/app/debug")
+        val modelFiles = File(debugPackage, "model").listFiles().orEmpty().filter { it.extension == "kt" }
+        return (modelFiles + MODEL_SECTION_FILES.map { File(debugPackage, it) })
+            .flatMap { file ->
+                val lines = file.readLines()
+                val pkg = lines.firstNotNullOf { PACKAGE.matchEntire(it.trim())?.groupValues?.get(1) }
+                val types = lines.mapNotNull { DECLARATION.find(it)?.groupValues?.get(1) }
+                (types + "${file.nameWithoutExtension}Kt").map { "$pkg.$it" }
+            }.toSet()
+    }
+
+    private companion object {
+        /** The debug menu's model section (switches, counts, the latest verdict) lives in these debug files. */
+        val MODEL_SECTION_FILES = listOf("ModelDayStats.kt", "DebugMenuSections.kt", "DebugMenuViewModel.kt")
+        val PACKAGE = Regex("""package ([\w.]+)""")
+        val DECLARATION = Regex("""^(?:[a-z]+ )*(?:class|interface|object) (\w+)""")
+
+        /** Named by hand as well, so the scan cannot quietly find nothing and pass. */
+        val EXPECTED =
+            listOf(
+                "pl.thelpy.app.debug.model.DebugVerdictIngest",
+                "pl.thelpy.app.debug.model.ModelPromptEvaluator",
+                "pl.thelpy.app.debug.model.ModelFilters",
+                "pl.thelpy.app.debug.model.VerdictCodec",
+                "pl.thelpy.app.debug.model.ModelScope",
+                "pl.thelpy.app.debug.model.DebugModelModule",
+                "pl.thelpy.app.debug.model.DebugModelScopeModule",
+                "pl.thelpy.app.debug.ModelDayStats",
+                "pl.thelpy.app.debug.ModelDayStatsKt",
+                "pl.thelpy.app.debug.DebugMenuSectionsKt",
+                "pl.thelpy.app.debug.DebugModelSection",
+            )
+    }
+}

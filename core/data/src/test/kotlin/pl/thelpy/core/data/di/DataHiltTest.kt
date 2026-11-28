@@ -37,6 +37,8 @@ import pl.thelpy.core.data.problem
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.HelplineRepository
 import pl.thelpy.core.data.repository.LinkedPatient
+import pl.thelpy.core.data.repository.LocalDataEraser
+import pl.thelpy.core.data.repository.ModelVerdictEraser
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.NotesRepository
 import pl.thelpy.core.data.repository.RatingRepository
@@ -96,6 +98,8 @@ class DataHiltTest {
 
     @Inject lateinit var sessionCalendar: SessionCalendar
 
+    @Inject lateinit var erasers: Set<@JvmSuppressWildcards LocalDataEraser>
+
     @Inject lateinit var authTokenStore: AuthTokenStore
 
     @Inject lateinit var sessionStore: SessionStore
@@ -131,6 +135,12 @@ class DataHiltTest {
     }
 
     private val RecordedRequest.path: String get() = url.encodedPath
+
+    /** Delete-all reaches the model verdicts' quiet period through the eraser set (arousal field test). */
+    @Test
+    fun modelVerdictEraserIsInTheDeleteAllSet() {
+        assertTrue(erasers.any { it is ModelVerdictEraser })
+    }
 
     @Test
     fun everyRepositoryIsBound() {

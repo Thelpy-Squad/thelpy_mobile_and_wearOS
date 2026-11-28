@@ -9,14 +9,13 @@ import pl.thelpy.app.debug.model.ModelPromptOutcome.COOLDOWN
 import pl.thelpy.app.debug.model.ModelPromptOutcome.DAILY_LIMIT
 import pl.thelpy.app.debug.model.ModelPromptOutcome.NOTIFICATIONS_OFF
 import pl.thelpy.app.debug.model.ModelPromptOutcome.NOT_AN_ALERT
-import pl.thelpy.app.debug.model.ModelPromptOutcome.NO_VERDICT
+import pl.thelpy.app.debug.model.ModelPromptOutcome.NO_CANDIDATE
 import pl.thelpy.app.debug.model.ModelPromptOutcome.OFF
-import pl.thelpy.app.debug.model.ModelPromptOutcome.OFF_WRIST
 import pl.thelpy.app.debug.model.ModelPromptOutcome.PROMPTED
 import pl.thelpy.app.debug.model.ModelPromptOutcome.QUIET_HOURS
-import pl.thelpy.app.debug.model.ModelPromptOutcome.STALE
 import pl.thelpy.core.model.AppSettings
 import pl.thelpy.core.model.Consents
+import pl.thelpy.core.model.ModelVerdict
 import pl.thelpy.core.model.SurveyResponse
 import pl.thelpy.core.model.SurveyTrigger
 import pl.thelpy.core.testing.fakes.repository.FakeArousalTestRepository
@@ -27,9 +26,9 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * The MODEL prompt decision (spec §5.5): one test per outcome, in the order of the checks, plus the filters, quiet hours,
- * the daily limit (Warsaw day, DST), the cooldown and the single notification per verdict. Times are Warsaw wall clock
- * in November (CET) unless a test says otherwise.
+ * The MODEL prompt decision (spec §5.5) per message: the candidates are the verdicts the message inserted, the newest
+ * kept alert is the one decided, and one test per outcome in the order of the checks. Times are Warsaw wall clock in
+ * November (CET) unless a test says otherwise.
  */
 @Suppress("LargeClass") // One test per outcome and per rule of the decision.
 class ModelPromptEvaluatorTest {
@@ -45,48 +44,48 @@ class ModelPromptEvaluatorTest {
     private fun evaluator(): ModelPromptEvaluator =
         ModelPromptEvaluator(repository, switches, settings, config, poster, clock)
 
+    /** Stores one message as the ingest does and returns the times it inserted. */
+    private suspend fun store(verdicts: List<ModelVerdict>): List<Instant> = repository.storeVerdicts(verdicts).inserted
+
     /** Three fired steps; the last one is the first step the persistence filter keeps. */
-    private suspend fun firedBurst(last: Instant = end) {
-        repository.storeVerdicts(
-            listOf(
-                modelVerdict(last.minusSeconds(60), fired = true),
-                modelVerdict(last.minusSeconds(30), fired = true),
-                modelVerdict(last, fired = true),
-            ),
+    private fun burst(last: Instant = end): List<ModelVerdict> =
+        listOf(
+            modelVerdict(last.minusSeconds(60), fired = true),
+            modelVerdict(last.minusSeconds(30), fired = true),
+            modelVerdict(last, fired = true),
         )
-    }
 
     /** Forgets the stored verdicts and rows, then judges one fired step at [time] with the persistence filter off. */
     private suspend fun singleAlertAt(time: Instant): ModelPromptOutcome {
         repository.verdicts.value = emptyMap()
         repository.responses.value = emptyMap()
-        repository.storeVerdicts(listOf(modelVerdict(time, fired = true)))
+        val inserted = store(listOf(modelVerdict(time, fired = true)))
         clock.setTo(time.plusSeconds(ONE_MINUTE))
-        return evaluator().evaluate()
+        return evaluator().evaluate(inserted)
     }
 
     @Test
-    fun noVerdictGivesNoVerdict() =
+    fun noInsertedVerdictGivesNoCandidate() =
         runTest {
-            assertEquals(NO_VERDICT, evaluator().evaluate())
+            assertEquals(NO_CANDIDATE, evaluator().evaluate(emptyList()))
         }
 
     @Test
     fun switchOffGivesOffEvenForAnAlert() =
         runTest {
-            firedBurst()
+            val inserted = store(burst())
             switches.update { it.copy(notifications = false) }
 
-            assertEquals(OFF, evaluator().evaluate())
+            assertEquals(OFF, evaluator().evaluate(inserted))
             assertTrue(poster.shown.isEmpty())
         }
 
     @Test
     fun aKeptAlertPromptsOnceWithTheVerdictRowId() =
         runTest {
-            firedBurst()
+            val inserted = store(burst())
 
-            assertEquals(PROMPTED, evaluator().evaluate())
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
             assertEquals(listOf("model-${end.toEpochMilli()}"), poster.shown)
             assertEquals(listOf(end), repository.modelPrompts)
         }
@@ -94,106 +93,179 @@ class ModelPromptEvaluatorTest {
     @Test
     fun verdictFourMinutesFiftyNineSecondsOldPrompts() =
         runTest {
-            firedBurst()
+            val inserted = store(burst())
             clock.setTo(end.plusSeconds(JUST_FRESH_SECONDS))
 
-            assertEquals(PROMPTED, evaluator().evaluate())
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
         }
 
     @Test
-    fun verdictFiveMinutesOneSecondOldIsStale() =
+    fun verdictFiveMinutesOneSecondOldIsNoCandidate() =
         runTest {
-            firedBurst()
+            val inserted = store(burst())
             clock.setTo(end.plusSeconds(JUST_FRESH_SECONDS + 2))
 
-            assertEquals(STALE, evaluator().evaluate())
+            assertEquals(NO_CANDIDATE, evaluator().evaluate(inserted))
             assertTrue(poster.shown.isEmpty())
         }
 
     @Test
-    fun aWatchClockAheadOfThePhoneIsStaleToo() =
+    fun aWatchClockAheadOfThePhoneGivesNoCandidate() =
         runTest {
-            firedBurst()
+            val inserted = store(listOf(modelVerdict(end, fired = true)))
             clock.setTo(end.minusSeconds(JUST_FRESH_SECONDS + 2))
 
-            assertEquals(STALE, evaluator().evaluate())
+            assertEquals(NO_CANDIDATE, evaluator().evaluate(inserted))
+            assertTrue(poster.shown.isEmpty())
+        }
+
+    @Test
+    fun aResentMessageGivesNoCandidateAndNoSecondPrompt() =
+        runTest {
+            val first = store(burst())
+            assertEquals(PROMPTED, evaluator().evaluate(first))
+
+            // The watch resent the message: the store inserts nothing, so nothing is decided again.
+            val resent = store(burst())
+            assertEquals(emptyList<Instant>(), resent)
+            assertEquals(NO_CANDIDATE, evaluator().evaluate(resent))
+            assertEquals(1, poster.shown.size)
+        }
+
+    @Test
+    fun insertedVerdictsOnlyOfAnOldBacklogGiveNoCandidate() =
+        runTest {
+            switches.update { it.copy(persistence = false) }
+            val inserted = store(listOf(modelVerdict(end.minusSeconds(600), fired = true)))
+
+            assertEquals(NO_CANDIDATE, evaluator().evaluate(inserted))
+            assertTrue(poster.shown.isEmpty())
+        }
+
+    @Test
+    fun offWristVerdictsOnlyGiveNoCandidate() =
+        runTest {
+            val inserted = store(listOf(modelVerdict(end, fired = true, onWrist = false)))
+
+            assertEquals(NO_CANDIDATE, evaluator().evaluate(inserted))
+            assertTrue(poster.shown.isEmpty())
         }
 
     @Test
     fun aSingleFiredStepDroppedByPersistenceIsNotAnAlert() =
         runTest {
-            repository.storeVerdicts(listOf(modelVerdict(end, fired = true)))
+            val inserted = store(listOf(modelVerdict(end, fired = true)))
 
-            assertEquals(NOT_AN_ALERT, evaluator().evaluate())
+            assertEquals(NOT_AN_ALERT, evaluator().evaluate(inserted))
             switches.update { it.copy(persistence = false) }
-            assertEquals(PROMPTED, evaluator().evaluate())
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
         }
 
     @Test
     fun aMovingWatchMutesTheAlertForTenMinutes() =
         runTest {
-            repository.storeVerdicts(
-                listOf(modelVerdict(end.minusSeconds(300), motion = HIGH_MOTION), modelVerdict(end, fired = true)),
-            )
+            val inserted =
+                store(
+                    listOf(
+                        modelVerdict(end.minusSeconds(300), motion = HIGH_MOTION),
+                        modelVerdict(end, fired = true),
+                    ),
+                )
             switches.update { it.copy(persistence = false) }
 
-            assertEquals(NOT_AN_ALERT, evaluator().evaluate())
+            assertEquals(NOT_AN_ALERT, evaluator().evaluate(inserted))
             switches.update { it.copy(mute = false) }
-            assertEquals(PROMPTED, evaluator().evaluate())
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
         }
 
     @Test
     fun aMotionTenMinutesBeforeTheAlertDoesNotMuteIt() =
         runTest {
-            repository.storeVerdicts(
-                listOf(modelVerdict(end.minusSeconds(600), motion = HIGH_MOTION), modelVerdict(end, fired = true)),
-            )
+            val inserted =
+                store(
+                    listOf(
+                        modelVerdict(end.minusSeconds(600), motion = HIGH_MOTION),
+                        modelVerdict(end, fired = true),
+                    ),
+                )
             switches.update { it.copy(persistence = false) }
 
-            assertEquals(PROMPTED, evaluator().evaluate())
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
         }
 
     @Test
-    fun aNewestOffWristVerdictNeverPrompts() =
+    fun anOffWristNewestVerdictIsNotACandidateAndDoesNotHideTheKeptAlert() =
         runTest {
-            firedBurst()
-            repository.storeVerdicts(
-                listOf(modelVerdict(end.plusSeconds(30), fired = true, onWrist = false)),
-            )
+            val inserted =
+                store(burst() + modelVerdict(end.plusSeconds(30), fired = true, onWrist = false))
 
-            assertEquals(OFF_WRIST, evaluator().evaluate())
-            assertTrue(poster.shown.isEmpty())
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
+            assertEquals(listOf("model-${end.toEpochMilli()}"), poster.shown)
         }
 
     @Test
     fun anOffWristVerdictBetweenFiredOnWristOnesBreaksTheRun() =
         runTest {
             switches.update { it.copy(persistence = false, cooldown = false) }
-            repository.storeVerdicts(
-                listOf(
-                    modelVerdict(end.minusSeconds(60), fired = true),
-                    modelVerdict(end.minusSeconds(30), fired = true, onWrist = false),
-                    modelVerdict(end, fired = true),
-                ),
-            )
+            val inserted =
+                store(
+                    listOf(
+                        modelVerdict(end.minusSeconds(60), fired = true),
+                        modelVerdict(end.minusSeconds(30), fired = true, onWrist = false),
+                        modelVerdict(end, fired = true),
+                    ),
+                )
 
             // The gap makes the newest step a new run, so it is an alert of its own.
-            assertEquals(PROMPTED, evaluator().evaluate())
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
             assertEquals(listOf("model-${end.toEpochMilli()}"), poster.shown)
         }
 
     @Test
     fun anOffWristMotionDoesNotMuteTheAlert() =
         runTest {
-            repository.storeVerdicts(
-                listOf(
-                    modelVerdict(end.minusSeconds(300), motion = HIGH_MOTION, onWrist = false),
-                    modelVerdict(end, fired = true),
-                ),
-            )
+            val inserted =
+                store(
+                    listOf(
+                        modelVerdict(end.minusSeconds(300), motion = HIGH_MOTION, onWrist = false),
+                        modelVerdict(end, fired = true),
+                    ),
+                )
             switches.update { it.copy(persistence = false) }
 
-            assertEquals(PROMPTED, evaluator().evaluate())
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
+        }
+
+    @Test
+    fun aBacklogMessagePromptsForItsKeptAlertEvenWhenANewerVerdictIsNot() =
+        runTest {
+            // Four fresh steps in one message; the only rising edge is the second one (t2).
+            switches.update { it.copy(persistence = false) }
+            val inserted =
+                store(
+                    listOf(
+                        modelVerdict(end.minusSeconds(90)),
+                        modelVerdict(end.minusSeconds(60), fired = true),
+                        modelVerdict(end.minusSeconds(30), fired = true),
+                        modelVerdict(end),
+                    ),
+                )
+
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
+            assertEquals(listOf("model-${end.minusSeconds(60).toEpochMilli()}"), poster.shown)
+            assertEquals(listOf(end.minusSeconds(60)), repository.modelPrompts)
+        }
+
+    @Test
+    fun twoKeptAlertsInOneMessagePromptOnlyForTheNewerOne() =
+        runTest {
+            switches.update { it.copy(persistence = false, cooldown = false) }
+            val inserted =
+                store(listOf(modelVerdict(end.minusSeconds(120), fired = true), modelVerdict(end, fired = true)))
+
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
+            assertEquals(listOf("model-${end.toEpochMilli()}"), poster.shown)
+            assertEquals(listOf(end), repository.modelPrompts)
         }
 
     @Test
@@ -209,19 +281,19 @@ class ModelPromptEvaluatorTest {
     @Test
     fun onlyRecordModeDoesNotSilenceAModelPrompt() =
         runTest {
-            firedBurst()
+            val inserted = store(burst())
             settings.update { it.copy(onlyRecordMode = true) }
 
-            assertEquals(PROMPTED, evaluator().evaluate())
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
         }
 
     @Test
     fun threeModelPromptsOfTheDayReachTheDailyLimit() =
         runTest {
             listOf(8, 9, 10).forEach { hour -> repository.onModelPrompted(warsaw(2026, 11, 10, hour, 0)) }
-            firedBurst()
+            val inserted = store(burst())
 
-            assertEquals(DAILY_LIMIT, evaluator().evaluate())
+            assertEquals(DAILY_LIMIT, evaluator().evaluate(inserted))
             assertTrue(poster.shown.isEmpty())
         }
 
@@ -233,9 +305,9 @@ class ModelPromptEvaluatorTest {
             repository.onRandomPrompted("random-2026-11-10-1", warsaw(2026, 11, 10, 9, 0))
             repository.onModelPrompted(warsaw(2026, 11, 10, 10, 0))
             repository.onModelPrompted(warsaw(2026, 11, 10, 11, 0))
-            firedBurst()
+            val inserted = store(burst())
 
-            assertEquals(PROMPTED, evaluator().evaluate())
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
         }
 
     @Test
@@ -243,9 +315,9 @@ class ModelPromptEvaluatorTest {
         runTest {
             listOf(warsaw(2026, 11, 9, 23, 0), warsaw(2026, 11, 9, 23, 15), warsaw(2026, 11, 9, 23, 30))
                 .forEach { repository.onModelPrompted(it) }
-            firedBurst()
+            val inserted = store(burst())
 
-            assertEquals(PROMPTED, evaluator().evaluate())
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
         }
 
     @Test
@@ -254,9 +326,9 @@ class ModelPromptEvaluatorTest {
             // 00:30–01:30 Warsaw on 10 November is 23:30–00:30 UTC on 9 November: they belong to the verdict's day.
             listOf(warsaw(2026, 11, 10, 0, 30), warsaw(2026, 11, 10, 1, 0), warsaw(2026, 11, 10, 1, 30))
                 .forEach { repository.onModelPrompted(it) }
-            firedBurst()
+            val inserted = store(burst())
 
-            assertEquals(DAILY_LIMIT, evaluator().evaluate())
+            assertEquals(DAILY_LIMIT, evaluator().evaluate(inserted))
         }
 
     @Test
@@ -267,45 +339,45 @@ class ModelPromptEvaluatorTest {
             val verdict = warsaw(2026, 3, 29, 20, 50)
             listOf(warsaw(2026, 3, 29, 0, 30), warsaw(2026, 3, 29, 1, 30), warsaw(2026, 3, 29, 19, 30))
                 .forEach { repository.onModelPrompted(it) }
-            firedBurst(last = verdict)
+            val inserted = store(burst(last = verdict))
             clock.setTo(verdict.plusSeconds(ONE_MINUTE))
 
-            assertEquals(DAILY_LIMIT, evaluator().evaluate())
+            assertEquals(DAILY_LIMIT, evaluator().evaluate(inserted))
         }
 
     @Test
     fun aRandomPromptTwentyNineMinutesAgoBlocksTheModelPrompt() =
         runTest {
-            firedBurst()
+            val inserted = store(burst())
             repository.onRandomPrompted("random-2026-11-10-1", clock.instant().minus(Duration.ofMinutes(29)))
 
-            assertEquals(COOLDOWN, evaluator().evaluate())
+            assertEquals(COOLDOWN, evaluator().evaluate(inserted))
             assertTrue(poster.shown.isEmpty())
         }
 
     @Test
     fun aRandomPromptThirtyMinutesAgoDoesNotBlockTheModelPrompt() =
         runTest {
-            firedBurst()
+            val inserted = store(burst())
             repository.onRandomPrompted("random-2026-11-10-1", clock.instant().minus(Duration.ofMinutes(30)))
 
-            assertEquals(PROMPTED, evaluator().evaluate())
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
         }
 
     @Test
     fun aSecondEvaluationOfTheSameVerdictIsCooldownAndNotifiesOnce() =
         runTest {
-            firedBurst()
+            val inserted = store(burst())
 
-            assertEquals(PROMPTED, evaluator().evaluate())
-            assertEquals(COOLDOWN, evaluator().evaluate())
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
+            assertEquals(COOLDOWN, evaluator().evaluate(inserted))
             assertEquals(1, poster.shown.size)
         }
 
     @Test
     fun aVerdictWhoseRowExistsIsNotPromptedAgain() =
         runTest {
-            firedBurst()
+            val inserted = store(burst())
             val id = "model-${end.toEpochMilli()}"
             repository.responses.value =
                 mapOf(
@@ -323,20 +395,20 @@ class ModelPromptEvaluatorTest {
                         ),
                 )
 
-            assertEquals(ALREADY_PROMPTED, evaluator().evaluate())
+            assertEquals(ALREADY_PROMPTED, evaluator().evaluate(inserted))
             assertTrue(poster.shown.isEmpty())
         }
 
     @Test
     fun withoutConsentOrPermissionNothingIsPromptedOrRecorded() =
         runTest {
-            firedBurst()
+            val inserted = store(burst())
             settings.update { it.copy(consents = Consents(notifications = false, sensorData = true)) }
-            assertEquals(NOTIFICATIONS_OFF, evaluator().evaluate())
+            assertEquals(NOTIFICATIONS_OFF, evaluator().evaluate(inserted))
 
             settings.update { it.copy(consents = Consents(notifications = true, sensorData = true)) }
             poster.allowed = false
-            assertEquals(NOTIFICATIONS_OFF, evaluator().evaluate())
+            assertEquals(NOTIFICATIONS_OFF, evaluator().evaluate(inserted))
 
             assertTrue(repository.modelPrompts.isEmpty())
             assertTrue(poster.shown.isEmpty())
