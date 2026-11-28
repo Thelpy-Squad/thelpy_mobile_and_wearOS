@@ -106,6 +106,14 @@ tasks.withType<Test>().configureEach {
     )
 }
 
+// Arousal field test (D-099): ArousalModelNotInReleaseTest also reads src/debug (where the model must be declared).
+tasks.withType<Test>().configureEach {
+    inputs
+        .files(fileTree(layout.projectDirectory.dir("src/debug")))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("debugSources")
+}
+
 // W-012: release unit tests run the release guards only (merged release manifest, release DI bindings, wire format);
 // every other test already runs on the debug variants. Compose UI and screenshot tests cannot run here: the
 // ComponentActivity they host content in is registered by ui-test-manifest, a debug-only dependency.
@@ -116,6 +124,9 @@ val releaseTests =
         "pl.thelpy.wear.ReleaseBindingsTest",
         "pl.thelpy.wear.NoLoggingInReleaseSourcesTest",
         "pl.thelpy.wear.link.WireContractTest",
+        // Arousal field test (D-099): the on-watch model is debug-only.
+        "pl.thelpy.wear.ReleaseArousalTest",
+        "pl.thelpy.wear.ArousalModelNotInReleaseTest",
     )
 tasks.withType<Test>().named { it.endsWith("ReleaseUnitTest") }.configureEach {
     val expectedClasses = releaseTests.toList()
