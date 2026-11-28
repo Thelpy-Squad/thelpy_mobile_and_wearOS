@@ -27,11 +27,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import pl.thelpy.app.R
 import pl.thelpy.app.debug.catalog.CatalogRow
+import pl.thelpy.app.debug.model.ModelSwitches
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.designsystem.component.ThelpyBanner
 import pl.thelpy.core.designsystem.component.ThelpySnackbarHost
 import pl.thelpy.core.designsystem.component.ThelpyTopBar
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
+import pl.thelpy.core.model.ModelVerdict
 import pl.thelpy.core.model.RawWatchFileTotals
 import java.time.Instant
 import java.time.LocalDate
@@ -105,6 +107,7 @@ internal fun DebugMenuScreen(
                     state.api?.let { ApiSection(it, onEvent) }
                     state.sensors?.let { SensorSection(it, onEvent) }
                     state.watchFiles?.let { WatchFilesSection(it) }
+                    state.model?.let { ModelSection(it, onEvent) }
                     ClockSection(state.clock, onEvent)
                     DataSection(busy = state.busy, onEvent = onEvent)
                     state.confirmation?.let { DebugConfirmationDialog(it, busy = state.busy, onEvent = onEvent) }
@@ -152,6 +155,7 @@ internal fun sampleDebugMenuState(remote: Boolean = false): DebugMenuUiState.Con
         clock = DebugClockSection(LocalDateTime.of(2026, 3, 5, 16, 30), overridden = true),
         busy = false,
         watchFiles = sampleWatchFiles(),
+        model = sampleModelSection(),
     )
 
 /** "Dane z zegarka" sample for previews and screenshots: 1004 files, the newest delivery at 13:59:12. */
@@ -171,6 +175,68 @@ internal fun sampleWatchFiles(): DebugWatchFilesSection {
                 WatchDelivery(at(13, 20, 5), 1, at(13, 19), at(13, 19), 153_600L),
                 WatchDelivery(at(12, 49, 41), 4, at(12, 45), at(12, 48), 614_400L),
                 WatchDelivery(at(12, 20, 33), 3, at(12, 16), at(12, 18), 491_520L),
+            ),
+        today = LocalDate.of(2026, 3, 5),
+    )
+}
+
+/**
+ * "Model" sample for previews and screenshots: synthetic counts for 2026-03-05 (1200 scored steps, 10.0 h), the newest
+ * verdict at 13:59:30. The stages nest as the filters do: each stage keeps a subset of the one before.
+ */
+@Suppress("MagicNumber") // Sample values.
+internal fun sampleModelSection(): DebugModelSection {
+    fun at(
+        hour: Int,
+        minute: Int,
+        second: Int = 0,
+    ): Instant = LocalDateTime.of(2026, 3, 5, hour, minute, second).atZone(WARSAW_ZONE).toInstant()
+
+    fun signal(
+        time: Instant,
+        probability: Double,
+        persistence: Boolean,
+        mutePersistence: Boolean,
+        cooldown: Boolean,
+    ) = ModelSignal(time, probability, persistence, mutePersistence, cooldown)
+
+    return DebugModelSection(
+        switches = ModelSwitches(),
+        stats =
+            ModelDayStats(
+                verdictsToday = 1_680,
+                scoredSteps = 1_200,
+                scoredHours = 10.0,
+                offWristSteps = 480,
+                offWristHours = 4.0,
+                firedSteps = ModelStageCount(count = 14, perHour = 1.4),
+                raw = ModelStageCount(count = 6, perHour = 0.6),
+                persistence = ModelStageCount(count = 4, perHour = 0.4),
+                mutePersistence = ModelStageCount(count = 3, perHour = 0.3),
+                mutePersistenceCooldown = ModelStageCount(count = 3, perHour = 0.3),
+                recentSignals =
+                    listOf(
+                        signal(at(13, 58, 30), 0.91, persistence = true, mutePersistence = true, cooldown = true),
+                        signal(at(13, 19), 0.55, persistence = false, mutePersistence = false, cooldown = false),
+                        signal(at(12, 41, 30), 0.78, persistence = true, mutePersistence = true, cooldown = true),
+                        signal(at(12, 0, 30), 0.62, persistence = true, mutePersistence = false, cooldown = false),
+                        signal(at(10, 15), 0.70, persistence = true, mutePersistence = true, cooldown = true),
+                        signal(at(9, 2, 30), 0.59, persistence = false, mutePersistence = false, cooldown = false),
+                    ),
+            ),
+        latest =
+            ModelVerdict(
+                t = at(13, 59, 30),
+                probability = 0.37,
+                fired = false,
+                worn = true,
+                onWrist = true,
+                imputed = 0,
+                motion = 2.1,
+                modelId = "app_field",
+                modelVersion = "step7-2026-11-25",
+                computeMs = 12,
+                receivedAt = at(13, 59, 31),
             ),
         today = LocalDate.of(2026, 3, 5),
     )

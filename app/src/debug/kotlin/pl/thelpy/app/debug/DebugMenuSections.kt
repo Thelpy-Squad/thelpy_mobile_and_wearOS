@@ -20,7 +20,9 @@ import pl.thelpy.core.designsystem.component.ThelpyButtonSize
 import pl.thelpy.core.designsystem.component.ThelpyButtonVariant
 import pl.thelpy.core.designsystem.component.ToggleRow
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
+import pl.thelpy.core.model.ModelVerdict
 import java.time.Duration
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -199,6 +201,203 @@ internal fun WatchFilesSection(
     }
 }
 
+/**
+ * "Model" (arousal test): the four switches that decide when a model notification comes, then today's counts through
+ * every filter stage, the newest verdict and the last raw signals. The counts ignore the switches and always show every
+ * stage; they score on-wrist steps only (spec §2.7). The times are in [zone] (Europe/Warsaw).
+ */
+@Composable
+internal fun ModelSection(
+    section: DebugModelSection,
+    onEvent: (DebugMenuEvent) -> Unit,
+    zone: ZoneId = WARSAW_ZONE,
+) {
+    val switches = section.switches
+    Section(title = stringResource(R.string.debug_menu_model)) {
+        Caption(stringResource(R.string.debug_menu_model_caption))
+        ToggleRow(
+            title = stringResource(R.string.debug_menu_model_notifications),
+            checked = switches.notifications,
+            onCheckedChange = { onEvent(DebugMenuEvent.SetModelSwitch(ModelSwitch.NOTIFICATIONS, it)) },
+            description = stringResource(R.string.debug_menu_model_notifications_caption),
+        )
+        ToggleRow(
+            title = stringResource(R.string.debug_menu_model_mute),
+            checked = switches.mute,
+            onCheckedChange = { onEvent(DebugMenuEvent.SetModelSwitch(ModelSwitch.MUTE, it)) },
+            description = stringResource(R.string.debug_menu_model_mute_caption),
+        )
+        ToggleRow(
+            title = stringResource(R.string.debug_menu_model_persistence),
+            checked = switches.persistence,
+            onCheckedChange = { onEvent(DebugMenuEvent.SetModelSwitch(ModelSwitch.PERSISTENCE, it)) },
+            description = stringResource(R.string.debug_menu_model_persistence_caption),
+        )
+        ToggleRow(
+            title = stringResource(R.string.debug_menu_model_cooldown),
+            checked = switches.cooldown,
+            onCheckedChange = { onEvent(DebugMenuEvent.SetModelSwitch(ModelSwitch.COOLDOWN, it)) },
+            description = stringResource(R.string.debug_menu_model_cooldown_caption),
+        )
+        ModelCounts(section, zone)
+    }
+}
+
+/** Today's counts, the newest verdict and the raw signals; loading is one caption line, as in the watch files. */
+@Composable
+private fun ModelCounts(
+    section: DebugModelSection,
+    zone: ZoneId,
+) {
+    val stats = section.stats
+    when {
+        stats == null -> {
+            Caption(stringResource(R.string.debug_menu_model_loading))
+        }
+
+        stats.verdictsToday == 0 -> {
+            Caption(stringResource(R.string.debug_menu_model_empty))
+            LatestVerdict(section.latest, section.today, zone)
+        }
+
+        else -> {
+            ModelStageLines(stats)
+            LatestVerdict(section.latest, section.today, zone)
+            SignalList(stats.recentSignals, section.today, zone)
+        }
+    }
+}
+
+@Composable
+private fun ModelStageLines(stats: ModelDayStats) {
+    Column(verticalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.s)) {
+        Text(
+            text = pluralStringResource(R.plurals.debug_menu_model_today, stats.verdictsToday, stats.verdictsToday),
+            style = ThelpyTheme.typography.body,
+            color = ThelpyTheme.colors.textPrimary,
+        )
+        ModelLine(
+            stringResource(
+                R.string.debug_menu_model_scored,
+                stats.scoredSteps,
+                decimal(stats.scoredHours, HOURS_DIGITS),
+            ),
+        )
+        ModelLine(
+            stringResource(
+                R.string.debug_menu_model_off_wrist,
+                stats.offWristSteps,
+                decimal(stats.offWristHours, HOURS_DIGITS),
+            ),
+        )
+        ModelLine(stringResource(R.string.debug_menu_model_fired, stats.firedSteps.count, rate(stats.firedSteps)))
+        ModelLine(stringResource(R.string.debug_menu_model_raw, stats.raw.count, rate(stats.raw)))
+        ModelLine(
+            stringResource(
+                R.string.debug_menu_model_after_persistence,
+                stats.persistence.count,
+                rate(stats.persistence),
+            ),
+        )
+        ModelLine(
+            stringResource(
+                R.string.debug_menu_model_after_mute,
+                stats.mutePersistence.count,
+                rate(stats.mutePersistence),
+            ),
+        )
+        ModelLine(
+            stringResource(
+                R.string.debug_menu_model_after_cooldown,
+                stats.mutePersistenceCooldown.count,
+                rate(stats.mutePersistenceCooldown),
+            ),
+        )
+    }
+}
+
+/** The newest verdict of any day, labelled when it is off the wrist or the watch was not worn. */
+@Composable
+private fun LatestVerdict(
+    latest: ModelVerdict?,
+    today: LocalDate,
+    zone: ZoneId,
+) {
+    if (latest == null) {
+        ModelLine(stringResource(R.string.debug_menu_model_none))
+    } else {
+        val time = formatArrival(latest.t, today, zone, "HH:mm:ss")
+        val probability = latest.probability?.let { decimal(it, PROBABILITY_DIGITS) }
+        ModelLine(
+            when {
+                !latest.onWrist && probability == null -> {
+                    stringResource(R.string.debug_menu_model_last_off_wrist_no_p, time)
+                }
+
+                !latest.onWrist -> {
+                    stringResource(R.string.debug_menu_model_last_off_wrist, time, probability.orEmpty())
+                }
+
+                probability == null -> {
+                    stringResource(R.string.debug_menu_model_last_not_worn, time)
+                }
+
+                else -> {
+                    stringResource(R.string.debug_menu_model_last, time, probability)
+                }
+            },
+        )
+    }
+}
+
+/** The last raw signals of today, newest first; each row says which later stages kept it. */
+@Composable
+private fun SignalList(
+    signals: List<ModelSignal>,
+    today: LocalDate,
+    zone: ZoneId,
+) {
+    Caption(stringResource(R.string.debug_menu_model_signals))
+    if (signals.isEmpty()) Caption(stringResource(R.string.debug_menu_model_signals_empty))
+    signals.forEach { signal ->
+        val probability = signal.probability?.let { decimal(it, PROBABILITY_DIGITS) }
+        Text(
+            text =
+                stringResource(
+                    R.string.debug_menu_model_signal,
+                    formatArrival(signal.t, today, zone, "HH:mm:ss"),
+                    probability ?: stringResource(R.string.debug_menu_model_no_rate),
+                    yesNo(signal.persistence),
+                    yesNo(signal.mutePersistence),
+                    yesNo(signal.mutePersistenceCooldown),
+                ),
+            style = ThelpyTheme.typography.bodySmall,
+            color = ThelpyTheme.colors.textPrimary,
+        )
+    }
+}
+
+@Composable
+private fun ModelLine(text: String) {
+    Text(text = text, style = ThelpyTheme.typography.bodySmall, color = ThelpyTheme.colors.textPrimary)
+}
+
+/** A stage's count with its rate per scored hour, or a dash without scored steps. */
+@Composable
+private fun rate(count: ModelStageCount): String =
+    count.perHour?.let { stringResource(R.string.debug_menu_model_per_hour, decimal(it, HOURS_DIGITS)) }
+        ?: stringResource(R.string.debug_menu_model_no_rate)
+
+@Composable
+private fun yesNo(value: Boolean): String =
+    stringResource(if (value) R.string.debug_menu_model_yes else R.string.debug_menu_model_no)
+
+/** A number with a Polish decimal comma and [digits] decimals: "0,53", "2,0". */
+private fun decimal(
+    value: Double,
+    digits: Int,
+): String = String.format(MODEL_LOCALE, "%.${digits}f", value)
+
 @Composable
 internal fun ClockSection(
     clock: DebugClockSection,
@@ -270,3 +469,7 @@ private fun ForcedError.labelRes(): Int =
 
 private val CLOCK_FORMAT: DateTimeFormatter =
     DateTimeFormatter.ofPattern("EEEE, d.MM.yyyy, HH:mm", Locale.forLanguageTag("pl-PL"))
+
+private val MODEL_LOCALE: Locale = Locale.forLanguageTag("pl-PL")
+private const val PROBABILITY_DIGITS = 2
+private const val HOURS_DIGITS = 1

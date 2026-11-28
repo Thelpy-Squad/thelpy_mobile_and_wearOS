@@ -30,6 +30,43 @@
         <item quantity="many">%1$s · %2$d plików · %3$s · %4$s</item>
         <item quantity="other">%1$s · %2$d pliku · %3$s · %4$s</item>
     </plurals>
+    <string name="debug_menu_model">Model</string>
+    <string name="debug_menu_model_caption">Werdykty modelu z zegarka, co 30 s. Przełączniki decydują tylko o tym, kiedy pojawia się powiadomienie modelu; liczby poniżej zawsze pokazują wszystkie etapy.</string>
+    <string name="debug_menu_model_notifications">Powiadomienia modelu</string>
+    <string name="debug_menu_model_notifications_caption">Ankieta „Jak się teraz czujesz?”, gdy najnowszy werdykt jest sygnałem po włączonych filtrach. Obowiązują godziny ciszy, dzienny limit i 30 min odstępu od każdej ankiety.</string>
+    <string name="debug_menu_model_mute">Wyciszenie po ruchu</string>
+    <string name="debug_menu_model_mute_caption">Bez sygnału przez 10 min po intensywnym ruchu.</string>
+    <string name="debug_menu_model_persistence">Trwałość 3 z 4</string>
+    <string name="debug_menu_model_persistence_caption">Sygnał tylko wtedy, gdy 3 z 4 ostatnich kroków przekroczyły próg.</string>
+    <string name="debug_menu_model_cooldown">Przerwa 30 min</string>
+    <string name="debug_menu_model_cooldown_caption">Kolejny sygnał najwcześniej 30 min po poprzednim.</string>
+    <string name="debug_menu_model_loading">Wczytywanie werdyktów…</string>
+    <string name="debug_menu_model_empty">Dziś nie ma jeszcze werdyktów z zegarka.</string>
+    <plurals name="debug_menu_model_today">
+        <item quantity="one">Dzisiaj: %d werdykt</item>
+        <item quantity="few">Dzisiaj: %d werdykty</item>
+        <item quantity="many">Dzisiaj: %d werdyktów</item>
+        <item quantity="other">Dzisiaj: %d werdyktu</item>
+    </plurals>
+    <string name="debug_menu_model_last">Ostatni werdykt: %1$s · p = %2$s</string>
+    <string name="debug_menu_model_last_not_worn">Ostatni werdykt: %1$s · zegarek nienoszony</string>
+    <string name="debug_menu_model_last_off_wrist">Ostatni werdykt: %1$s · p = %2$s · poza nadgarstkiem</string>
+    <string name="debug_menu_model_last_off_wrist_no_p">Ostatni werdykt: %1$s · poza nadgarstkiem</string>
+    <string name="debug_menu_model_off_wrist">Poza nadgarstkiem: %1$d (%2$s h, nieliczone)</string>
+    <string name="debug_menu_model_none">Brak werdyktów z zegarka</string>
+    <string name="debug_menu_model_scored">Ocenione kroki na nadgarstku: %1$d (%2$s h)</string>
+    <string name="debug_menu_model_fired">Kroki powyżej progu: %1$d · %2$s</string>
+    <string name="debug_menu_model_raw">Sygnały surowe: %1$d · %2$s</string>
+    <string name="debug_menu_model_after_persistence">Po trwałości: %1$d · %2$s</string>
+    <string name="debug_menu_model_after_mute">Po trwałości i wyciszeniu: %1$d · %2$s</string>
+    <string name="debug_menu_model_after_cooldown">Po trwałości, wyciszeniu i przerwie: %1$d · %2$s</string>
+    <string name="debug_menu_model_per_hour">%s/h</string>
+    <string name="debug_menu_model_no_rate">—</string>
+    <string name="debug_menu_model_signals">Ostatnie sygnały surowe (dzisiaj)</string>
+    <string name="debug_menu_model_signals_empty">Dziś bez sygnałów.</string>
+    <string name="debug_menu_model_signal">%1$s · p = %2$s · trwałość: %3$s · + wyciszenie: %4$s · + przerwa: %5$s</string>
+    <string name="debug_menu_model_yes">tak</string>
+    <string name="debug_menu_model_no">nie</string>
     <string name="debug_menu_clock">Zegar aplikacji</string>
     <string name="debug_menu_clock_system">Czas systemowy</string>
     <string name="debug_menu_clock_overridden">Czas nadpisany w menu debugowania</string>

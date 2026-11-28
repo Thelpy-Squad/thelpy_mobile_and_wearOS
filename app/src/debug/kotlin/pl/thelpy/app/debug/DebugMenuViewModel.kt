@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -11,13 +12,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pl.thelpy.app.R
+import pl.thelpy.app.debug.model.ModelSettingsStore
+import pl.thelpy.app.debug.model.ModelSwitches
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.nowInWarsaw
 import pl.thelpy.core.data.repository.ArousalTestRepository
@@ -25,6 +30,7 @@ import pl.thelpy.core.data.repository.BaselineShortcut
 import pl.thelpy.core.data.repository.BaselineShortcutResult
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.SessionRepository
+import pl.thelpy.core.model.ModelVerdict
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.RawWatchFileTotals
 import java.time.DayOfWeek
@@ -69,6 +75,17 @@ internal data class DebugWatchFilesSection(
     val today: LocalDate,
 )
 
+/** "Model" (arousal test): switches, today's counts and the newest verdict. [stats] null while loading. */
+internal data class DebugModelSection(
+    val switches: ModelSwitches,
+    val stats: ModelDayStats?,
+    val latest: ModelVerdict?,
+    val today: LocalDate,
+)
+
+/** The "Model" switches of the debug menu, one per [ModelSwitches] field. */
+internal enum class ModelSwitch { NOTIFICATIONS, MUTE, PERSISTENCE, COOLDOWN }
+
 internal sealed interface DebugMenuUiState {
     data object Loading : DebugMenuUiState
 
@@ -79,6 +96,8 @@ internal sealed interface DebugMenuUiState {
         val busy: Boolean,
         /** `null` when the arousal test is off. */
         val watchFiles: DebugWatchFilesSection?,
+        /** `null` when the arousal test is off. */
+        val model: DebugModelSection? = null,
         /** The action waiting for the tester's confirmation, `null` when none (see [DebugConfirmation]). */
         val confirmation: DebugConfirmation? = null,
     ) : DebugMenuUiState
@@ -130,6 +149,12 @@ internal sealed interface DebugMenuEvent {
 
     /** The tester cancelled the action waiting for confirmation. */
     data object DismissPending : DebugMenuEvent
+
+    /** A "Model" switch was flipped. Applied at once: the switches only decide when a model notification comes. */
+    data class SetModelSwitch(
+        val switch: ModelSwitch,
+        val on: Boolean,
+    ) : DebugMenuEvent
 }
 
 internal sealed interface DebugMenuEffect {
@@ -157,6 +182,7 @@ internal class DebugMenuViewModel
         private val sessionRepository: SessionRepository,
         private val baselineShortcut: BaselineShortcut,
         private val arousalTest: ArousalTestRepository,
+        private val modelSettings: ModelSettingsStore,
     ) : ViewModel() {
         private val busy = MutableStateFlow(false)
         private val pending = MutableStateFlow<DebugConfirmation?>(null)
@@ -194,6 +220,7 @@ internal class DebugMenuViewModel
                     clock = DebugClockSection(clock.nowInWarsaw().toLocalDateTime(), overridden = !offset.isZero),
                     busy = isBusy,
                     watchFiles = null,
+                    model = null,
                 )
             }
 
@@ -233,9 +260,40 @@ internal class DebugMenuViewModel
                 flowOf(null)
             }
 
+        /**
+         * The "Model" section, or `null` when the arousal test is off. It starts as a loading section until the
+         * verdicts are read, so the menu shows at once. Emits again on every stored verdict, on a switch change, when
+         * the debug clock moves, and at midnight.
+         */
+        private val model: Flow<DebugModelSection?> =
+            if (arousalTest.enabled) {
+                combine(
+                    modelSettings.switches,
+                    arousalTest.observeLatestVerdict(),
+                    modelWindow(),
+                ) { switches, latest, (today, verdicts) ->
+                    DebugModelSection(switches, modelDayStats(verdicts, today), latest, today)
+                }.onStart<DebugModelSection?> { emit(loadingModel()) }
+            } else {
+                flowOf(null)
+            }
+
+        /**
+         * Today's date with the verdicts from [MODEL_WINDOW_BEFORE_DAY] before its start on. The window moves at
+         * midnight and when the debug clock moves; the hour before the day lets the filters see the steps just before
+         * midnight.
+         */
+        @OptIn(ExperimentalCoroutinesApi::class)
+        private fun modelWindow(): Flow<Pair<LocalDate, List<ModelVerdict>>> =
+            combine(clock.offset, midnight) { _, _ -> clock.nowInWarsaw().toLocalDate() }
+                .flatMapLatest { today ->
+                    val from = today.atStartOfDay(WARSAW_ZONE).toInstant().minus(MODEL_WINDOW_BEFORE_DAY)
+                    arousalTest.observeVerdictsFrom(from).map { today to it }
+                }
+
         val uiState: StateFlow<DebugMenuUiState> =
-            combine(content, watchFiles, pending) { state, files, confirmation ->
-                state.copy(watchFiles = files, confirmation = confirmation)
+            combine(content, watchFiles, model, pending) { state, files, modelSection, confirmation ->
+                state.copy(watchFiles = files, model = modelSection, confirmation = confirmation)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DebugMenuUiState.Loading)
 
         @Suppress("CyclomaticComplexMethod") // One branch per event; each branch is a single call.
@@ -256,6 +314,24 @@ internal class DebugMenuViewModel
                 DebugMenuEvent.ClearData -> askForData(DebugConfirmation.ClearData)
                 DebugMenuEvent.ConfirmPending -> confirmPending()
                 DebugMenuEvent.DismissPending -> pending.value = null
+                is DebugMenuEvent.SetModelSwitch -> setModelSwitch(event.switch, event.on)
+            }
+        }
+
+        /** Applied at once and without confirmation: the switches only decide what triggers a model notification. */
+        private fun setModelSwitch(
+            switch: ModelSwitch,
+            on: Boolean,
+        ) {
+            viewModelScope.launch {
+                modelSettings.update { current ->
+                    when (switch) {
+                        ModelSwitch.NOTIFICATIONS -> current.copy(notifications = on)
+                        ModelSwitch.MUTE -> current.copy(mute = on)
+                        ModelSwitch.PERSISTENCE -> current.copy(persistence = on)
+                        ModelSwitch.COOLDOWN -> current.copy(cooldown = on)
+                    }
+                }
             }
         }
 
@@ -381,6 +457,18 @@ internal class DebugMenuViewModel
         private fun loadingWatchFiles(): DebugWatchFilesSection =
             DebugWatchFilesSection(totals = null, deliveries = emptyList(), today = clock.nowInWarsaw().toLocalDate())
 
+        /**
+         * The "Model" section while the verdicts are read: no counts yet, and the default switches until the stored
+         * ones arrive. Not awaited from the store: the menu's first content must not wait for a disk read.
+         */
+        private fun loadingModel(): DebugModelSection =
+            DebugModelSection(
+                switches = ModelSwitches(),
+                stats = null,
+                latest = null,
+                today = clock.nowInWarsaw().toLocalDate(),
+            )
+
         /** Next Thursday (or today when it is Thursday before then) at 16:30 Europe/Warsaw. */
         private fun nextSessionDay(): Instant {
             val now = clock.nowInWarsaw()
@@ -394,5 +482,8 @@ internal class DebugMenuViewModel
             const val SIMULATED_DETECTOR = "debug-menu"
             const val DEFAULT_SCENARIO = "default"
             val SESSION_DAY_TIME: LocalTime = LocalTime.of(16, 30)
+
+            /** The "Model" counts start an hour before the day: mute, persistence and cooldown look back that far. */
+            val MODEL_WINDOW_BEFORE_DAY: Duration = Duration.ofHours(1)
         }
     }
