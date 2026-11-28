@@ -30,7 +30,7 @@ internal data class SimEpisode(
  *
  * - HEART_RATE: beats with IBI around 800 ms (slow ±20 ms wave, Gaussian noise 25 ms), −20 % in stress (with less
  *   noise), −25 % while walking; one data point per second carrying the intervals of the beats in that second
- *   (status 0).
+ *   (status 0), and the current heart rate in bpm with HEART_RATE_STATUS 1 (a watch on the wrist).
  * - EDA: one value per second, a slowly drifting level around 2 µS, +0.6 µS in stress (status 0).
  * - ACCELEROMETER: 25 Hz, gravity on z with small noise; walking adds a 1.8 Hz swing.
  *
@@ -94,7 +94,14 @@ internal class SimSignals(
                 currentIbi = nextIbi(nextBeatAt)
                 nextBeatAt = nextBeatAt.plusMillis(currentIbi.toLong())
             }
-            out += HrReading(hrPointAt, ibiMs = ibis, ibiStatus = List(ibis.size) { IBI_STATUS_OK })
+            out +=
+                HrReading(
+                    hrPointAt,
+                    ibiMs = ibis,
+                    ibiStatus = List(ibis.size) { IBI_STATUS_OK },
+                    bpm = (MILLIS_PER_MINUTE / currentIbi).roundToInt(),
+                    hrStatus = HR_STATUS_OK,
+                )
             hrPointAt = hrPointAt.plus(HR_INTERVAL)
         }
     }
@@ -204,6 +211,9 @@ internal class SimSignals(
         const val GRAVITY = 9.81
 
         private const val IBI_STATUS_OK = 0
+
+        /** The SDK's HEART_RATE_STATUS of a valid reading (arousal test: the watch's on-wrist check, spec §2.7). */
+        private const val HR_STATUS_OK = 1
         private const val MAX_IBIS_PER_POINT = 4
         private const val MIN_IBI_MS = 300
         private const val MAX_IBI_MS = 2000

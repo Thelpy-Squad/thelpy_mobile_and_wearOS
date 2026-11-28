@@ -18,7 +18,8 @@ internal fun interface DeleteWatchData {
  * last send time ([PhoneLink.reset]; a running flush stops before its next message). The outbox delete starts a new
  * generation, so a window that was being closed while this ran (it may carry the old `deviceId`) is dropped instead of
  * stored after the delete ([pl.thelpy.wear.outbox.BatchOutbox.store]). The "Zbieraj dane" toggle and the debug send
- * interval are settings, not data, and stay; a running collection continues with an empty window.
+ * interval are settings, not data, and stay; a running collection continues with an empty window. Last, every
+ * [WatchDataEraser] (debug: the on-watch model's verdicts, buffer and baseline; release binds none).
  */
 internal class DefaultDeleteWatchData
     @Inject
@@ -27,11 +28,13 @@ internal class DefaultDeleteWatchData
         private val rawRecorder: RawRecorder,
         private val link: PhoneLink,
         private val deviceIds: DeviceIdStore,
+        private val erasers: Set<@JvmSuppressWildcards WatchDataEraser> = emptySet(),
     ) : DeleteWatchData {
         override suspend fun invoke() {
             builder.discard()
             rawRecorder.discard()
             deviceIds.forget()
             link.reset()
+            erasers.forEach { it.erase() }
         }
     }

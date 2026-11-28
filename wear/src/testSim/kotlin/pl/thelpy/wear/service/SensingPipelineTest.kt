@@ -35,6 +35,8 @@ import pl.thelpy.wear.outbox.batchEndingAt
 import pl.thelpy.wear.raw.BatteryLevelSource
 import pl.thelpy.wear.raw.RAW_HEADER
 import pl.thelpy.wear.raw.RawRecorder
+import pl.thelpy.wear.sensing.RawReadingListener
+import pl.thelpy.wear.sensing.SensorReading
 import pl.thelpy.wear.sensing.SimTrackers
 import pl.thelpy.wear.ui.InMemoryPreferences
 import java.io.File
@@ -69,6 +71,7 @@ internal class SensingPipelineTest {
         sendDelay: Duration = Duration.ZERO,
         rawEnabled: Boolean = false,
         rawFolder: File? = null,
+        listeners: Set<RawReadingListener> = emptySet(),
     ): Run {
         val clock = TestClock()
         val database =
@@ -117,6 +120,7 @@ internal class SensingPipelineTest {
                             Dispatchers.Unconfined,
                         ),
                     rawEnabled = rawEnabled,
+                    rawListeners = listeners,
                 )
             val job = backgroundScope.launch { pipeline.run() }
             runCurrent()
@@ -267,6 +271,30 @@ internal class SensingPipelineTest {
 
             assertEquals(3, run.storedAfterStop.size)
             assertEquals(emptyList<List<String>>(), run.rawFiles)
+        }
+
+    /** Arousal test hook: every collected reading reaches the listeners, only with the flag on. */
+    @Test
+    fun withTheArousalFlagOnEveryReadingReachesTheRawListeners() =
+        runTest {
+            val heard = mutableListOf<SensorReading>()
+
+            val run =
+                collect(Duration.ofMinutes(2), rawEnabled = true, listeners = setOf(RawReadingListener { heard += it }))
+
+            // 25 Hz accelerometer, 1 Hz heart rate and EDA for two minutes; the batches are unaffected.
+            assertTrue("heard ${heard.size}", heard.size > 2 * 60 * 25)
+            assertTrue(run.storedAfterStop.isNotEmpty())
+        }
+
+    @Test
+    fun withTheArousalFlagOffNoListenerIsCalled() =
+        runTest {
+            val heard = mutableListOf<SensorReading>()
+
+            collect(Duration.ofMinutes(2), rawEnabled = false, listeners = setOf(RawReadingListener { heard += it }))
+
+            assertEquals(emptyList<SensorReading>(), heard)
         }
 
     private companion object {
