@@ -187,7 +187,8 @@ internal class DebugMenuViewModelTest {
             database.rawWatchFileDao().insert(
                 RawWatchFileEntity("watch-1", thursdayNoon, thursdayNoon, "node", 2_048L, "/no/watch-1"),
             )
-            val stored = watchFiles { it.totals?.count == 1 }
+            // Totals and the delivery list are two Room flows: wait until both saw the insert.
+            val stored = watchFiles { it.totals?.count == 1 && it.deliveries.isNotEmpty() }
             assertEquals(2_048L, stored.totals?.bytes)
             assertEquals(thursdayNoon, stored.totals?.lastReceivedAt)
             val delivery = WatchDelivery(thursdayNoon, 1, thursdayNoon, thursdayNoon, 2_048L)
