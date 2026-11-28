@@ -52,7 +52,65 @@ internal class PersonBaselineTest {
         baseline.deviationsAndRecord(START_MS, values)
         baseline.deviationsAndRecord(START_MS, values)
         baseline.deviationsAndRecord(START_MS - STEP_MS, values)
-        assertEquals(1, store.readAll().size)
+        assertEquals(1, store.rowCount)
+    }
+
+    @Test
+    fun aSmallBackwardStepIsSkippedAsJitter() {
+        val store = InMemoryPdevStore()
+        val baseline = PersonBaseline(columns, MIN_PRIOR, REFRESH_3_MIN, store)
+        val values = doubleArrayOf(1.0, 2.0, 3.0)
+        baseline.deviationsAndRecord(START_MS, values)
+        baseline.deviationsAndRecord(START_MS + STEP_MS, values)
+        baseline.deviationsAndRecord(START_MS + STEP_MS - 5 * MINUTE_MS, values)
+        baseline.deviationsAndRecord(START_MS + STEP_MS - PersonBaseline.CLOCK_TOLERANCE_MS, values)
+        assertEquals(2, store.rowCount)
+        assertEquals(START_MS + STEP_MS, store.timeAt(1))
+        assertEquals(0, baseline.clockResets)
+    }
+
+    @Test
+    fun aBackwardClockJumpDropsTheRowsAfterItAndCarriesOn() {
+        val times = steps()
+        val values = randomValues(times.size, seed = 5)
+        val jumpAt = times[BEFORE_GAP - 1] - HOUR_MS
+        val jumpValues = randomValues(1, seed = 6).single()
+        val after = (1..AFTER_JUMP).map { jumpAt + it * STEP_MS }
+        val afterValues = randomValues(after.size, seed = 8)
+        val prefix = (0 until BEFORE_GAP).filter { times[it] < jumpAt }
+        for (refreshMs in listOf(REFRESH_3_MIN, REFRESH_60_MIN)) {
+            val store = InMemoryPdevStore()
+            val baseline = PersonBaseline(columns, MIN_PRIOR, refreshMs, store)
+            (0 until BEFORE_GAP).forEach { baseline.deviationsAndRecord(times[it], values[it]) }
+            val actual =
+                listOf(baseline.deviationsAndRecord(jumpAt, jumpValues)) +
+                    after.indices.map { baseline.deviationsAndRecord(after[it], afterValues[it]) }
+
+            val reference = PersonBaseline(columns, MIN_PRIOR, refreshMs, InMemoryPdevStore())
+            prefix.forEach { reference.deviationsAndRecord(times[it], values[it]) }
+            val expected =
+                listOf(reference.deviationsAndRecord(jumpAt, jumpValues)) +
+                    after.indices.map { reference.deviationsAndRecord(after[it], afterValues[it]) }
+
+            assertEquals(1, baseline.clockResets)
+            assertEquals(prefix.size + 1 + after.size, store.rowCount)
+            assertEquals(jumpAt, store.timeAt(prefix.size))
+            for (i in expected.indices) assertSameValues(expected[i], actual[i])
+        }
+    }
+
+    @Test
+    fun aClockJumpBeforeEveryRowSetsTheAnchorAnew() {
+        val store = InMemoryPdevStore()
+        val baseline = PersonBaseline(columns, MIN_PRIOR, REFRESH_3_MIN, store)
+        val values = doubleArrayOf(1.0, 2.0, 3.0)
+        baseline.deviationsAndRecord(START_MS, values)
+        val back = START_MS - HOUR_MS + 1_234L
+        baseline.deviationsAndRecord(back, values)
+        assertEquals(1, baseline.clockResets)
+        assertEquals(1, store.rowCount)
+        assertEquals(back, store.timeAt(0))
+        assertEquals(minuteOf(back), store.anchorMs())
     }
 
     @Test
@@ -63,7 +121,7 @@ internal class PersonBaselineTest {
         val later = START_MS + REFRESH_3_MIN
         baseline.deviationsAndRecord(later, doubleArrayOf(4.0, 5.0, 6.0))
         val again = baseline.deviationsAndRecord(later, doubleArrayOf(9.0, 9.0, 9.0))
-        assertEquals(2, store.readAll().size)
+        assertEquals(2, store.rowCount)
         // the slot of `later` has the single earlier value 1.0 in column a
         assertEquals(9.0 - 1.0, again[0], 0.0)
     }
@@ -141,12 +199,14 @@ internal class PersonBaselineTest {
     private companion object {
         const val MIN_PRIOR = 5
         const val MINUTE_MS = 60_000L
+        const val HOUR_MS = 3_600_000L
         const val STEP_MS = 30_000L
         const val REFRESH_3_MIN = 3 * MINUTE_MS
         const val REFRESH_60_MIN = 60 * MINUTE_MS
         const val GAP_MS = 5 * 3_600_000L
         const val BEFORE_GAP = 400
         const val AFTER_GAP = 300
+        const val AFTER_JUMP = 50
         const val START_MS = 1_700_000_000_000L + 17_000L
         const val MISSING_SHARE = 0.1
         const val SCALE = 10.0

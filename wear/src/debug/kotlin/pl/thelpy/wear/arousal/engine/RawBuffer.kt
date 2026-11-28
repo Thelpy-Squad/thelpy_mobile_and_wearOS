@@ -103,6 +103,9 @@ internal class RawBuffer {
 
         /** Lux rows a step needs: ts >= t - 451 s (its labels start at t - 450 s). */
         const val LIGHT_HISTORY_MS: Long = 451_000L
+
+        /** Most rows one stream keeps (about 10 minutes at 50 Hz). Past it the oldest rows by ts are dropped. */
+        const val MAX_ROWS_PER_STREAM: Int = 30_000
     }
 }
 
@@ -116,10 +119,16 @@ private class RawSeries(
     private var tsMs = LongArray(INITIAL_CAPACITY)
     private var columns = Array(width) { DoubleArray(INITIAL_CAPACITY) }
 
+    /** Appends a row; at the cap the oldest row by ts goes, and a row older than all of them is the one not kept. */
     fun add(
         ts: Long,
         values: DoubleArray,
     ) {
+        if (size == RawBuffer.MAX_ROWS_PER_STREAM) {
+            val oldest = oldestIndex()
+            if (ts < tsMs[oldest]) return
+            removeAt(oldest)
+        }
         if (size == tsMs.size) grow()
         tsMs[size] = ts
         for (c in 0 until width) columns[c][size] = values[c]
@@ -129,7 +138,11 @@ private class RawSeries(
     fun countIn(
         fromMs: Long,
         untilMs: Long,
-    ): Int = (0 until size).count { tsMs[it] >= fromMs && tsMs[it] < untilMs }
+    ): Int {
+        var count = 0
+        for (i in 0 until size) if (inRange(i, fromMs, untilMs)) count++
+        return count
+    }
 
     /** Compacts in place: keeps the rows with ts >= minMs, in arrival order (out-of-order rows included). */
     fun keepFrom(minMs: Long) {
@@ -151,29 +164,45 @@ private class RawSeries(
         fromMs: Long,
         untilMs: Long,
     ): SampleTable {
-        val inRange = (0 until size).filter { tsMs[it] >= fromMs && tsMs[it] < untilMs }
-        val ordered = inRange.sortedBy { tsMs[it] }
-        val kept = ArrayList<Int>(ordered.size)
-        for (row in ordered) {
-            if (!isRepeatOfKept(row, kept)) kept.add(row)
-        }
+        val order = indicesIn(fromMs, untilMs)
+        val sort = RowSort(tsMs, columns)
+        sort.sortByTs(order)
+        val kept = sort.dropRepeats(order)
         return SampleTable(
-            tsMs = LongArray(kept.size) { tsMs[kept[it]] },
-            columns = Array(width) { c -> DoubleArray(kept.size) { columns[c][kept[it]] } },
+            tsMs = LongArray(kept) { tsMs[order[it]] },
+            columns = Array(width) { c -> DoubleArray(kept) { columns[c][order[it]] } },
         )
     }
 
-    /** Whether an earlier kept row has the same ts and the same values (kept rows are in ts order). */
-    private fun isRepeatOfKept(
-        row: Int,
-        kept: List<Int>,
-    ): Boolean {
-        var j = kept.size - 1
-        while (j >= 0 && tsMs[kept[j]] == tsMs[row]) {
-            if ((0 until width).all { columns[it][kept[j]] == columns[it][row] }) return true
-            j--
-        }
-        return false
+    private fun inRange(
+        index: Int,
+        fromMs: Long,
+        untilMs: Long,
+    ): Boolean = tsMs[index] >= fromMs && tsMs[index] < untilMs
+
+    /** The arrival-order indices of the rows with fromMs <= ts < untilMs. */
+    private fun indicesIn(
+        fromMs: Long,
+        untilMs: Long,
+    ): IntArray {
+        val indices = IntArray(countIn(fromMs, untilMs))
+        var n = 0
+        for (i in 0 until size) if (inRange(i, fromMs, untilMs)) indices[n++] = i
+        return indices
+    }
+
+    private fun oldestIndex(): Int {
+        var oldest = 0
+        for (i in 1 until size) if (tsMs[i] < tsMs[oldest]) oldest = i
+        return oldest
+    }
+
+    /** Removes row [index] and keeps the arrival order of the others. */
+    private fun removeAt(index: Int) {
+        val moved = size - index - 1
+        System.arraycopy(tsMs, index + 1, tsMs, index, moved)
+        for (c in 0 until width) System.arraycopy(columns[c], index + 1, columns[c], index, moved)
+        size--
     }
 
     private fun grow() {
@@ -185,4 +214,88 @@ private class RawSeries(
     private companion object {
         const val INITIAL_CAPACITY = 256
     }
+}
+
+/**
+ * Orders and de-duplicates the rows of one stream, given by their indices into [tsMs] and [columns], without boxing.
+ */
+private class RowSort(
+    private val tsMs: LongArray,
+    private val columns: Array<DoubleArray>,
+) {
+    /** Stable sort of [indices] by ts: equal ts keep their order in [indices] (arrival order). Bottom-up merge sort. */
+    fun sortByTs(indices: IntArray) {
+        if (isSortedByTs(indices)) return
+        var src = indices
+        var dst = IntArray(indices.size)
+        var run = 1
+        while (run < indices.size) {
+            var lo = 0
+            while (lo < indices.size) {
+                val mid = minOf(lo + run, indices.size)
+                val hi = minOf(lo + 2 * run, indices.size)
+                mergeRuns(src, dst, lo, mid, hi)
+                lo = hi
+            }
+            val swap = src
+            src = dst
+            dst = swap
+            run *= 2
+        }
+        if (src !== indices) src.copyInto(indices)
+    }
+
+    /**
+     * Compacts the ts-sorted [indices] in place: a row equal in every value to an earlier kept row of its ts is
+     * dropped. Returns how many rows are kept (the first ones of [indices]).
+     */
+    fun dropRepeats(indices: IntArray): Int {
+        var kept = 0
+        var groupStart = 0
+        for (k in indices.indices) {
+            val row = indices[k]
+            if (kept == 0 || tsMs[indices[kept - 1]] != tsMs[row]) groupStart = kept
+            val repeat = (groupStart until kept).any { sameValues(indices[it], row) }
+            if (!repeat) indices[kept++] = row
+        }
+        return kept
+    }
+
+    private fun isSortedByTs(indices: IntArray): Boolean {
+        for (k in 1 until indices.size) if (tsMs[indices[k - 1]] > tsMs[indices[k]]) return false
+        return true
+    }
+
+    /** Merges the sorted runs src[lo, mid) and src[mid, hi) into dst[lo, hi); on equal ts the left run goes first. */
+    private fun mergeRuns(
+        src: IntArray,
+        dst: IntArray,
+        lo: Int,
+        mid: Int,
+        hi: Int,
+    ) {
+        var i = lo
+        var j = mid
+        var k = lo
+        while (i < mid && j < hi) {
+            if (tsMs[src[j]] < tsMs[src[i]]) {
+                dst[k++] = src[j++]
+            } else {
+                dst[k++] = src[i++]
+            }
+        }
+        while (i < mid) dst[k++] = src[i++]
+        while (j < hi) dst[k++] = src[j++]
+    }
+
+    /** Equal in every column; NaN equals NaN, as in pandas' duplicate check. */
+    private fun sameValues(
+        a: Int,
+        b: Int,
+    ): Boolean =
+        columns.all { column ->
+            val x = column[a]
+            val y = column[b]
+            x == y || (x.isNaN() && y.isNaN())
+        }
 }

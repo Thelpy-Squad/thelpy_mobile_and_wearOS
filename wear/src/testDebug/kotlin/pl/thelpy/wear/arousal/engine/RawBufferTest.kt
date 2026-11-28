@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import kotlin.random.Random
 
 class RawBufferTest {
     private val t = 1_000_000L
@@ -134,6 +135,73 @@ class RawBufferTest {
         assertEquals(999.0, rows.columns[0][999], 0.0)
     }
 
+    @Test
+    fun aStreamKeepsTheNewestRowsUpToTheCap() {
+        val buffer = RawBuffer()
+        val cap = RawBuffer.MAX_ROWS_PER_STREAM
+        for (i in 1..cap + 10) buffer.add1(RawStream.PPG, i.toLong(), i.toDouble())
+
+        assertEquals(cap, buffer.sampleCount)
+        val rows = buffer.rows(RawStream.PPG, 0, Long.MAX_VALUE)
+        assertEquals(cap, rows.size)
+        assertEquals(11L, rows.tsMs.first())
+        assertEquals((cap + 10).toLong(), rows.tsMs.last())
+
+        buffer.add1(RawStream.PPG, 0, 0.0) // older than every kept row: it is the one not kept
+        assertEquals(cap, buffer.sampleCount)
+        assertEquals(11L, buffer.rows(RawStream.PPG, 0, Long.MAX_VALUE).tsMs.first())
+    }
+
+    @Test
+    fun nanValuesAreDuplicatesOfEachOther() {
+        val buffer = RawBuffer()
+        buffer.add1(RawStream.PPG, 100, Double.NaN)
+        buffer.add1(RawStream.PPG, 100, Double.NaN)
+        buffer.add1(RawStream.PPG, 100, 1.0)
+
+        val rows = buffer.rows(RawStream.PPG, 0, 1_000)
+        assertArrayEquals(longArrayOf(100, 100), rows.tsMs)
+        assertTrue(rows.columns[0][0].isNaN())
+        assertEquals(1.0, rows.columns[0][1], 0.0)
+    }
+
+    @Test
+    fun nanInOneColumnOnlyStillMakesAnExactDuplicate() {
+        val buffer = RawBuffer()
+        buffer.add3(RawStream.ACC, 100, 1.0, Double.NaN, 3.0)
+        buffer.add3(RawStream.ACC, 100, 1.0, Double.NaN, 3.0)
+        buffer.add3(RawStream.ACC, 100, 1.0, 2.0, 3.0)
+
+        assertArrayEquals(longArrayOf(100, 100), buffer.rows(RawStream.ACC, 0, 1_000).tsMs)
+    }
+
+    @Test
+    fun rowsMatchAStableSortWithExactDuplicatesDropped() {
+        val random = Random(SORT_SEED)
+        val buffer = RawBuffer()
+        val added = mutableListOf<Pair<Long, Double>>()
+        repeat(SORT_ROWS) {
+            val ts = random.nextInt(0, SORT_TIMES).toLong()
+            val value = listOf(0.0, 1.0, Double.NaN)[random.nextInt(3)]
+            buffer.add1(RawStream.STP, ts, value)
+            added.add(ts to value)
+        }
+
+        val kept = mutableListOf<Pair<Long, Double>>()
+        for (row in added.sortedBy { it.first }) {
+            val repeated = kept.any { it.first == row.first && sameValue(it.second, row.second) }
+            if (!repeated) kept.add(row)
+        }
+        val rows = buffer.rows(RawStream.STP, 0, 1_000)
+        assertArrayEquals(kept.map { it.first }.toLongArray(), rows.tsMs)
+        assertArrayEquals(kept.map { it.second }.toDoubleArray(), rows.columns[0], 0.0)
+    }
+
+    private fun sameValue(
+        a: Double,
+        b: Double,
+    ): Boolean = a == b || (a.isNaN() && b.isNaN())
+
     private fun expectRejected(block: () -> Unit) {
         try {
             block()
@@ -141,5 +209,11 @@ class RawBufferTest {
             return
         }
         fail("expected an IllegalArgumentException")
+    }
+
+    private companion object {
+        const val SORT_SEED = 4
+        const val SORT_ROWS = 400
+        const val SORT_TIMES = 40
     }
 }

@@ -7,6 +7,9 @@ package pl.thelpy.wear.arousal.engine
  * Pure Kotlin: the caller owns threading (one step at a time, with the buffer) and the clock.
  */
 
+/** The spacing of the steps: one every 30 s, at whole multiples of it in epoch ms. */
+internal const val STEP_INTERVAL_MS: Long = 30_000L
+
 /**
  * The outcome of one step. [probability] is null when not [worn]; [fired] = worn and probability >= threshold.
  * [imputed] counts the missing feature_order values before imputation. [motion] is NaN when there is no
@@ -42,12 +45,17 @@ internal class ArousalStepper(
         require(unknown.isEmpty()) { "model needs features the engine does not compute: ${unknown.joinToString()}" }
     }
 
-    /** The step whose window is [tMs] - 150 s until [tMs]. [worn]: a raw minute started in the 90 s before it. */
+    /**
+     * The step whose window is [tMs] - 150 s until [tMs]. [worn]: a raw minute started in the 90 s before it.
+     * [tMs] must be a multiple of [STEP_INTERVAL_MS]. The step records into the baseline, which writes its store (the
+     * file store can throw an IOException): callers catch it, the engine does not swallow it.
+     */
     fun step(
         buffer: RawBuffer,
         tMs: Long,
         worn: Boolean,
     ): StepResult {
+        require(tMs % STEP_INTERVAL_MS == 0L) { "step time $tMs ms is not a whole 30 s step" }
         val start = nanoTime()
         val inputs = HashMap<String, Double>(WindowFeatures.compute(buffer, tMs))
         val values = DoubleArray(columns.size) { inputs.getValue(columns[it]) }

@@ -9,10 +9,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
 import java.io.File
 import kotlin.random.Random
 
-/** The file store: what survives a restart, what a torn or foreign file does, and that nothing is left behind. */
+/** The file store: what survives a restart, what a torn, foreign or corrupt file does, and what is left behind. */
 internal class FilePdevStoreTest {
     @get:Rule
     val folder = TemporaryFolder()
@@ -35,7 +37,7 @@ internal class FilePdevStoreTest {
 
         val reopened = FilePdevStore(dir, columns)
         assertEquals(ANCHOR_MS, reopened.anchorMs())
-        assertRows(rows, reopened.readAll())
+        assertRows(rows, reopened)
         val medians = requireNotNull(reopened.cachedMedians())
         assertEquals(4L, medians.slot)
         assertArrayEquals(doubleArrayOf(1.5, Double.NaN, 2.0), medians.medians, 0.0)
@@ -86,15 +88,114 @@ internal class FilePdevStoreTest {
         valuesFile.appendBytes(byteArrayOf(1, 2, 3, 4, 5))
 
         val reopened = FilePdevStore(dir, columns)
-        assertRows(listOf(first, second), reopened.readAll())
+        assertRows(listOf(first, second), reopened)
         val third = PdevRow(ANCHOR_MS + 2 * STEP_MS, doubleArrayOf(7.0, 8.0, 9.0))
         reopened.append(third)
         assertEquals(wholeBytes + RECORD_BYTES, valuesFile.length())
-        assertRows(listOf(first, second, third), FilePdevStore(dir, columns).readAll())
+        assertRows(listOf(first, second, third), FilePdevStore(dir, columns))
     }
 
     @Test
-    fun metaForOtherColumnsStartsEmpty() {
+    fun aZeroFilledTailIsCutAtTheFirstInvalidRow() {
+        val dir = folder.newFolder("zeros")
+        val store = FilePdevStore(dir, columns)
+        store.setAnchorMs(ANCHOR_MS)
+        val first = PdevRow(ANCHOR_MS, doubleArrayOf(1.0, 2.0, 3.0))
+        val second = PdevRow(ANCHOR_MS + STEP_MS, doubleArrayOf(4.0, 5.0, 6.0))
+        store.append(first)
+        store.append(second)
+        val valuesFile = File(dir, "pdev-values.bin")
+        val wholeBytes = valuesFile.length()
+        valuesFile.appendBytes(ByteArray(RECORD_BYTES))
+        valuesFile.appendBytes(record(ANCHOR_MS + 2 * STEP_MS, doubleArrayOf(7.0, 8.0, 9.0)))
+
+        val reopened = FilePdevStore(dir, columns)
+        assertRows(listOf(first, second), reopened)
+        assertEquals(wholeBytes, valuesFile.length())
+    }
+
+    @Test
+    fun aFarFutureRowIsCutAndSoIsEverythingAfterIt() {
+        val dir = folder.newFolder("future")
+        val store = FilePdevStore(dir, columns)
+        store.setAnchorMs(ANCHOR_MS)
+        val first = PdevRow(ANCHOR_MS, doubleArrayOf(1.0, 2.0, 3.0))
+        store.append(first)
+        val valuesFile = File(dir, "pdev-values.bin")
+        val wholeBytes = valuesFile.length()
+        valuesFile.appendBytes(record(ANCHOR_MS + FAR_FUTURE_MS, doubleArrayOf(4.0, 5.0, 6.0)))
+        valuesFile.appendBytes(record(ANCHOR_MS + STEP_MS, doubleArrayOf(7.0, 8.0, 9.0)))
+
+        val reopened = FilePdevStore(dir, columns)
+        assertRows(listOf(first), reopened)
+        assertEquals(wholeBytes, valuesFile.length())
+    }
+
+    @Test
+    fun aRowBeforeTheAnchorOrOffTheStepGridIsCut() {
+        val dir = folder.newFolder("grid")
+        val store = FilePdevStore(dir, columns)
+        store.setAnchorMs(ANCHOR_MS)
+        val first = PdevRow(ANCHOR_MS, doubleArrayOf(1.0, 2.0, 3.0))
+        store.append(first)
+        val valuesFile = File(dir, "pdev-values.bin")
+        val wholeBytes = valuesFile.length()
+        valuesFile.appendBytes(record(ANCHOR_MS - STEP_MS, doubleArrayOf(4.0, 5.0, 6.0)))
+
+        assertRows(listOf(first), FilePdevStore(dir, columns))
+        assertEquals(wholeBytes, valuesFile.length())
+
+        valuesFile.appendBytes(record(ANCHOR_MS + STEP_MS + 1, doubleArrayOf(7.0, 8.0, 9.0)))
+        assertRows(listOf(first), FilePdevStore(dir, columns))
+        assertEquals(wholeBytes, valuesFile.length())
+    }
+
+    @Test
+    fun aCorruptMetaIsMovedAsideAndNotDeleted() {
+        val dir = folder.newFolder("corrupt")
+        val store = FilePdevStore(dir, columns)
+        store.setAnchorMs(ANCHOR_MS)
+        store.append(PdevRow(ANCHOR_MS, doubleArrayOf(1.0, 2.0, 3.0)))
+        store.saveMedians(CachedMedians(1, doubleArrayOf(0.0, 0.0, 0.0)))
+        val values = File(dir, "pdev-values.bin").readBytes()
+        File(dir, "pdev-meta.txt").writeText("not a meta file")
+
+        val reopened = FilePdevStore(dir, columns)
+
+        assertNull(reopened.anchorMs())
+        assertEquals(0, reopened.rowCount)
+        assertNull(reopened.cachedMedians())
+        assertEquals("not a meta file", File(dir, "pdev-meta.txt.corrupt-1").readText())
+        assertArrayEquals(values, File(dir, "pdev-values.bin.corrupt-1").readBytes())
+        assertTrue(File(dir, "pdev-medians.bin.corrupt-1").isFile)
+        assertFalse(File(dir, "pdev-values.bin").exists())
+    }
+
+    @Test
+    fun anEmptyMetaIsMovedAside() {
+        val dir = folder.newFolder("empty-meta")
+        FilePdevStore(dir, columns).setAnchorMs(ANCHOR_MS)
+        File(dir, "pdev-meta.txt").writeText("")
+
+        assertNull(FilePdevStore(dir, columns).anchorMs())
+        assertTrue(File(dir, "pdev-meta.txt.corrupt-1").isFile)
+    }
+
+    @Test
+    fun movedAsideFilesGetTheNextFreeNumber() {
+        val dir = folder.newFolder("numbered")
+        FilePdevStore(dir, columns)
+        File(dir, "pdev-meta.txt").writeText("first")
+        FilePdevStore(dir, columns)
+        File(dir, "pdev-meta.txt").writeText("second")
+        FilePdevStore(dir, columns)
+
+        assertEquals("first", File(dir, "pdev-meta.txt.corrupt-1").readText())
+        assertEquals("second", File(dir, "pdev-meta.txt.corrupt-2").readText())
+    }
+
+    @Test
+    fun metaForOtherColumnsStartsEmptyAndTheOldFilesAreKept() {
         val dir = folder.newFolder("columns")
         val store = FilePdevStore(dir, columns)
         store.setAnchorMs(ANCHOR_MS)
@@ -103,8 +204,10 @@ internal class FilePdevStoreTest {
 
         val other = FilePdevStore(dir, listOf("a", "b"))
         assertNull(other.anchorMs())
-        assertTrue(other.readAll().isEmpty())
+        assertEquals(0, other.rowCount)
         assertNull(other.cachedMedians())
+        assertTrue(File(dir, "pdev-values.bin.corrupt-1").isFile)
+        assertTrue(File(dir, "pdev-medians.bin.corrupt-1").isFile)
     }
 
     @Test
@@ -120,7 +223,7 @@ internal class FilePdevStoreTest {
             assertFalse(File(dir, it).exists())
         }
         assertNull(store.anchorMs())
-        assertTrue(store.readAll().isEmpty())
+        assertEquals(0, store.rowCount)
         assertNull(FilePdevStore(dir, columns).anchorMs())
     }
 
@@ -142,6 +245,51 @@ internal class FilePdevStoreTest {
         }
     }
 
+    @Test
+    fun appendRejectsATimeThatIsNotAfterTheLastRow() {
+        val store = FilePdevStore(folder.newFolder("order"), columns)
+        store.setAnchorMs(ANCHOR_MS)
+        store.append(PdevRow(ANCHOR_MS + STEP_MS, doubleArrayOf(1.0, 2.0, 3.0)))
+        assertThrows(IllegalArgumentException::class.java) {
+            store.append(PdevRow(ANCHOR_MS, doubleArrayOf(1.0, 2.0, 3.0)))
+        }
+        assertEquals(1, store.rowCount)
+    }
+
+    @Test
+    fun truncatedRowsStayCutAfterARestart() {
+        val dir = folder.newFolder("truncate")
+        val store = FilePdevStore(dir, columns)
+        store.setAnchorMs(ANCHOR_MS)
+        val rows = List(6) { PdevRow(ANCHOR_MS + it * STEP_MS, doubleArrayOf(it.toDouble(), 1.0, 2.0)) }
+        rows.forEach { store.append(it) }
+
+        store.truncateFrom(ANCHOR_MS + 4 * STEP_MS)
+
+        assertEquals(4, store.rowCount)
+        assertEquals(4L * RECORD_BYTES, File(dir, "pdev-values.bin").length())
+        val reopened = FilePdevStore(dir, columns)
+        assertRows(rows.take(4), reopened)
+        val later = PdevRow(ANCHOR_MS + 4 * STEP_MS, doubleArrayOf(9.0, 9.0, 9.0))
+        reopened.append(later)
+        assertRows(rows.take(4) + later, FilePdevStore(dir, columns))
+    }
+
+    @Test
+    fun truncationDropsTheCachedMediansForGood() {
+        val dir = folder.newFolder("invalidate")
+        val store = FilePdevStore(dir, columns)
+        store.setAnchorMs(ANCHOR_MS)
+        store.append(PdevRow(ANCHOR_MS, doubleArrayOf(1.0, 2.0, 3.0)))
+        store.saveMedians(CachedMedians(3, doubleArrayOf(1.0, 2.0, 3.0)))
+
+        store.truncateFrom(ANCHOR_MS + STEP_MS)
+
+        assertNull(store.cachedMedians())
+        assertNull(FilePdevStore(dir, columns).cachedMedians())
+        assertRows(listOf(PdevRow(ANCHOR_MS, doubleArrayOf(1.0, 2.0, 3.0))), FilePdevStore(dir, columns))
+    }
+
     private fun steps(): List<Long> =
         (0 until BEFORE_GAP).map { ANCHOR_MS + it * STEP_MS } +
             (0 until AFTER_GAP).map { ANCHOR_MS + GAP_MS + it * STEP_MS }
@@ -155,12 +303,28 @@ internal class FilePdevStoreTest {
         }
     }
 
+    /** One pdev-values.bin record, as the store writes it. */
+    private fun record(
+        tMs: Long,
+        values: DoubleArray,
+    ): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        DataOutputStream(bytes).use { out ->
+            out.writeLong(tMs)
+            values.forEach { out.writeDouble(it) }
+        }
+        return bytes.toByteArray()
+    }
+
     private fun assertRows(
         expected: List<PdevRow>,
-        actual: List<PdevRow>,
+        actual: PdevStore,
     ) {
-        assertEquals(expected.map { it.tMs }, actual.map { it.tMs })
-        expected.zip(actual).forEach { (e, a) -> assertArrayEquals(e.values, a.values, 0.0) }
+        assertEquals(expected.size, actual.rowCount)
+        expected.forEachIndexed { i, row ->
+            assertEquals(row.tMs, actual.timeAt(i))
+            assertArrayEquals(row.values, DoubleArray(columns.size) { actual.valueAt(it, i) }, 0.0)
+        }
     }
 
     /** Equal values, or both NaN. */
@@ -190,7 +354,10 @@ internal class FilePdevStoreTest {
         const val GAP_MS = 5 * 3_600_000L
         const val BEFORE_GAP = 400
         const val AFTER_GAP = 300
-        const val ANCHOR_MS = 1_700_000_000_000L
+
+        /** On the 30 s grid and the minute grid. */
+        const val ANCHOR_MS = 1_700_000_040_000L
+        const val FAR_FUTURE_MS = 401L * 86_400_000L
         const val RECORD_BYTES = 8 + 8 * 3
         const val MISSING_SHARE = 0.1
         const val SCALE = 10.0

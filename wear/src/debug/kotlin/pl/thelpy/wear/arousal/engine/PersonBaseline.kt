@@ -18,15 +18,113 @@ internal class CachedMedians(
     val medians: DoubleArray,
 )
 
+/**
+ * The recorded steps in primitive arrays: the times, then one growable array per column (no object per step). The
+ * times strictly increase: [add] refuses a row that does not come after the last one.
+ */
+internal class PdevRows {
+    var size: Int = 0
+        private set
+
+    private var times = LongArray(INITIAL_CAPACITY)
+
+    /** One array per column; sized by the first row. */
+    private var columns: Array<DoubleArray> = emptyArray()
+
+    /** Whether a row at [tMs] may be added: it must come after the last one. */
+    fun accepts(tMs: Long): Boolean = size == 0 || tMs > times[size - 1]
+
+    fun timeAt(index: Int): Long {
+        require(index in 0 until size) { "row $index of $size" }
+        return times[index]
+    }
+
+    fun valueAt(
+        column: Int,
+        index: Int,
+    ): Double {
+        require(index in 0 until size) { "row $index of $size" }
+        return columns[column][index]
+    }
+
+    fun add(
+        tMs: Long,
+        values: DoubleArray,
+    ) {
+        require(accepts(tMs)) { "row at $tMs does not come after the last row" }
+        if (size == 0 && columns.size != values.size) columns = Array(values.size) { DoubleArray(times.size) }
+        require(values.size == columns.size) { "expected ${columns.size} values, got ${values.size}" }
+        if (size == times.size) grow()
+        times[size] = tMs
+        for (c in columns.indices) columns[c][size] = values[c]
+        size++
+    }
+
+    /** The finite values of [column] over the rows with tMs < [untilMs], in row order, in an array of their own. */
+    fun finiteValuesBefore(
+        column: Int,
+        untilMs: Long,
+    ): DoubleArray {
+        if (size == 0) return DoubleArray(0)
+        val values = columns[column]
+        var count = 0
+        for (i in 0 until size) if (times[i] < untilMs && values[i].isFinite()) count++
+        val finite = DoubleArray(count)
+        var n = 0
+        for (i in 0 until size) if (times[i] < untilMs && values[i].isFinite()) finite[n++] = values[i]
+        return finite
+    }
+
+    /** Drops the rows with tMs >= [tMs]; returns how many rows are left. */
+    fun truncateFrom(tMs: Long): Int {
+        var kept = 0
+        while (kept < size && times[kept] < tMs) kept++
+        size = kept
+        return kept
+    }
+
+    fun clear() {
+        size = 0
+    }
+
+    private fun grow() {
+        val capacity = times.size * 2
+        times = times.copyOf(capacity)
+        columns = Array(columns.size) { columns[it].copyOf(capacity) }
+    }
+
+    private companion object {
+        const val INITIAL_CAPACITY = 256
+    }
+}
+
 /** Storage of the person baseline: anchor, every recorded step's values, and the medians of the current slot. */
 internal interface PdevStore {
     fun anchorMs(): Long?
 
     fun setAnchorMs(anchorMs: Long)
 
+    /** Rows held, in time order (their times strictly increase). */
+    val rowCount: Int
+
+    fun timeAt(index: Int): Long
+
+    fun valueAt(
+        column: Int,
+        index: Int,
+    ): Double
+
+    /** Adds a row after the last one: its time must be later than every stored time. */
     fun append(row: PdevRow)
 
-    fun readAll(): List<PdevRow> // in append order
+    /** The finite values of [column] over the rows before [untilMs], in a new array the caller may sort. */
+    fun finiteValuesBefore(
+        column: Int,
+        untilMs: Long,
+    ): DoubleArray
+
+    /** Drops the rows at or after [tMs] (the clock moved back) and the cached medians, which may have used them. */
+    fun truncateFrom(tMs: Long)
 
     fun cachedMedians(): CachedMedians?
 
@@ -38,7 +136,7 @@ internal interface PdevStore {
 /** Keeps everything in memory: the reference the file store is checked against. */
 internal class InMemoryPdevStore : PdevStore {
     private var anchor: Long? = null
-    private val rows = mutableListOf<PdevRow>()
+    private val rows = PdevRows()
     private var medians: CachedMedians? = null
 
     override fun anchorMs(): Long? = anchor
@@ -47,11 +145,28 @@ internal class InMemoryPdevStore : PdevStore {
         anchor = anchorMs
     }
 
+    override val rowCount: Int get() = rows.size
+
+    override fun timeAt(index: Int): Long = rows.timeAt(index)
+
+    override fun valueAt(
+        column: Int,
+        index: Int,
+    ): Double = rows.valueAt(column, index)
+
     override fun append(row: PdevRow) {
-        rows.add(row)
+        rows.add(row.tMs, row.values)
     }
 
-    override fun readAll(): List<PdevRow> = rows.toList()
+    override fun finiteValuesBefore(
+        column: Int,
+        untilMs: Long,
+    ): DoubleArray = rows.finiteValuesBefore(column, untilMs)
+
+    override fun truncateFrom(tMs: Long) {
+        rows.truncateFrom(tMs)
+        medians = null
+    }
 
     override fun cachedMedians(): CachedMedians? = medians
 
@@ -69,6 +184,10 @@ internal class InMemoryPdevStore : PdevStore {
 /**
  * The person baseline: each column minus the median of the earlier steps. The slots of [refreshMs] share one median
  * set, computed over the steps recorded before the slot started and reused until the next slot.
+ *
+ * A step that is not after the last recorded one is skipped when it is within [CLOCK_TOLERANCE_MS] of it (a repeat or
+ * jitter). When the clock has moved back further than that, the rows from the new time on are dropped and the step is
+ * recorded as the new present ([clockResets] counts these).
  */
 internal class PersonBaseline(
     val columns: List<String>,
@@ -79,11 +198,18 @@ internal class PersonBaseline(
     companion object {
         const val DEFAULT_REFRESH_MS: Long = 3_600_000L
         const val ANCHOR_UNIT_MS: Long = 60_000L
+
+        /** How far back a step may be, against the last recorded one, and still count as jitter (10 min). */
+        const val CLOCK_TOLERANCE_MS: Long = 600_000L
         private const val TWO: Double = 2.0
     }
 
+    /** How many times the clock moved back by more than [CLOCK_TOLERANCE_MS]; for the caller's debug log. */
+    var clockResets: Int = 0
+        private set
+
     /** The last recorded time: a step at or before it is not recorded again. */
-    private var lastRecordedMs: Long? = store.readAll().lastOrNull()?.tMs
+    private var lastRecordedMs: Long? = lastStoredMs()
 
     /** c - median(slot of tMs) per column (NaN where c or the median is NaN), then records [values] for tMs. */
     fun deviationsAndRecord(
@@ -91,6 +217,7 @@ internal class PersonBaseline(
         values: DoubleArray,
     ): DoubleArray {
         require(values.size == columns.size) { "expected ${columns.size} values, got ${values.size}" }
+        if (movedBack(tMs)) resetClock(tMs)
         val medians = mediansFor(tMs)
         val deviations = DoubleArray(columns.size) { values[it] - medians[it] }
         record(tMs, values)
@@ -124,26 +251,37 @@ internal class PersonBaseline(
         anchor: Long,
     ): DoubleArray {
         val boundary = anchor + slot * refreshMs
-        val prior = store.readAll().filter { it.tMs < boundary }
-        return DoubleArray(columns.size) { medianOf(prior, it) }
+        return DoubleArray(columns.size) { medianOf(it, boundary) }
     }
 
-    /** The median of the finite values of [column] in [prior], NaN when there are fewer than [minPrior] of them. */
+    /** The median of the finite values of [column] before [boundary], NaN when there are fewer than [minPrior]. */
     private fun medianOf(
-        prior: List<PdevRow>,
         column: Int,
+        boundary: Long,
     ): Double {
-        // Primitive arrays: the history grows by 2 880 steps a day and is re-read once per slot.
-        val all = DoubleArray(prior.size)
-        var count = 0
-        for (row in prior) {
-            val value = row.values[column]
-            if (value.isFinite()) all[count++] = value
-        }
-        val finite = all.copyOf(count).also { it.sort() }
+        // The store returns a fresh array of the finite values: sorting it here needs no further copy.
+        val finite = store.finiteValuesBefore(column, boundary)
         if (finite.isEmpty() || finite.size < minPrior) return Double.NaN
+        finite.sort()
         val middle = finite.size / 2
         return if (finite.size % 2 == 1) finite[middle] else (0.0 + finite[middle - 1] + finite[middle]) / TWO
+    }
+
+    /** Whether tMs is more than [CLOCK_TOLERANCE_MS] before the last recorded step. */
+    private fun movedBack(tMs: Long): Boolean {
+        val last = lastRecordedMs ?: return false
+        return last - tMs > CLOCK_TOLERANCE_MS
+    }
+
+    /**
+     * Drops the rows from tMs on, since the clock went back. The anchor stays while rows remain; with none left it is
+     * set anew from tMs (floored to the minute).
+     */
+    private fun resetClock(tMs: Long) {
+        clockResets++
+        store.truncateFrom(tMs)
+        if (store.rowCount == 0) store.setAnchorMs(tMs.floorDiv(ANCHOR_UNIT_MS) * ANCHOR_UNIT_MS)
+        lastRecordedMs = lastStoredMs()
     }
 
     private fun record(
@@ -152,7 +290,12 @@ internal class PersonBaseline(
     ) {
         val last = lastRecordedMs
         if (last != null && tMs <= last) return
-        store.append(PdevRow(tMs, values.copyOf()))
+        store.append(PdevRow(tMs, values))
         lastRecordedMs = tMs
+    }
+
+    private fun lastStoredMs(): Long? {
+        val count = store.rowCount
+        return if (count == 0) null else store.timeAt(count - 1)
     }
 }
