@@ -17,6 +17,12 @@ public enum class SurveyTrigger {
 
     /** A moment without a prompt: "Oznacz moment" on the watch or phone, or a manual answer (`moment-<id>`). */
     MANUAL,
+
+    /**
+     * The arousal model on the watch (debug field test): a verdict kept by the enabled filters (`model-<t epoch ms>`,
+     * scheduled_at = the verdict's t).
+     */
+    MODEL,
 }
 
 /**
@@ -24,12 +30,12 @@ public enum class SurveyTrigger {
  * empty until the first save; [answeredAt] is the first save, [updatedAt] the last one.
  */
 public data class SurveyResponse(
-    /** `random-<yyyy-MM-dd>-<index>` or `moment-<moment id>`. */
+    /** `random-<yyyy-MM-dd>-<index>`, `moment-<moment id>` or `model-<epoch ms>` (MODEL). */
     val id: String,
     val trigger: SurveyTrigger,
-    /** The moment answered (ALERT, MANUAL); `null` for RANDOM. */
+    /** The moment answered (ALERT, MANUAL); `null` for RANDOM and MODEL. */
     val momentId: String?,
-    /** RANDOM: the planned time; ALERT and MANUAL: the moment's start. */
+    /** RANDOM: the planned time; ALERT and MANUAL: the moment's start; MODEL: the verdict's time. */
     val scheduledAt: Instant?,
     /** When the notification was posted; `null` when no notification was shown. */
     val promptedAt: Instant?,
@@ -66,4 +72,24 @@ public data class RawWatchFileTotals(
     val count: Int,
     val bytes: Long,
     val lastReceivedAt: Instant?,
+)
+
+/**
+ * One verdict of the arousal model running on the watch (debug field test, table `model_verdict`): the 150 s window
+ * ending at [t] (a multiple of 30 s, unique). [probability] is `null` when the watch was not worn; [fired] = the
+ * probability reached the model's threshold (decided on the watch). [imputed] = model inputs that were missing,
+ * [motion] the replay motion metric (`null` = no accelerometer data), [computeMs] the watch's compute time.
+ * [receivedAt] = when the phone stored it (phone clock).
+ */
+public data class ModelVerdict(
+    val t: Instant,
+    val probability: Double?,
+    val fired: Boolean,
+    val worn: Boolean,
+    val imputed: Int,
+    val motion: Double?,
+    val modelId: String,
+    val modelVersion: String,
+    val computeMs: Int?,
+    val receivedAt: Instant,
 )

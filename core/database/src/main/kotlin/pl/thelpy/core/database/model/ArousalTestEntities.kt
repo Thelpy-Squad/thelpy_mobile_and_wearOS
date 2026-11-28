@@ -8,10 +8,14 @@ import pl.thelpy.core.model.SurveyTrigger
 import java.time.Instant
 
 /*
- * Arousal field test (branch `feat/arousal-test`, schema version 3). Local only; see `:core:model` ArousalTest.kt.
+ * Arousal field test (branch `feat/arousal-test`, schema versions 3 and 4). Local only; see `:core:model`
+ * ArousalTest.kt.
  */
 
-/** One survey row: a random prompt, or the answer about a moment (ALERT, MANUAL). Kept with the moments. */
+/**
+ * One survey row: a random prompt, a model prompt (MODEL), or the answer about a moment (ALERT, MANUAL). Kept with the
+ * moments.
+ */
 @Entity(tableName = "survey_response", indices = [Index("moment_id")])
 public data class SurveyResponseEntity(
     @PrimaryKey val id: String,
@@ -42,6 +46,24 @@ public data class RawWatchFileEntity(
     @ColumnInfo(name = "source_node") val sourceNode: String,
     val bytes: Long,
     val path: String,
+)
+
+/**
+ * One verdict of the watch model, keyed by its window end [t]: a resent verdict is ignored by the insert (see
+ * `ModelVerdictDao.insertAll`). Columns mirror `ModelVerdict` in `:core:model`.
+ */
+@Entity(tableName = "model_verdict")
+public data class ModelVerdictEntity(
+    @PrimaryKey val t: Instant,
+    val probability: Double?,
+    val fired: Boolean,
+    val worn: Boolean,
+    val imputed: Int,
+    val motion: Double?,
+    @ColumnInfo(name = "model_id") val modelId: String,
+    @ColumnInfo(name = "model_version") val modelVersion: String,
+    @ColumnInfo(name = "compute_ms") val computeMs: Int?,
+    @ColumnInfo(name = "received_at") val receivedAt: Instant,
 )
 
 /**

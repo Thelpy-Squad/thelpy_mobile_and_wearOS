@@ -109,7 +109,7 @@ class WorkersTest : DataTest() {
                             appContext,
                             workerParameters,
                             sensors,
-                            LocalArousalTestRepository(context, db, false, clock, io),
+                            LocalArousalTestRepository(context, db, FakeSettingsRepository(), false, clock, io),
                             clock,
                         )
                     }

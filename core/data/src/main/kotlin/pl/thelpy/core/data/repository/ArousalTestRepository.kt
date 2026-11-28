@@ -4,14 +4,17 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import pl.thelpy.core.common.ArousalTestEnabled
 import pl.thelpy.core.common.IoDispatcher
+import pl.thelpy.core.data.mapper.toEntity
 import pl.thelpy.core.data.mapper.toModel
 import pl.thelpy.core.database.ThelpyDatabase
+import pl.thelpy.core.database.dao.ModelVerdictDao
 import pl.thelpy.core.database.dao.MomentDao
 import pl.thelpy.core.database.dao.PhoneBatterySampleDao
 import pl.thelpy.core.database.dao.RawWatchFileDao
@@ -19,6 +22,7 @@ import pl.thelpy.core.database.dao.SurveyResponseDao
 import pl.thelpy.core.database.model.PhoneBatterySampleEntity
 import pl.thelpy.core.database.model.SurveyResponseEntity
 import pl.thelpy.core.model.BatterySample
+import pl.thelpy.core.model.ModelVerdict
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.RawWatchFile
 import pl.thelpy.core.model.RawWatchFileTotals
@@ -32,10 +36,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Arousal field test (branch `feat/arousal-test`): survey answers and prompts, the phone battery log and the
- * retention of raw watch files. Local only (SPEC §7.1). Writes do nothing while [enabled] is `false`, so with the
- * flag off the app behaves as before. Rows are created from the injected `Clock`; sliders take 0–100, anything else
- * is rejected.
+ * Arousal field test (branch `feat/arousal-test`): survey answers and prompts, the watch model's verdicts, the phone
+ * battery log and the retention of raw watch files. Local only (SPEC §7.1). Writes do nothing while [enabled] is
+ * `false`, so with the flag off the app behaves as before. Rows are created from the injected `Clock`; sliders take
+ * 0–100, anything else is rejected.
  */
 @Suppress("TooManyFunctions") // One method per use of the test: prompts, answers, battery, files, retention.
 public interface ArousalTestRepository {
@@ -109,9 +113,49 @@ public interface ArousalTestRepository {
     public fun observeLatestRawFiles(limit: Int): Flow<List<RawWatchFile>>
 
     /**
-     * Retention (30 days, `RetentionWorker`): deletes the battery readings and the raw watch files (rows and files on
-     * disk) older than [cutoff]. A missing file is ignored. Also deletes the raw files no row points to (and `.part`
-     * leftovers) older than [ORPHAN_AGE]. Returns the number of rows and orphan files deleted. Survey rows are kept.
+     * Stores watch model verdicts, insert-or-ignore by `t` (a resent verdict keeps its first values). Returns the `t`
+     * of every verdict that is now handled, for the watch's ack: stored now or earlier, or discarded because the
+     * sensor-data consent is off (like raw files and batches: the watch may then drop them). Empty when the test is off
+     * (no ack). An unreadable consent or a database failure throws: nothing is acked and the watch resends.
+     */
+    public suspend fun storeVerdicts(verdicts: List<ModelVerdict>): List<Instant>
+
+    /** Verdicts with `t >= from`, oldest first; emits again on every store or delete (debug menu). */
+    public fun observeVerdictsFrom(from: Instant): Flow<List<ModelVerdict>>
+
+    /** The newest verdict (by `t`), `null` when none; emits again on every store or delete. */
+    public fun observeLatestVerdict(): Flow<ModelVerdict?>
+
+    /** The newest verdict (by `t`), `null` when none. */
+    public suspend fun latestVerdict(): ModelVerdict?
+
+    /** Verdicts with `from <= t < until`, oldest first (filters, export). */
+    public suspend fun verdictsBetween(
+        from: Instant,
+        until: Instant,
+    ): List<ModelVerdict>
+
+    /**
+     * MODEL prompt posted for the verdict at [t]: inserts row `model-<t epoch ms>` (trigger MODEL, moment_id null,
+     * scheduled_at = t, prompted_at = now) when absent. `true` only when the row was inserted now (one row per t);
+     * `false` when it existed or the test is off.
+     */
+    public suspend fun onModelPrompted(t: Instant): Boolean
+
+    /** The latest `prompted_at` of any survey row (any trigger), `null` when none. */
+    public suspend fun lastPromptedAt(): Instant?
+
+    /** MODEL rows with a prompt whose scheduled_at (the verdict's t) is in `[from, until)`. */
+    public suspend fun modelPromptsBetween(
+        from: Instant,
+        until: Instant,
+    ): Int
+
+    /**
+     * Retention (30 days, `RetentionWorker`): deletes the battery readings, the model verdicts and the raw watch files
+     * (rows and files on disk) older than [cutoff]. A missing file is ignored. Also deletes the raw files no row points
+     * to (and `.part` leftovers) older than [ORPHAN_AGE]. Returns the number of rows and orphan files deleted. Survey
+     * rows are kept.
      */
     public suspend fun deleteDataBefore(cutoff: Instant): Int
 }
@@ -128,6 +172,7 @@ internal class LocalArousalTestRepository
     constructor(
         @ApplicationContext context: Context,
         database: ThelpyDatabase,
+        private val settingsRepository: SettingsRepository,
         @param:ArousalTestEnabled private val isEnabled: Boolean,
         private val clock: Clock,
         @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
@@ -135,6 +180,7 @@ internal class LocalArousalTestRepository
         private val surveys: SurveyResponseDao = database.surveyResponseDao()
         private val batteries: PhoneBatterySampleDao = database.phoneBatterySampleDao()
         private val rawFiles: RawWatchFileDao = database.rawWatchFileDao()
+        private val modelVerdicts: ModelVerdictDao = database.modelVerdictDao()
         private val moments: MomentDao = database.momentDao()
         private val rawDir = File(context.filesDir, RawWatchFileStore.DIR_NAME)
         private val batteryLock = Mutex()
@@ -244,11 +290,62 @@ internal class LocalArousalTestRepository
         override fun observeLatestRawFiles(limit: Int): Flow<List<RawWatchFile>> =
             rawFiles.observeLatestReceived(limit).map { files -> files.map { it.toModel() } }
 
+        override suspend fun storeVerdicts(verdicts: List<ModelVerdict>): List<Instant> {
+            if (!enabled || verdicts.isEmpty()) return emptyList()
+            val handled = verdicts.map { it.t }.distinct()
+            val consented =
+                settingsRepository.settings
+                    .first()
+                    .consents.sensorData
+            // Without the consent the verdicts are discarded, as raw files are; the watch may then drop them.
+            if (consented) {
+                // The phone's clock at storing, whatever the caller passed as receivedAt.
+                val now = clock.instant()
+                modelVerdicts.insertAll(verdicts.map { it.copy(receivedAt = now).toEntity() })
+            }
+            return handled
+        }
+
+        override fun observeVerdictsFrom(from: Instant): Flow<List<ModelVerdict>> =
+            modelVerdicts.observeFrom(from).map { rows -> rows.map { it.toModel() } }
+
+        override fun observeLatestVerdict(): Flow<ModelVerdict?> = modelVerdicts.observeLatest().map { it?.toModel() }
+
+        override suspend fun latestVerdict(): ModelVerdict? = modelVerdicts.latest()?.toModel()
+
+        override suspend fun verdictsBetween(
+            from: Instant,
+            until: Instant,
+        ): List<ModelVerdict> = modelVerdicts.between(from, until).map { it.toModel() }
+
+        override suspend fun onModelPrompted(t: Instant): Boolean {
+            if (!enabled) return false
+            return surveys.insertIfAbsent(
+                unanswered(
+                    id = modelRowId(t),
+                    trigger = SurveyTrigger.MODEL,
+                    momentId = null,
+                    scheduledAt = t,
+                    promptedAt = clock.instant(),
+                ),
+            ) != -1L
+        }
+
+        override suspend fun lastPromptedAt(): Instant? = surveys.latestPromptedAt()
+
+        override suspend fun modelPromptsBetween(
+            from: Instant,
+            until: Instant,
+        ): Int = surveys.countPrompted(SurveyTrigger.MODEL, from, until)
+
         override suspend fun deleteDataBefore(cutoff: Instant): Int {
             if (!enabled) return 0
             val files = rawFiles.takeBefore(cutoff)
             withContext(ioDispatcher) { files.forEach { File(it.path).delete() } }
-            return batteries.deleteBefore(cutoff) + files.size + deleteOrphanRawFiles()
+            return batteries.deleteBefore(cutoff) +
+                modelVerdicts.deleteBefore(cutoff) +
+                files.size +
+                deleteOrphanRawFiles()
         }
 
         /**
@@ -307,6 +404,9 @@ internal class LocalArousalTestRepository
 
 /** The survey row id of a moment: `moment-<moment id>` (one row per moment). */
 internal fun momentRowId(momentId: String): String = "moment-$momentId"
+
+/** The survey row id of a watch model verdict: `model-<t epoch ms>` (one row per verdict window). */
+internal fun modelRowId(t: Instant): String = "model-${t.toEpochMilli()}"
 
 /** A battery reading is stored when it is the first one, when level or charging changed, or a minute has passed. */
 internal val BATTERY_HEARTBEAT: Duration = Duration.ofSeconds(60)

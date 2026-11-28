@@ -5,6 +5,7 @@ package pl.thelpy.core.data.mapper
 import pl.thelpy.core.database.model.BaselineEntity
 import pl.thelpy.core.database.model.EdaSampleEntity
 import pl.thelpy.core.database.model.IbiSampleEntity
+import pl.thelpy.core.database.model.ModelVerdictEntity
 import pl.thelpy.core.database.model.MomentBucketEntity
 import pl.thelpy.core.database.model.MomentEntity
 import pl.thelpy.core.database.model.MomentWithFeelings
@@ -26,6 +27,7 @@ import pl.thelpy.core.model.BatterySample
 import pl.thelpy.core.model.EdaSample
 import pl.thelpy.core.model.HomeworkTask
 import pl.thelpy.core.model.IbiSample
+import pl.thelpy.core.model.ModelVerdict
 import pl.thelpy.core.model.Moment
 import pl.thelpy.core.model.MomentBucket
 import pl.thelpy.core.model.MotionSample
@@ -218,3 +220,31 @@ internal fun RawWatchFileEntity.toModel(): RawWatchFile =
 
 internal fun RawWatchFileTotalsRow.toModel(): RawWatchFileTotals =
     RawWatchFileTotals(count = count, bytes = bytes, lastReceivedAt = lastReceivedAt)
+
+internal fun ModelVerdictEntity.toModel(): ModelVerdict =
+    ModelVerdict(
+        t = t,
+        probability = probability,
+        fired = fired,
+        worn = worn,
+        imputed = imputed,
+        motion = motion,
+        modelId = modelId,
+        modelVersion = modelVersion,
+        computeMs = computeMs,
+        receivedAt = receivedAt,
+    )
+
+internal fun ModelVerdict.toEntity(): ModelVerdictEntity =
+    ModelVerdictEntity(
+        t = t,
+        probability = probability,
+        fired = fired,
+        worn = worn,
+        imputed = imputed,
+        motion = motion,
+        modelId = modelId,
+        modelVersion = modelVersion,
+        computeMs = computeMs,
+        receivedAt = receivedAt,
+    )

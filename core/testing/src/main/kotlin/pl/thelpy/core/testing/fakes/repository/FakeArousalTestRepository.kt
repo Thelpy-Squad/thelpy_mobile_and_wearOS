@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import pl.thelpy.core.data.repository.ArousalTestRepository
 import pl.thelpy.core.model.BatterySample
+import pl.thelpy.core.model.ModelVerdict
 import pl.thelpy.core.model.RawWatchFile
 import pl.thelpy.core.model.RawWatchFileTotals
 import pl.thelpy.core.model.SurveyResponse
@@ -12,9 +13,9 @@ import pl.thelpy.core.model.SurveyTrigger
 import java.time.Instant
 
 /**
- * In-memory [ArousalTestRepository] that records what the app asked it to write: the ALERT and RANDOM prompts, the
- * answers, the battery readings. Writes do nothing while [enabled] is `false`, as in the real repository. The battery
- * throttle is not applied here (the real one is tested on its own).
+ * In-memory [ArousalTestRepository] that records what the app asked it to write: the ALERT, RANDOM and MODEL prompts,
+ * the answers, the battery readings and the model verdicts. Writes do nothing while [enabled] is `false`, as in the
+ * real repository. The battery throttle is not applied here (the real one is tested on its own).
  */
 @Suppress("TooManyFunctions") // Fake of every repository method.
 public class FakeArousalTestRepository(
@@ -30,6 +31,15 @@ public class FakeArousalTestRepository(
     public val randomPrompts: MutableList<String> = mutableListOf()
 
     public val batteries: MutableList<BatterySample> = mutableListOf()
+
+    /**
+     * The watch model verdicts by their window end `t`. Reads sort by `t`. Stored as given: there is no clock here, so
+     * `receivedAt` is not set by the store.
+     */
+    public val verdicts: MutableStateFlow<Map<Instant, ModelVerdict>> = MutableStateFlow(emptyMap())
+
+    /** Window ends (`t`) of the MODEL prompts, in order. */
+    public val modelPrompts: MutableList<Instant> = mutableListOf()
 
     /**
      * The raw watch files. The other methods read them, and [rawFilesFlow] (which the observing methods read) follows
@@ -128,11 +138,72 @@ public class FakeArousalTestRepository(
         until: Instant,
     ): List<RawWatchFile> = rawFiles.filter { it.windowStart >= from && it.windowStart < until }
 
+    override suspend fun storeVerdicts(verdicts: List<ModelVerdict>): List<Instant> {
+        if (!enabled || verdicts.isEmpty()) return emptyList()
+        val stored = this.verdicts.value.toMutableMap()
+        verdicts.forEach { stored.putIfAbsent(it.t, it) }
+        this.verdicts.value = stored
+        return verdicts.map { it.t }.distinct()
+    }
+
+    override fun observeVerdictsFrom(from: Instant): Flow<List<ModelVerdict>> =
+        verdicts.map { stored -> stored.values.filter { it.t >= from }.sortedBy { it.t } }
+
+    override fun observeLatestVerdict(): Flow<ModelVerdict?> =
+        verdicts.map { stored -> stored.values.maxByOrNull { it.t } }
+
+    override suspend fun latestVerdict(): ModelVerdict? = verdicts.value.values.maxByOrNull { it.t }
+
+    override suspend fun verdictsBetween(
+        from: Instant,
+        until: Instant,
+    ): List<ModelVerdict> =
+        verdicts.value.values
+            .filter { it.t >= from && it.t < until }
+            .sortedBy { it.t }
+
+    /** The MODEL row is `model-<t epoch ms>` with `promptedAt = t`, as the other prompts here use their own time. */
+    override suspend fun onModelPrompted(t: Instant): Boolean {
+        val id = "model-${t.toEpochMilli()}"
+        if (!enabled || responses.value.containsKey(id)) return false
+        modelPrompts += t
+        put(
+            SurveyResponse(
+                id = id,
+                trigger = SurveyTrigger.MODEL,
+                momentId = null,
+                scheduledAt = t,
+                promptedAt = t,
+                answeredAt = null,
+                updatedAt = null,
+                arousal = null,
+                valence = null,
+            ),
+        )
+        return true
+    }
+
+    override suspend fun lastPromptedAt(): Instant? =
+        responses.value.values
+            .mapNotNull { it.promptedAt }
+            .maxOrNull()
+
+    override suspend fun modelPromptsBetween(
+        from: Instant,
+        until: Instant,
+    ): Int =
+        responses.value.values.count { row ->
+            val at = row.scheduledAt
+            row.trigger == SurveyTrigger.MODEL && row.promptedAt != null && at != null && at >= from && at < until
+        }
+
     override suspend fun deleteDataBefore(cutoff: Instant): Int {
         if (!enabled) return 0
         val before = rawFiles.filter { it.windowStart < cutoff }
         rawFiles.removeAll(before)
-        return before.size
+        val verdictsBefore = verdicts.value.filterKeys { it < cutoff }
+        verdicts.value = verdicts.value - verdictsBefore.keys
+        return before.size + verdictsBefore.size
     }
 
     override fun observeRawFileTotals(): Flow<RawWatchFileTotals> =

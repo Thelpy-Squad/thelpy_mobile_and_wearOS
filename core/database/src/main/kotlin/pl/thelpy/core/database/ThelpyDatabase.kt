@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import pl.thelpy.core.common.IoDispatcher
 import pl.thelpy.core.database.dao.ConfigCacheDao
+import pl.thelpy.core.database.dao.ModelVerdictDao
 import pl.thelpy.core.database.dao.MomentBucketDao
 import pl.thelpy.core.database.dao.MomentDao
 import pl.thelpy.core.database.dao.NoteContentDao
@@ -29,6 +30,7 @@ import pl.thelpy.core.database.model.BaselineEntity
 import pl.thelpy.core.database.model.ConfigCacheEntity
 import pl.thelpy.core.database.model.EdaSampleEntity
 import pl.thelpy.core.database.model.IbiSampleEntity
+import pl.thelpy.core.database.model.ModelVerdictEntity
 import pl.thelpy.core.database.model.MomentBucketEntity
 import pl.thelpy.core.database.model.MomentEntity
 import pl.thelpy.core.database.model.MomentFeelingEntity
@@ -72,6 +74,7 @@ import javax.inject.Inject
         SurveyResponseEntity::class,
         PhoneBatterySampleEntity::class,
         RawWatchFileEntity::class,
+        ModelVerdictEntity::class,
     ],
     version = ThelpyDatabase.VERSION,
     exportSchema = true,
@@ -114,12 +117,16 @@ public abstract class ThelpyDatabase : RoomDatabase() {
     /** Arousal field test: index of the raw watch files kept on disk. */
     public abstract fun rawWatchFileDao(): RawWatchFileDao
 
+    /** Arousal field test: verdicts of the watch model (debug builds only). */
+    public abstract fun modelVerdictDao(): ModelVerdictDao
+
     public companion object {
         /**
          * 2: IBI samples keyed by `(ts, seq)` (W-005, [ThelpyMigrations.MIGRATION_1_2]). 3: arousal field test tables
-         * (survey, battery, raw watch files, [ThelpyMigrations.MIGRATION_2_3]).
+         * (survey, battery, raw watch files, [ThelpyMigrations.MIGRATION_2_3]). 4: arousal model verdicts
+         * ([ThelpyMigrations.MIGRATION_3_4]).
          */
-        public const val VERSION: Int = 3
+        public const val VERSION: Int = 4
         public const val NAME: String = "thelpy.db"
     }
 }
