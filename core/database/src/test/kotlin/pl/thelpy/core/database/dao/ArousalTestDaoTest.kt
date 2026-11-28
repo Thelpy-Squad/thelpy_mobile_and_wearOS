@@ -17,11 +17,13 @@ class ArousalTestDaoTest : DatabaseTest() {
     private fun verdict(
         seconds: Long,
         probability: Double? = 0.4,
+        onWrist: Boolean = true,
     ) = ModelVerdictEntity(
         t = t0Plus(seconds),
         probability = probability,
         fired = false,
         worn = probability != null,
+        onWrist = onWrist,
         imputed = 0,
         motion = null,
         modelId = "app_field",
@@ -94,6 +96,16 @@ class ArousalTestDaoTest : DatabaseTest() {
             // A resent window with other values is ignored and reported as -1.
             assertEquals(listOf(-1L), dao.insertAll(listOf(verdict(60, probability = 0.9))))
             assertEquals(listOf(verdict(30), verdict(60)), dao.between(T0, t0Plus(120)))
+        }
+
+    @Test
+    fun verdicts_keepOnWristTrueAndFalse() =
+        runTest {
+            val dao = db.modelVerdictDao()
+            dao.insertAll(listOf(verdict(0, onWrist = true), verdict(30, onWrist = false)))
+
+            assertEquals(listOf(true, false), dao.between(T0, t0Plus(60)).map { it.onWrist })
+            assertEquals(verdict(30, onWrist = false), dao.latest())
         }
 
     @Test

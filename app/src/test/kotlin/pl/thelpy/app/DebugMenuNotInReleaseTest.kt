@@ -64,6 +64,12 @@ class DebugMenuNotInReleaseTest {
                 "DebugClock",
                 "DebugClockModule",
                 "DebugSampleData",
+                "DebugVerdictIngest",
+                "ModelPromptEvaluator",
+                "ModelFilters",
+                "VerdictCodec",
+                "DebugModelModule",
+                "DataStoreModelSettingsStore",
             )
     }
 }

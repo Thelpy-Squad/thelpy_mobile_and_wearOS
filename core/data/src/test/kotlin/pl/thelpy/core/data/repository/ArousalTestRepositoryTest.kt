@@ -357,16 +357,21 @@ class ArousalTestRepositoryTest : DataTest() {
             assertEquals(listOf("w0", "w2", "w1"), repo.observeLatestRawFiles(10).first().map { it.fileId })
         }
 
-    /** A watch verdict for the window ending at `start + seconds`; [probability] `null` = not worn. */
+    /**
+     * A watch verdict for the window ending at `start + seconds`; [probability] `null` = not worn, [onWrist] = the
+     * watch was on the wrist.
+     */
     private fun verdict(
         seconds: Long,
         probability: Double? = 0.4,
+        onWrist: Boolean = true,
     ): ModelVerdict =
         ModelVerdict(
             t = start.plusSeconds(seconds),
             probability = probability,
             fired = probability != null && probability >= 0.5,
             worn = probability != null,
+            onWrist = onWrist,
             imputed = 2,
             motion = 0.01,
             modelId = "app_field",
@@ -386,6 +391,14 @@ class ArousalTestRepositoryTest : DataTest() {
                 listOf(verdict(0), verdict(30, probability = null)).map { it.copy(receivedAt = received) },
                 repo.verdictsBetween(start, start.plusSeconds(60)),
             )
+        }
+
+    @Test
+    fun storeVerdicts_keepsOnWristOfEachWindow() =
+        runTest {
+            repo.storeVerdicts(listOf(verdict(0, onWrist = true), verdict(30, onWrist = false)))
+
+            assertEquals(listOf(true, false), repo.verdictsBetween(start, start.plusSeconds(60)).map { it.onWrist })
         }
 
     @Test

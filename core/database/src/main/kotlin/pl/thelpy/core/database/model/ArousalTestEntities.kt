@@ -58,6 +58,7 @@ public data class ModelVerdictEntity(
     val probability: Double?,
     val fired: Boolean,
     val worn: Boolean,
+    @ColumnInfo(name = "on_wrist") val onWrist: Boolean,
     val imputed: Int,
     val motion: Double?,
     @ColumnInfo(name = "model_id") val modelId: String,

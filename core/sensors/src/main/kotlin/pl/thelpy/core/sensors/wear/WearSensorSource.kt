@@ -18,6 +18,7 @@ import pl.thelpy.core.model.SensorBatch
 import pl.thelpy.core.model.SensorBatchAck
 import pl.thelpy.core.model.WatchConnection
 import pl.thelpy.core.model.WatchPaths
+import pl.thelpy.core.sensors.ArousalVerdictReceiver
 import pl.thelpy.core.sensors.RawFileSink
 import pl.thelpy.core.sensors.SensorBatchSink
 import pl.thelpy.core.sensors.SensorDataSource
@@ -43,7 +44,8 @@ import java.util.UUID
  * [WatchConnection.Connected] while a watch with the Thelpy watch app ([WatchPaths.CAP_WATCH]) is reachable.
  *
  * Arousal test: raw per-minute files arrive over channels and go through [onRawChannel], with the same
- * acknowledgement rule on [WatchPaths.ACK_RAW].
+ * acknowledgement rule on [WatchPaths.ACK_RAW]. Debug-only verdict messages ([WatchPaths.AROUSAL_VERDICTS]) go to the
+ * optional [ArousalVerdictReceiver], which acknowledges them through the same messenger, and only to the sending node.
  */
 public class WearSensorSource internal constructor(
     private val sink: SensorBatchSink,
@@ -51,6 +53,7 @@ public class WearSensorSource internal constructor(
     private val messenger: WatchMessenger,
     nodes: WatchNodes,
     scope: CoroutineScope,
+    private val verdictReceiver: ArousalVerdictReceiver? = null,
 ) : SensorDataSource {
     private val storedBatches = MutableSharedFlow<SensorBatch>(extraBufferCapacity = BUFFER, onBufferOverflow = DROP)
     private val receivedMarks =
@@ -78,6 +81,7 @@ public class WearSensorSource internal constructor(
         when (path) {
             WatchPaths.SENSOR_BATCH -> onBatch(sourceNodeId, payload)
             WatchPaths.MOMENT_MARK -> onMark(payload)
+            WatchPaths.AROUSAL_VERDICTS -> onVerdicts(sourceNodeId, payload)
             else -> MessageOutcome.IGNORED
         }
 
@@ -172,6 +176,24 @@ public class WearSensorSource internal constructor(
         }
     }
 
+    /**
+     * Arousal test: hands a verdict message to the debug receiver, which acks it through
+     * [WatchPaths.ACK_AROUSAL_VERDICTS] once stored. Without a receiver (release) the message is ignored, not acked.
+     */
+    private suspend fun onVerdicts(
+        sourceNodeId: String,
+        payload: ByteArray,
+    ): MessageOutcome {
+        val receiver = verdictReceiver ?: return MessageOutcome.IGNORED
+        val handled =
+            guarded {
+                receiver.onVerdicts(sourceNodeId, payload) { bytes ->
+                    guarded { messenger.send(sourceNodeId, WatchPaths.ACK_AROUSAL_VERDICTS, bytes) } != null
+                }
+            }
+        return if (handled != null) MessageOutcome.FORWARDED else MessageOutcome.NOT_STORED
+    }
+
     /** Runs [block]; any failure except cancellation becomes `null` (the watch resends an unacknowledged batch). */
     @Suppress("TooGenericExceptionCaught") // The sink and the Data Layer may fail in any way; none may crash the app.
     private suspend fun <T : Any> guarded(block: suspend () -> T): T? =
@@ -216,11 +238,17 @@ internal enum class MessageOutcome {
     /** The batch is stored but the ack could not be sent; the watch will resend it. */
     STORED_ACK_FAILED,
 
-    /** The sink did not store the batch (no ack, the watch resends it) or the mark (lost: marks are not resent). */
+    /**
+     * The sink did not store the batch (no ack, the watch resends it), the mark (lost: marks are not resent), or the
+     * debug verdict receiver threw.
+     */
     NOT_STORED,
 
     /** A moment mark was handed to the sink. */
     MARKED,
+
+    /** A verdict message was handed to the debug verdict receiver (which decides what to ack). */
+    FORWARDED,
 
     /** The payload could not be decoded; dropped without an ack. */
     MALFORMED,

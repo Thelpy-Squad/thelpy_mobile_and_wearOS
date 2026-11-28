@@ -66,8 +66,9 @@ public object ThelpyMigrations {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `model_verdict` (`t` INTEGER NOT NULL, `probability` REAL, " +
-                        "`fired` INTEGER NOT NULL, `worn` INTEGER NOT NULL, `imputed` INTEGER NOT NULL, " +
-                        "`motion` REAL, `model_id` TEXT NOT NULL, `model_version` TEXT NOT NULL, " +
+                        "`fired` INTEGER NOT NULL, `worn` INTEGER NOT NULL, `on_wrist` INTEGER NOT NULL, " +
+                        "`imputed` INTEGER NOT NULL, `motion` REAL, `model_id` TEXT NOT NULL, " +
+                        "`model_version` TEXT NOT NULL, " +
                         "`compute_ms` INTEGER, `received_at` INTEGER NOT NULL, PRIMARY KEY(`t`))",
                 )
             }

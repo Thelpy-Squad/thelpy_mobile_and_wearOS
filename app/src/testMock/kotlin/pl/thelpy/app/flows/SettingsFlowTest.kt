@@ -285,6 +285,7 @@ internal class SettingsFlowTest {
                         probability = 0.5,
                         fired = true,
                         worn = true,
+                        onWrist = true,
                         imputed = 0,
                         motion = 0.01,
                         modelId = "app_field",

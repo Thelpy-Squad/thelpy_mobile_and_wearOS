@@ -200,6 +200,16 @@ tasks.named { it == "preRemoteReleaseBuild" }.configureEach {
     dependsOn(validateRemoteReleaseBaseUrl)
 }
 
+// App tests read the golden watch messages in `contracts/wear` (arousal verdicts, VerdictContractFixturesTest).
+val wearContracts: Directory = rootProject.layout.projectDirectory.dir("contracts/wear")
+tasks.withType<Test>().configureEach {
+    inputs
+        .files(fileTree(wearContracts))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("wearContracts")
+    systemProperty("thelpy.wearContracts", wearContracts.asFile.absolutePath)
+}
+
 // T-083: release-specific unit tests on the check variant; every other test already runs on mockDebug/remoteDebug.
 // The privacy guards (T-028, T-065, T-075, PRIVACY_AUDIT N-6) run here too, so a release-only regression (a dependency
 // added for release, debug code reaching a release source set) fails the gate; their debug-variant runs stay.
@@ -212,6 +222,8 @@ val releaseCheckTests =
         "pl.thelpy.app.DebugMenuNotInReleaseTest",
         "pl.thelpy.app.ReleaseHasNoDebugMenuTest",
         "pl.thelpy.app.ReleaseHasNoApiLoggerTest",
+        "pl.thelpy.app.ArousalVerdictReceiverBindingTest",
+        "pl.thelpy.app.ModelVerdictReleaseGuardTest",
     )
 tasks.withType<Test>().named { it == "testRemoteReleaseCheckUnitTest" }.configureEach {
     val expectedClasses = releaseCheckTests.toList()
@@ -275,4 +287,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     // Logging facade; a tree is planted in debug builds only (SPEC §12).
     implementation(libs.timber)
+    // Debug menu model switches (arousal field test): debug builds only.
+    debugImplementation(libs.androidx.datastore.preferences)
 }

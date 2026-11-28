@@ -106,6 +106,18 @@ public object WatchPaths {
     /** Arousal test: [RawFileAck] path. Starts with [ACK], so the watch's existing ack listener filter receives it. */
     public const val ACK_RAW: String = "$PREFIX/ack-raw"
 
+    /**
+     * Arousal field test (debug builds only): watch → phone message with up to 120 model verdicts (UTF-8 JSON
+     * `{"v":1,"verdicts":[...]}`, golden example `contracts/wear/arousal-verdicts.example.json`). Matches the phone
+     * listener's `/thelpy` filter. Only debug builds of the phone handle it; release ignores the path.
+     */
+    public const val AROUSAL_VERDICTS: String = "$PREFIX/arousal/verdicts"
+
+    /**
+     * Arousal field test: phone → watch ack of stored verdicts `{"v":1,"t":[...]}`; starts with [ACK] (watch filter).
+     */
+    public const val ACK_AROUSAL_VERDICTS: String = "$ACK/arousal-verdicts"
+
     /** Capability the phone app declares (remote flavor `res/values/wear.xml`); the watch sends only to it. */
     public const val CAP_PHONE: String = "thelpy_phone"
 

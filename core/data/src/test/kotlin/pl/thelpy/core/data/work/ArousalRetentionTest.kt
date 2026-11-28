@@ -79,6 +79,7 @@ class ArousalRetentionTest : DataTest() {
             probability = 0.4,
             fired = false,
             worn = true,
+            onWrist = true,
             imputed = 0,
             motion = null,
             modelId = "app_field",

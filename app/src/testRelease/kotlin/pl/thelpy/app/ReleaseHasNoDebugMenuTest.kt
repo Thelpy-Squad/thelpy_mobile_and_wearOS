@@ -90,6 +90,12 @@ class ReleaseHasNoDebugMenuTest {
                 "pl.thelpy.app.debug.DebugClock",
                 "pl.thelpy.app.debug.DebugClockModule",
                 "pl.thelpy.app.debug.DebugSampleData",
+                "pl.thelpy.app.debug.model.DebugVerdictIngest",
+                "pl.thelpy.app.debug.model.ModelPromptEvaluator",
+                "pl.thelpy.app.debug.model.ModelFilters",
+                "pl.thelpy.app.debug.model.VerdictCodec",
+                "pl.thelpy.app.debug.model.DebugModelModule",
+                "pl.thelpy.app.debug.model.DataStoreModelSettingsStore",
             )
     }
 }

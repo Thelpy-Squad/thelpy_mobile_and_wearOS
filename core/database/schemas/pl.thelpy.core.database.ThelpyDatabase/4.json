@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 4,
-    "identityHash": "35f656201e5df4960f2fa9ee27fb50a6",
+    "identityHash": "39e5f4f405c3b027604077fff7706f0a",
     "entities": [
       {
         "tableName": "config_cache",
@@ -952,7 +952,7 @@
       },
       {
         "tableName": "model_verdict",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`t` INTEGER NOT NULL, `probability` REAL, `fired` INTEGER NOT NULL, `worn` INTEGER NOT NULL, `imputed` INTEGER NOT NULL, `motion` REAL, `model_id` TEXT NOT NULL, `model_version` TEXT NOT NULL, `compute_ms` INTEGER, `received_at` INTEGER NOT NULL, PRIMARY KEY(`t`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`t` INTEGER NOT NULL, `probability` REAL, `fired` INTEGER NOT NULL, `worn` INTEGER NOT NULL, `on_wrist` INTEGER NOT NULL, `imputed` INTEGER NOT NULL, `motion` REAL, `model_id` TEXT NOT NULL, `model_version` TEXT NOT NULL, `compute_ms` INTEGER, `received_at` INTEGER NOT NULL, PRIMARY KEY(`t`))",
         "fields": [
           {
             "fieldPath": "t",
@@ -974,6 +974,12 @@
           {
             "fieldPath": "worn",
             "columnName": "worn",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "onWrist",
+            "columnName": "on_wrist",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -1022,7 +1028,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '35f656201e5df4960f2fa9ee27fb50a6')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '39e5f4f405c3b027604077fff7706f0a')"
     ]
   }
 }

@@ -86,6 +86,11 @@ public data class ModelVerdict(
     val probability: Double?,
     val fired: Boolean,
     val worn: Boolean,
+    /**
+     * [onWrist]: the watch was on the wrist (not charging and a valid SDK heart rate in the last 60 s); only on-wrist
+     * verdicts count in the debug menu, the filters and the MODEL prompts. [worn] keeps the replay meaning (recording).
+     */
+    val onWrist: Boolean,
     val imputed: Int,
     val motion: Double?,
     val modelId: String,
