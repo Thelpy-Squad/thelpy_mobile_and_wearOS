@@ -13,17 +13,26 @@ import java.time.ZoneOffset
 /** A minute-aligned, 30-second-aligned epoch base: virtual time 0 of every runner test. */
 internal const val TEST_EPOCH_MS: Long = 1_764_331_200_000L
 
-/** A clock that reads [TEST_EPOCH_MS] plus the virtual time of [scheduler]. */
+/**
+ * A clock that reads [TEST_EPOCH_MS] plus the virtual time of [scheduler] plus [offsetMs] (a wall-clock jump: the
+ * scheduler is not moved). [broken] makes every read throw, as a failing clock would.
+ */
 internal class TestArousalClock(
     private val scheduler: TestCoroutineScheduler,
 ) : Clock() {
+    var offsetMs: Long = 0L
+    var broken: Boolean = false
+
     override fun getZone(): ZoneId = ZoneOffset.UTC
 
     override fun withZone(zone: ZoneId): Clock = this
 
     override fun instant(): Instant = Instant.ofEpochMilli(millis())
 
-    override fun millis(): Long = TEST_EPOCH_MS + scheduler.currentTime
+    override fun millis(): Long {
+        check(!broken) { "clock broken for the test" }
+        return TEST_EPOCH_MS + scheduler.currentTime + offsetMs
+    }
 }
 
 /** Records what the runner queues; [failAdds] makes that many upcoming adds throw an IOException. */

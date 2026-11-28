@@ -36,7 +36,7 @@ import javax.inject.Inject
  * and stops happen there. A recorder failure (disk full) drops that minute and never stops this pipeline. The arousal
  * test's readings are not batch samples: they skip the builder and the link (the batch would ignore them anyway).
  * Each reading then goes to every [RawReadingListener] (debug: the on-watch model, which only enqueues it); release
- * binds none.
+ * binds none. A listener that throws loses that reading and never stops the collection.
  */
 @Suppress("LongParameterList") // The collection's collaborators, injected; one class per wiring concern.
 internal class SensingPipeline
@@ -62,7 +62,7 @@ internal class SensingPipeline
                         if (!reading.isArousalOnly() && outbox.store { builder.add(reading) }) link.requestFlush()
                         if (rawEnabled) {
                             recordRaw { rawRecorder.add(reading) }
-                            rawListeners.forEach { it.onReading(reading) }
+                            rawListeners.forEach { notifyListener(it, reading) }
                         }
                     }
                     safety.cancel()
@@ -81,6 +81,19 @@ internal class SensingPipeline
                 outbox.store { builder.closeIfDue() }
                 if (rawEnabled) recordRaw { rawRecorder.closeIfDue() }
                 link.requestFlush()
+            }
+        }
+
+        /** A failing listener (a debug hook) loses this reading; collection never stops for it. */
+        @Suppress("TooGenericExceptionCaught", "SwallowedException")
+        private fun notifyListener(
+            listener: RawReadingListener,
+            reading: SensorReading,
+        ) {
+            try {
+                listener.onReading(reading)
+            } catch (_: Exception) {
+                // Fail safe: the batches and the raw files do not depend on the listeners.
             }
         }
 

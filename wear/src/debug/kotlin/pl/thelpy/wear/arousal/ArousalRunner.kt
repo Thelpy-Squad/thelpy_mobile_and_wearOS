@@ -21,7 +21,6 @@ import pl.thelpy.wear.raw.BatteryLevelSource
 import pl.thelpy.wear.sensing.RawReadingListener
 import pl.thelpy.wear.sensing.SensorReading
 import pl.thelpy.wear.service.WatchDataEraser
-import java.io.IOException
 import java.time.Clock
 import java.util.TreeSet
 import javax.inject.Inject
@@ -37,9 +36,12 @@ import javax.inject.Singleton
 /**
  * Arousal field test (debug builds only): the model's steps over the watch's readings. [onReading] is cheap: it queues
  * the reading and starts the step loop when none runs. The loop stops after [IDLE_STOP_MS] without readings; the next
- * reading starts it again. The model loads once, lazily; when it cannot be loaded the runner stays off until the
- * process ends. [erase] empties the buffer, the person baseline, the wear and heart-rate times and the verdict queue.
+ * reading starts it again. The model parses once, lazily. When the model cannot be loaded, or the loop fails, the
+ * runner stays off until the process ends. [erase] empties the buffer, the person baseline on disk, the wear and
+ * heart-rate times and the verdict queue; the parsed model stays. The listener, the loop, the steps, the engine and
+ * the erase are one class by design (one contract, one lock order), hence the TooManyFunctions suppression.
  */
+@Suppress("TooManyFunctions")
 @Singleton
 internal class ArousalRunner
     @Suppress("LongParameterList") // Hilt injects one collaborator per parameter.
@@ -78,6 +80,15 @@ internal class ArousalRunner
             /** A reading stamped further ahead of its arrival than this is dropped: it would never be pruned. */
             const val FUTURE_LIMIT_MS: Long = 60_000L
 
+            /**
+             * A loop further behind its next step than this (the clock jumped ahead, or the process slept) starts again
+             * from the clock instead of catching up; a clock that went back past the next step does the same.
+             */
+            const val MAX_CATCH_UP_MS: Long = 180_000L
+
+            /** Readings the loop holds before it drops the oldest: about 4 minutes of all the sensors. */
+            const val MAX_PENDING: Int = 60_000
+
             private const val MINUTE_MS: Long = 60_000L
             private const val NANOS_PER_MS: Double = 1_000_000.0
             private const val DEFAULT_MIN_PRIOR: Int = 5
@@ -93,7 +104,7 @@ internal class ArousalRunner
             ): Long = maxOf(lastStepMs?.plus(STEP_MS) ?: Long.MIN_VALUE, ceilToStep(nowMs - LAG_MS))
         }
 
-        /** The loaded model: its spec (for the verdict fields), its stepper and the baseline that erase clears. */
+        /** The loaded model: its stepper, the store it writes and the baseline that erase replaces. */
         private class Engine(
             val spec: ModelSpec,
             val stepper: ArousalStepper,
@@ -101,32 +112,52 @@ internal class ArousalRunner
             val baseline: PersonBaseline,
         )
 
-        /** Guards [pending], [running] and [lastArrivalMs]: the listener and the loop only take it briefly. */
+        /** Guards [pending], [running], [lastArrivalMs], [windowStartMs] and [droppedReadings]: held only briefly. */
         private val lock = Any()
-        private val pending = ArrayList<Pair<SensorReading, Long>>()
+        private val pending = ArrayDeque<Pair<SensorReading, Long>>()
         private var running = false
 
         /** Set by every reading (before a loop can run): the idle stop measures from it. */
         private var lastArrivalMs: Long = 0L
 
+        /** Readings dropped: the oldest ones when [pending] is full, and any the buffer could not take. */
+        private var droppedReadings = 0
+
+        /**
+         * The warm-up: a step is computed only when its whole window [t - 150 s, t) is at or after this. Set when a
+         * loop starts, on a clock jump and on erase. Known difference from the replay: the replay scores the first
+         * steps of a recording on partial windows; the watch does not, after every (re)start, clock jump and delete.
+         */
+        private var windowStartMs: Long = 0L
+
         /** Guards everything below: the buffer, the times, the engine, the counters. */
         private val stateMutex = Mutex()
         private val buffer = RawBuffer()
 
-        /** Arrival minutes of the readings that write a raw row: the wear flag (spec 2.4). */
+        /**
+         * Arrival minutes of the readings that write a raw row: the wear flag (spec 2.4). The worn minute is the
+         * arrival minute read from the injected clock in [onReading], a few ms after `RawRecorder.add` read it, so a
+         * reading at a minute edge can land in the neighbouring minute. A minute whose raw file failed (disk full)
+         * still counts as worn here, but has no file in the replay.
+         */
         private val minuteStarts = TreeSet<Long>()
 
         /** Timestamps of the valid heart-rate readings: onWrist (spec 2.7). */
         private val heartRateTimes = TreeSet<Long>()
         private var lastStepMs: Long? = null
+
+        /** The parsed model: read once per process, kept across erase. */
+        private var spec: ModelSpec? = null
         private var engine: Engine? = null
 
         /** Written under [stateMutex], read by the listener without it: a model that failed stays off. */
         @Volatile
         private var disabled = false
         private var computed = 0
+        private var warmingUp = 0
         private var skipped = 0
         private var failed = 0
+        private var clockJumps = 0
         private var lastComputeMs = 0L
 
         /** The clock-reset count last logged (the baseline counts them; a change is logged once). */
@@ -142,66 +173,132 @@ internal class ArousalRunner
             if (reading.ts.toEpochMilli() > arrival + FUTURE_LIMIT_MS) return
             val start =
                 synchronized(lock) {
-                    pending.add(reading to arrival)
+                    if (pending.size >= MAX_PENDING) {
+                        pending.removeFirst()
+                        droppedReadings++
+                    }
+                    pending.addLast(reading to arrival)
                     lastArrivalMs = maxOf(lastArrivalMs, arrival)
                     val wasRunning = running
                     running = true
+                    if (!wasRunning) windowStartMs = arrival
                     !wasRunning
                 }
             if (start) scope.launch(dispatcher) { loop() }
         }
 
-        /** Sleeps until the next step is due, drains the readings, runs the steps due, and stops when idle. */
+        /**
+         * The loop with its failures contained: an exception from the body turns the runner off for this process (the
+         * readings are ignored from then on) and is logged by type only. Cancellation stops the loop and is rethrown.
+         * Debug-only runner: a failure must not reach the scope or crash the watch, so any exception is contained here.
+         */
+        @Suppress("TooGenericExceptionCaught")
         private suspend fun loop() {
+            try {
+                loopBody()
+            } catch (e: CancellationException) {
+                markStopped()
+                throw e
+            } catch (e: Exception) {
+                disabled = true
+                log.debug("arousal runner stopped: ${e.javaClass.simpleName}")
+                markStopped()
+            }
+        }
+
+        /**
+         * Re-anchors when the clock jumped, sleeps until the next step is due (at most [STEP_MS] + [LAG_MS] at a
+         * time, so a jump is seen soon), then drains the readings and runs the steps due. Stops when idle.
+         */
+        private suspend fun loopBody() {
             var nextT = stateMutex.withLock { firstStepMs(lastStepMs, clock.millis()) }
             while (true) {
-                val wait = nextT + LAG_MS - clock.millis()
-                if (wait > 0) delay(wait)
-                val loaded = stateMutex.withLock { ensureEngine() }
-                if (loaded == null) {
+                val now = clock.millis()
+                if (clockJumped(nextT, now)) nextT = stateMutex.withLock { reanchor(now) }
+                val wait = nextT + LAG_MS - now
+                if (wait > 0) {
+                    delay(minOf(wait, STEP_MS + LAG_MS))
+                    continue
+                }
+                var added = false
+                val loaded =
+                    stateMutex.withLock {
+                        val engine = ensureEngine() ?: return@withLock false
+                        drainPending()
+                        var ran = 0L
+                        while (ran < MAX_CATCH_UP_MS / STEP_MS && nextT + LAG_MS <= now) {
+                            if (runStep(engine, nextT)) added = true
+                            nextT += STEP_MS
+                            ran++
+                        }
+                        if (ran > 0) logSteps()
+                        true
+                    }
+                if (!loaded) {
                     synchronized(lock) {
                         pending.clear()
                         running = false
                     }
                     return
                 }
-                var added = false
-                stateMutex.withLock {
-                    drainPending()
-                    val now = clock.millis()
-                    var ran = 0
-                    while (nextT + LAG_MS <= now) {
-                        if (runStep(loaded, nextT)) added = true
-                        nextT += STEP_MS
-                        ran++
-                    }
-                    if (ran > 0) {
-                        log.debug(
-                            "arousal steps computed=$computed skipped=$skipped failed=$failed " +
-                                "lastComputeMs=$lastComputeMs bufferRows=${buffer.sampleCount}",
-                        )
-                    }
-                }
                 if (added) scope.launch(dispatcher) { verdicts.sendPending() }
-                if (idleStop()) return
+                if (idleStop()) {
+                    scope.launch(dispatcher) { verdicts.sendPending() }
+                    return
+                }
             }
         }
 
-        /** Moves the waiting readings into the buffer, the arrival minutes and the heart-rate times. */
-        private fun drainPending() {
-            val batch = synchronized(lock) { pending.toList().also { pending.clear() } }
-            for ((reading, arrival) in batch) {
-                if (ReadingMapper.writesRawRow(reading)) {
-                    minuteStarts.add(Math.floorDiv(arrival, MINUTE_MS) * MINUTE_MS)
-                }
-                ReadingMapper.addTo(buffer, reading)
-                if (ReadingMapper.isValidHeartRate(reading)) heartRateTimes.add(reading.ts.toEpochMilli())
+        /** Whether the clock went back past the next step, or ran ahead of it by more than [MAX_CATCH_UP_MS]. */
+        private fun clockJumped(
+            nextT: Long,
+            now: Long,
+        ): Boolean = now + STEP_MS + LAG_MS < nextT || now - (nextT + LAG_MS) > MAX_CATCH_UP_MS
+
+        /**
+         * The clock jumped: the steps restart at the first one due at [now] (nothing is caught up), and the warm-up
+         * starts again from [now]. Returns that first step.
+         */
+        private fun reanchor(now: Long): Long {
+            clockJumps++
+            log.debug("arousal clock jump: jumps=$clockJumps")
+            lastStepMs = null
+            synchronized(lock) { windowStartMs = now }
+            return ceilToStep(now - LAG_MS)
+        }
+
+        /** Ends the loop after a failure: nothing waits, and the readings still queued are dropped. */
+        private fun markStopped() {
+            synchronized(lock) {
+                pending.clear()
+                running = false
             }
         }
 
         /**
-         * One step at [t]: computed when its window has a sample or the watch was worn, otherwise skipped. The state
-         * is trimmed afterwards whatever happened. Returns whether a verdict was queued.
+         * Moves the waiting readings into the buffer, the arrival minutes and the heart-rate times. A reading the
+         * buffer cannot take is dropped and counted; its message may name a value, so it is not logged.
+         */
+        @Suppress("TooGenericExceptionCaught", "SwallowedException")
+        private fun drainPending() {
+            val batch = synchronized(lock) { pending.toList().also { pending.clear() } }
+            for ((reading, arrival) in batch) {
+                try {
+                    ReadingMapper.addTo(buffer, reading)
+                    if (ReadingMapper.writesRawRow(reading)) {
+                        minuteStarts.add(Math.floorDiv(arrival, MINUTE_MS) * MINUTE_MS)
+                    }
+                    if (ReadingMapper.isValidHeartRate(reading)) heartRateTimes.add(reading.ts.toEpochMilli())
+                } catch (e: Exception) {
+                    synchronized(lock) { droppedReadings++ }
+                }
+            }
+        }
+
+        /**
+         * One step at [t]: computed when its window has a sample or the watch was worn, otherwise skipped. A step whose
+         * window starts before [windowStartMs] is not computed at all (warmingUp). The state is trimmed afterwards
+         * whatever happened. Returns whether a verdict was queued.
          *
          * A failure is counted, never described: the store can throw IOException (disk full) and the runner stays
          * alive, and an exception message may name a value.
@@ -214,7 +311,10 @@ internal class ArousalRunner
             var added = false
             try {
                 val worn = Worn.isWorn(minuteStarts, t)
-                if (!worn && !buffer.hasSamplesIn(t - RawBuffer.WINDOW_MS, t)) {
+                val windowStart = synchronized(lock) { windowStartMs }
+                if (t - RawBuffer.WINDOW_MS < windowStart) {
+                    warmingUp++
+                } else if (!worn && !buffer.hasSamplesIn(t - RawBuffer.WINDOW_MS, t)) {
                     skipped++
                 } else {
                     val result = loaded.stepper.step(buffer, t, worn)
@@ -256,6 +356,15 @@ internal class ArousalRunner
             return added
         }
 
+        /** The counts of the steps and the readings dropped so far: one line per loop pass that ran steps. */
+        private fun logSteps() {
+            val dropped = synchronized(lock) { droppedReadings }
+            log.debug(
+                "arousal steps computed=$computed warmingUp=$warmingUp skipped=$skipped failed=$failed " +
+                    "lastComputeMs=$lastComputeMs bufferRows=${buffer.sampleCount} dropped=$dropped",
+            )
+        }
+
         /**
          * Spec 2.7: not charging (an unknown battery counts as not charging) and a valid heart rate in [t - 60 s, t).
          */
@@ -263,18 +372,19 @@ internal class ArousalRunner
             battery.read()?.charging != true &&
                 heartRateTimes.subSet(t - HEART_RATE_WINDOW_MS, t).isNotEmpty()
 
-        /** The engine, loaded on first use. Null once the model has failed to load: never retried in this process. */
+        /**
+         * The engine, loaded on first use. Null once the model has failed to load: never retried in this process. Any
+         * failure keeps the runner off; only the exception's type is logged.
+         */
+        @Suppress("TooGenericExceptionCaught") // Any failure to load the model keeps the runner off (see unusable).
         private fun ensureEngine(): Engine? {
             val loaded = engine
             if (loaded != null || disabled) return loaded
             return try {
-                val spec = ModelSpec.parse(model.read())
-                val store = FilePdevStore(directory.root, spec.personBaseline?.columns.orEmpty())
-                engineOf(spec, store).also { engine = it }
-            } catch (e: IOException) {
-                unusable(e)
-            } catch (e: IllegalArgumentException) {
-                // ModelSpecException is one of these: a model file that fails the reference's checks.
+                val parsed = spec ?: ModelSpec.parse(model.read()).also { spec = it }
+                val store = FilePdevStore(directory.root, parsed.personBaseline?.columns.orEmpty())
+                engineOf(parsed, store).also { engine = it }
+            } catch (e: Exception) {
                 unusable(e)
             }
         }
@@ -305,22 +415,23 @@ internal class ArousalRunner
                 idle
             }
 
-        /** "Usuń dane z zegarka": forgets the buffer, the times, the baseline on disk and every queued verdict. */
+        /**
+         * "Usuń dane z zegarka": forgets the buffer, the times, the baseline on disk and every queued verdict. Loads
+         * nothing: the next loop loads the engine again, and the warm-up starts from now.
+         */
         override suspend fun erase() {
             stateMutex.withLock {
-                synchronized(lock) { pending.clear() }
+                synchronized(lock) {
+                    pending.clear()
+                    windowStartMs = clock.millis()
+                }
                 buffer.clear()
                 minuteStarts.clear()
                 heartRateTimes.clear()
-                val loaded = ensureEngine()
-                if (loaded != null) {
-                    loaded.store.clear()
-                    engine = engineOf(loaded.spec, loaded.store)
-                    lastClockResets = 0
-                } else {
-                    directory.root.listFiles { file -> file.name.startsWith(PDEV_PREFIX) }?.forEach { it.delete() }
-                }
+                engine = null
                 lastStepMs = null
+                lastClockResets = 0
+                directory.root.listFiles { file -> file.name.startsWith(PDEV_PREFIX) }?.forEach { it.delete() }
             }
             verdicts.clear()
         }

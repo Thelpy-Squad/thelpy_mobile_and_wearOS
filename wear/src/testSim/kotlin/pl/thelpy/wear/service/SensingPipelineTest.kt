@@ -288,6 +288,25 @@ internal class SensingPipelineTest {
         }
 
     @Test
+    fun aThrowingListenerNeverStopsTheCollection() =
+        runTest {
+            val heard = mutableListOf<SensorReading>()
+            val failing = RawReadingListener { error("listener failed") }
+
+            val run =
+                collect(
+                    Duration.ofMinutes(2).plusSeconds(30),
+                    rawEnabled = true,
+                    listeners = setOf(failing, RawReadingListener { heard += it }),
+                )
+
+            // Every reading still reaches the other listener, and the batches and raw files are unaffected.
+            assertTrue("heard ${heard.size}", heard.size > 2 * 60 * 25)
+            assertEquals(3, run.storedAfterStop.size)
+            assertEquals(3, run.rawFiles.size)
+        }
+
+    @Test
     fun withTheArousalFlagOffNoListenerIsCalled() =
         runTest {
             val heard = mutableListOf<SensorReading>()
