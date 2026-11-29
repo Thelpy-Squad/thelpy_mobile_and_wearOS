@@ -154,10 +154,6 @@ class VerdictCodecTest {
                 "fired while not worn" to verdictJson(t = "$t1", fired = "true", worn = "false"),
                 "blank model" to verdictJson(t = "$t1", model = "\" \""),
                 "blank version" to verdictJson(t = "$t1", version = "\"\""),
-                "heart rate zero" to verdictJson(t = "$t1", hrBpm = "0"),
-                "heart rate negative" to verdictJson(t = "$t1", hrBpm = "-3.5"),
-                "heart rate above 300" to verdictJson(t = "$t1", hrBpm = "301"),
-                "heart rate not finite" to verdictJson(t = "$t1", hrBpm = "NaN"),
             )
 
         invalid.forEach { (rule, bad) ->
@@ -226,6 +222,16 @@ class VerdictCodecTest {
         val decoded = VerdictCodec.decode(message(verdictJson(hrBpm = "72.4"), verdictJson(t = "$t1", hrBpm = "300.0")))
 
         assertEquals(listOf(expected.copy(hrBpm = 72.4), expected.copy(t = t1, hrBpm = 300.0)), decoded?.valid)
+    }
+
+    @Test
+    fun anOutOfRangeHeartRateReadsAsNullAndTheVerdictIsKept() {
+        listOf("0", "-3.5", "300.5", "301", "NaN", "1e400").forEach { value ->
+            val decoded = VerdictCodec.decode(message(verdictJson(t = "$t1", hrBpm = value)))
+
+            assertEquals(value, listOf(expected.copy(t = t1, hrBpm = null)), decoded?.valid)
+            assertEquals(value, emptyList<Long>(), decoded?.discarded)
+        }
     }
 
     @Test
