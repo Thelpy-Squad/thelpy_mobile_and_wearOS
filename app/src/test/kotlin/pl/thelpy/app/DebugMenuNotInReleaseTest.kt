@@ -70,6 +70,10 @@ class DebugMenuNotInReleaseTest {
                 "VerdictCodec",
                 "DebugModelModule",
                 "DataStoreModelSettingsStore",
+                "DayChartViewModel",
+                "DayChartScreen",
+                "DayChartRoute",
+                "DayChartData",
             )
     }
 }

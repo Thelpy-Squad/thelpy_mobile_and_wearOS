@@ -10,7 +10,7 @@ import java.io.File
  * section of the debug menu are compiled only into debug builds. Checks the compiled release variant
  * (`releaseCheckTests`, through `checkReleaseBuild`): no class or `FileKt` facade declared in those sources is on its
  * classpath. The names are read from the sources, so a new file in them is covered at once; a positive control keeps
- * the scan honest.
+ * the scan honest. The day chart ("Wykres dnia", `daychart/`) is covered the same way.
  */
 class ReleaseHasNoArousalModelTest {
     @Test
@@ -30,7 +30,8 @@ class ReleaseHasNoArousalModelTest {
         val src = listOf(File("src"), File("app/src")).first { File(it, "main").isDirectory }
         val debugPackage = File(src, "debug/kotlin/pl/thelpy/app/debug")
         val modelFiles = File(debugPackage, "model").listFiles().orEmpty().filter { it.extension == "kt" }
-        return (modelFiles + MODEL_SECTION_FILES.map { File(debugPackage, it) })
+        val dayChartFiles = File(debugPackage, "daychart").listFiles().orEmpty().filter { it.extension == "kt" }
+        return (modelFiles + dayChartFiles + MODEL_SECTION_FILES.map { File(debugPackage, it) })
             .flatMap { file ->
                 val lines = file.readLines()
                 val pkg = lines.firstNotNullOf { PACKAGE.matchEntire(it.trim())?.groupValues?.get(1) }
@@ -59,6 +60,10 @@ class ReleaseHasNoArousalModelTest {
                 "pl.thelpy.app.debug.ModelDayStatsKt",
                 "pl.thelpy.app.debug.DebugMenuSectionsKt",
                 "pl.thelpy.app.debug.DebugModelSection",
+                "pl.thelpy.app.debug.daychart.DayChartViewModel",
+                "pl.thelpy.app.debug.daychart.DayChartScreenKt",
+                "pl.thelpy.app.debug.daychart.DayChartDataKt",
+                "pl.thelpy.app.debug.daychart.DayChartData",
             )
     }
 }

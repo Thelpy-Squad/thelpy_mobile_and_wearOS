@@ -97,6 +97,23 @@ class ModelVerdictReleaseGuardTest {
         assertTrue("src/debug does not post the MODEL slot", debugText.contains(MODEL_SLOT))
     }
 
+    @Test
+    fun dayChartStringsAreOnlyInTheDebugResources() {
+        // Positive control: the day chart's strings are in src/debug/res, so the check below is not vacuous.
+        val debugStrings = File(appDir, "src/debug/res/values/strings_debug.xml").readText()
+        assertTrue("src/debug/res does not declare debug_day_chart strings", debugStrings.contains(DAY_CHART_RESOURCES))
+
+        val offenders =
+            productionFiles()
+                .filter {
+                    it.readText().contains(
+                        DAY_CHART_RESOURCES,
+                    )
+                }.map { it.relativePath() }
+
+        assertTrue("debug_day_chart resources outside src/debug: $offenders", offenders.isEmpty())
+    }
+
     private fun productionFiles(): List<File> =
         rootDir
             .walkTopDown()
@@ -134,6 +151,9 @@ class ModelVerdictReleaseGuardTest {
         val MODEL_PROMPT_MARKERS = listOf("onModelPrompted(", "SurveyTrigger.MODEL")
         const val MIN_PRODUCTION_FILES = 100
         const val RECEIVER = "ArousalVerdictReceiver"
+
+        /** The day chart's string resources (`debug_day_chart_*`): declared in src/debug/res only. */
+        const val DAY_CHART_RESOURCES = "debug_day_chart"
         val BINDS_RECEIVER = Regex("""@Binds\s+fun\s+\w+\([^)]*\)\s*:\s*ArousalVerdictReceiver\b""")
     }
 }
