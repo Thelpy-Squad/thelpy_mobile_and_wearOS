@@ -12,8 +12,14 @@ import kotlin.math.floor
 /** Total height of the chart: four panels with captions, their gaps, and the hour axis. */
 internal val DAY_CHART_HEIGHT: Dp = 440.dp
 
-/** The shade of a not-worn stretch: the outline colour at this alpha, distinct from the off-wrist surfaceMuted. */
-internal const val NOT_WORN_SHADE_ALPHA: Float = 0.6f
+/** The hatching of a not-worn stretch: the outline-strong colour at this alpha, its lines [HATCH_SPACING_DP] apart. */
+internal const val NOT_WORN_HATCH_ALPHA: Float = 0.5f
+
+/** The horizontal distance between two lines of the hatching. */
+internal const val HATCH_SPACING_DP: Float = 6f
+
+/** The shade of an off-wrist stretch: the secondary colour at this alpha, light but visible in both themes. */
+internal const val OFF_WRIST_SHADE_ALPHA: Float = 0.18f
 
 internal val CHART_GUTTER: Dp = 40.dp
 internal val CHART_RIGHT_PAD: Dp = 8.dp
@@ -59,6 +65,18 @@ internal class ChartLayout(
     val axisTop: Float = lanes.bottom + gapPx
     val axisHeight: Float = px(CHART_AXIS_HEIGHT)
     val captionHeight: Float = captionPx
+
+    /**
+     * The bands the shading covers, as (top, bottom) pixels: each panel's plot band down to the next caption. The shading
+     * starts at the heart-rate panel and leaves every other caption clear.
+     */
+    val shadeBands: List<Pair<Float, Float>> =
+        listOf(
+            hr.top to motion.captionY,
+            motion.top to probability.captionY,
+            probability.top to lanes.captionY,
+            lanes.top to lanes.bottom,
+        )
 
     private val plotWidth: Float get() = right - left
     private val spanMs: Double = (visible.endMs - visible.startMs).toDouble()

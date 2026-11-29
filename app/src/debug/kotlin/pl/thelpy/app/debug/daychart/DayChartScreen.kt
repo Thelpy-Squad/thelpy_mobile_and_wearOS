@@ -4,6 +4,7 @@ package pl.thelpy.app.debug.daychart
 
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +68,9 @@ private val TIME_SECONDS_FORMAT: DateTimeFormatter =
             "HH:mm:ss",
             POLISH,
         ).withZone(WARSAW_ZONE)
+
+/** The day as the picker and the chart's description read it: "czwartek, 5 marca 2026". */
+internal fun dayChartDate(day: LocalDate): String = DATE_FORMAT.format(day)
 
 /** The day chart wired to [DayChartViewModel]. */
 @Composable
@@ -164,7 +168,7 @@ private fun DayPicker(
     canGoNext: Boolean,
     onEvent: (DayChartEvent) -> Unit,
 ) {
-    val formatted = DATE_FORMAT.format(day)
+    val formatted = dayChartDate(day)
     val label = if (isToday) stringResource(R.string.debug_day_chart_date_today, formatted) else formatted
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         StepButton(
@@ -333,57 +337,73 @@ private fun ChartLegend() {
         horizontalArrangement = Arrangement.spacedBy(spacing.m),
         verticalArrangement = Arrangement.spacedBy(spacing.s),
     ) {
-        LegendItem(
-            stringResource(R.string.debug_day_chart_legend_not_worn),
-            colors.outline.copy(alpha = NOT_WORN_SHADE_ALPHA),
-            filled = true,
-            round = false,
-        )
-        LegendItem(
-            stringResource(R.string.debug_day_chart_legend_off_wrist),
-            colors.surfaceMuted,
-            filled = true,
-            round = false,
-        )
-        LegendItem(
-            stringResource(R.string.debug_day_chart_legend_no_data),
-            colors.outline,
-            filled = false,
-            round = false,
-        )
-        LegendItem(stringResource(R.string.debug_day_chart_legend_signal), colors.accent, filled = true, round = true)
-        LegendItem(
-            stringResource(R.string.debug_day_chart_legend_survey),
-            colors.textPrimary,
-            filled = false,
-            round = true,
-        )
+        LegendItem(stringResource(R.string.debug_day_chart_legend_not_worn)) {
+            ShadeSwatch(hatched = true, fill = null)
+        }
+        LegendItem(stringResource(R.string.debug_day_chart_legend_off_wrist)) {
+            ShadeSwatch(hatched = false, fill = colors.secondary.copy(alpha = OFF_WRIST_SHADE_ALPHA))
+        }
+        LegendItem(stringResource(R.string.debug_day_chart_legend_no_data)) {
+            ShadeSwatch(hatched = false, fill = null)
+        }
+        LegendItem(stringResource(R.string.debug_day_chart_legend_signal)) {
+            MarkerSwatch(color = colors.accent, filled = true)
+        }
+        LegendItem(stringResource(R.string.debug_day_chart_legend_survey)) {
+            MarkerSwatch(color = colors.textPrimary, filled = false)
+        }
     }
+}
+
+/**
+ * The swatch of a shade, drawn as the chart draws it: hatched for a stretch not worn, filled with [fill] for one off the
+ * wrist, blank with an outline for no data.
+ */
+@Composable
+private fun ShadeSwatch(
+    hatched: Boolean,
+    fill: Color?,
+) {
+    val colors = ThelpyTheme.colors
+    Canvas(modifier = Modifier.size(ThelpyTheme.spacing.m).border(ThelpyTheme.sizes.border, colors.outline)) {
+        if (hatched) {
+            drawHatching(0f, 0f, size.width, size.height, colors.outlineStrong.copy(alpha = NOT_WORN_HATCH_ALPHA))
+        }
+        fill?.let { drawRect(it) }
+    }
+}
+
+/** The swatch of a marker: a dot, filled when the marker is complete, hollow otherwise. */
+@Composable
+private fun MarkerSwatch(
+    color: Color,
+    filled: Boolean,
+) {
+    val colors = ThelpyTheme.colors
+    Box(
+        modifier =
+            Modifier
+                .size(ThelpyTheme.spacing.m)
+                .then(if (filled) Modifier.background(color, CircleShape) else Modifier)
+                .border(
+                    if (filled) ThelpyTheme.sizes.border else LEGEND_SWATCH_RING.dp,
+                    if (filled) colors.outline else color,
+                    CircleShape,
+                ),
+    )
 }
 
 @Composable
 private fun LegendItem(
     text: String,
-    color: Color,
-    filled: Boolean,
-    round: Boolean,
+    swatch: @Composable () -> Unit,
 ) {
-    val colors = ThelpyTheme.colors
-    val spacing = ThelpyTheme.spacing
-    val shape = if (round) CircleShape else ThelpyTheme.shapes.small
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
-        Box(
-            modifier =
-                Modifier
-                    .size(spacing.m)
-                    .then(if (filled) Modifier.background(color, shape) else Modifier)
-                    .border(
-                        if (filled) ThelpyTheme.sizes.border else LEGEND_SWATCH_RING.dp,
-                        if (filled) colors.outline else color,
-                        shape,
-                    ),
-        )
-        Text(text = text, style = ThelpyTheme.typography.bodySmall, color = colors.textPrimary)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.s),
+    ) {
+        swatch()
+        Text(text = text, style = ThelpyTheme.typography.bodySmall, color = ThelpyTheme.colors.textPrimary)
     }
 }
 
@@ -495,12 +515,16 @@ private fun DayChartScreenZoomPreview() {
 }
 
 @Preview(name = "signal sheet")
+@Preview(name = "signal sheet dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "signal sheet font 2x", fontScale = 2f)
 @Composable
 private fun SignalDetailsPreview() {
     ThelpyTheme { SignalDetails(sampleDayChartData().signals.first()) }
 }
 
 @Preview(name = "survey sheet")
+@Preview(name = "survey sheet dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "survey sheet font 2x", fontScale = 2f)
 @Composable
 private fun SurveyDetailsPreview() {
     ThelpyTheme { SurveyDetails(sampleDayChartData().surveys.first()) }

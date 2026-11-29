@@ -141,7 +141,7 @@
     <string name="debug_day_chart_panel_motion">Ruch</string>
     <string name="debug_day_chart_panel_probability">Prawdopodobieństwo · próg %1$s</string>
     <string name="debug_day_chart_panel_signals">Sygnały surowe i ankiety</string>
-    <string name="debug_day_chart_canvas">Wykres dnia: %1$d werdyktów, %2$d z tętnem, %3$d sygnałów, %4$d ankiet</string>
+    <string name="debug_day_chart_canvas">Wykres dnia %1$s. Werdykty: %2$d, z tętnem: %3$d, sygnały: %4$d, ankiety: %5$d.</string>
     <string name="debug_day_chart_legend_not_worn">Nienoszony</string>
     <string name="debug_day_chart_legend_off_wrist">Poza nadgarstkiem</string>
     <string name="debug_day_chart_legend_no_data">Puste miejsce: brak danych</string>
