@@ -31,7 +31,7 @@ internal object ArousalCsv {
     const val BATTERY_HEADER: String = "ts,level,charging"
     const val RAW_FILES_HEADER: String = "file_id,window_start,received_at,source_node,bytes,path"
     const val MODEL_VERDICTS_HEADER: String =
-        "t,probability,fired,worn,on_wrist,imputed,motion,model_id,model_version,compute_ms,received_at"
+        "t,probability,fired,worn,on_wrist,imputed,motion,model_id,model_version,compute_ms,received_at,hr_bpm"
 
     fun writeManifest(
         manifest: ExportManifest,
@@ -110,7 +110,8 @@ internal object ArousalCsv {
 
     /**
      * The watch model's verdicts, one per 30 s step, oldest first. Every verdict is written, on and off the wrist: the
-     * `on_wrist` column says which ones the debug filters counted.
+     * `on_wrist` column says which ones the debug filters counted. `hr_bpm`, the last column, is empty when the window
+     * had no valid heart rate (and for the verdicts stored before schema 5).
      */
     fun writeModelVerdicts(
         verdicts: List<ModelVerdict>,
@@ -131,6 +132,7 @@ internal object ArousalCsv {
                 it.modelVersion,
                 it.computeMs?.toString().orEmpty(),
                 it.receivedAt.iso(),
+                it.hrBpm.plain(),
             )
         }
     }

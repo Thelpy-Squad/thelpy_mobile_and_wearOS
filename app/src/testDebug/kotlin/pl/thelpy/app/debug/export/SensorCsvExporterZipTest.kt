@@ -89,7 +89,7 @@ internal class SensorCsvExporterZipTest {
             val step = clock.instant().minusSeconds(900).truncatedTo(ChronoUnit.MINUTES)
             arousalTest.verdicts.value =
                 mapOf(
-                    step to modelVerdict(step, fired = true),
+                    step to modelVerdict(step, fired = true).copy(hrBpm = 72.4),
                     step.plusSeconds(30) to modelVerdict(step.plusSeconds(30), onWrist = false),
                 )
             exporter().export()
@@ -101,6 +101,8 @@ internal class SensorCsvExporterZipTest {
             assertEquals("true", written[0][2]) // fired
             assertEquals("true", written[0][4]) // on_wrist
             assertEquals("false", written[1][4]) // off the wrist, still written
+            assertEquals("72.4", written[0].last()) // hr_bpm
+            assertEquals("", written[1].last()) // no heart rate
         }
 
     @Test

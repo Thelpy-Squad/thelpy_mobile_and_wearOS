@@ -24,6 +24,7 @@ class ArousalCsvTest {
         fired: Boolean = false,
         worn: Boolean = true,
         onWrist: Boolean = true,
+        hrBpm: Double? = null,
     ): ModelVerdict =
         ModelVerdict(
             t = t,
@@ -37,12 +38,13 @@ class ArousalCsvTest {
             modelVersion = "step7-2026-11-25",
             computeMs = computeMs,
             receivedAt = t.plusMillis(1_500),
+            hrBpm = hrBpm,
         )
 
     @Test
     fun headerNamesTheColumnsOfTheFormatDocument() {
         assertEquals(
-            "t,probability,fired,worn,on_wrist,imputed,motion,model_id,model_version,compute_ms,received_at",
+            "t,probability,fired,worn,on_wrist,imputed,motion,model_id,model_version,compute_ms,received_at,hr_bpm",
             write().single(),
         )
     }
@@ -85,6 +87,14 @@ class ArousalCsvTest {
         assertEquals("true", cells[2]) // fired
         assertEquals("true", cells[3]) // worn
         assertEquals("false", cells[4]) // on_wrist
+    }
+
+    @Test
+    fun heartRateIsTheLastCellAndEmptyWhenThereIsNone() {
+        val lines = write(verdict(t0, hrBpm = 72.4), verdict(t0.plusSeconds(30), hrBpm = null))
+
+        assertEquals("72.4", lines[1].split(",").last())
+        assertEquals("", lines[2].split(",").last())
     }
 
     @Test
