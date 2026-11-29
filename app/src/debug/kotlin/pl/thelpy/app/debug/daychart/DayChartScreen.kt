@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // The screen's pieces: small composables of one screen.
+
 package pl.thelpy.app.debug.daychart
 
 import android.content.res.Configuration
@@ -51,7 +53,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 // "Wykres dnia" screen (debug menu, arousal field test): the day picker, the zoom controls, the chart, its legend and
-// summary, and the bottom sheets of a tapped marker. Stateless apart from the route; every choice goes to the view model.
+// summary, and the bottom sheets of a tapped marker. Stateless apart from the route; every choice goes to the view
+// model.
 
 private const val HOUR_MS = 3_600_000L
 private const val LEGEND_SWATCH_RING = 1.5f
@@ -85,42 +88,44 @@ internal fun DayChartScreen(
     modifier: Modifier = Modifier,
 ) {
     val spacing = ThelpyTheme.spacing
-    Column(modifier = modifier.fillMaxSize().background(ThelpyTheme.colors.background)) {
-        ThelpyTopBar(
-            title = stringResource(R.string.debug_day_chart_title),
-            onBack = onBack,
-            showHelp = false,
-            showProfile = false,
-        )
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(WindowInsets.navigationBars.asPaddingValues())
-                    .padding(horizontal = spacing.screenHorizontal, vertical = spacing.l),
-            verticalArrangement = Arrangement.spacedBy(spacing.m),
-        ) {
-            when (state) {
-                is DayChartUiState.Loading -> {
-                    DayPicker(state.day, state.isToday, canGoNext = !state.isToday, onEvent = onEvent)
-                    Caption(stringResource(R.string.debug_day_chart_loading))
-                }
+    Box(modifier = modifier.fillMaxSize().background(ThelpyTheme.colors.background)) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            ThelpyTopBar(
+                title = stringResource(R.string.debug_day_chart_title),
+                onBack = onBack,
+                showHelp = false,
+                showProfile = false,
+            )
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(WindowInsets.navigationBars.asPaddingValues())
+                        .padding(horizontal = spacing.screenHorizontal, vertical = spacing.l),
+                verticalArrangement = Arrangement.spacedBy(spacing.m),
+            ) {
+                when (state) {
+                    is DayChartUiState.Loading -> {
+                        DayPicker(state.day, state.isToday, canGoNext = !state.isToday, onEvent = onEvent)
+                        Caption(stringResource(R.string.debug_day_chart_loading))
+                    }
 
-                is DayChartUiState.Content -> {
-                    DayContent(state, onEvent)
+                    is DayChartUiState.Content -> {
+                        DayContent(state, onEvent)
+                    }
                 }
             }
         }
-    }
-    when (state) {
-        is DayChartUiState.Loading -> {
-            Unit
-        }
+        when (state) {
+            is DayChartUiState.Loading -> {
+                Unit
+            }
 
-        is DayChartUiState.Content -> {
-            state.selection?.let {
-                Sheet(it, onDismiss = { onEvent(DayChartEvent.DismissSelection) })
+            is DayChartUiState.Content -> {
+                state.selection?.let {
+                    Sheet(it, onDismiss = { onEvent(DayChartEvent.DismissSelection) })
+                }
             }
         }
     }
@@ -132,21 +137,23 @@ private fun DayContent(
     onEvent: (DayChartEvent) -> Unit,
 ) {
     val data = state.data
-    DayPicker(data.day, state.isToday, state.canGoNext, onEvent)
-    ModeRow(state.mode, onEvent)
-    if (state.mode == ChartMode.ZOOM) ZoomRow(state.windowStartMs, onEvent)
-    ChartSummary(data)
-    if (data.points.isEmpty() && data.surveys.isEmpty()) {
-        Caption(stringResource(R.string.debug_day_chart_empty))
-    } else {
-        DayChartCanvas(
-            data = data,
-            mode = state.mode,
-            windowStartMs = state.windowStartMs,
-            onEvent = onEvent,
-        )
-        ChartLegend()
-        Caption(stringResource(R.string.debug_day_chart_hint))
+    Column(verticalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.m)) {
+        DayPicker(data.day, state.isToday, state.canGoNext, onEvent)
+        ModeRow(state.mode, onEvent)
+        if (state.mode == ChartMode.ZOOM) ZoomRow(state.windowStartMs, onEvent)
+        ChartSummary(data)
+        if (data.points.isEmpty() && data.surveys.isEmpty()) {
+            Caption(stringResource(R.string.debug_day_chart_empty))
+        } else {
+            DayChartCanvas(
+                data = data,
+                mode = state.mode,
+                windowStartMs = state.windowStartMs,
+                onEvent = onEvent,
+            )
+            ChartLegend()
+            Caption(stringResource(R.string.debug_day_chart_hint))
+        }
     }
 }
 

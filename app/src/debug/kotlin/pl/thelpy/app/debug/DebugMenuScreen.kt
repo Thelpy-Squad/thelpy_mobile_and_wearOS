@@ -47,8 +47,8 @@ internal const val DEBUG_MENU_LIST_TAG = "debug_menu_list"
 internal fun DebugMenuRoute(
     viewModel: DebugMenuViewModel,
     onOpenCatalog: () -> Unit,
-    onOpenDayChart: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onOpenDayChart: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -80,8 +80,8 @@ internal fun DebugMenuScreen(
     state: DebugMenuUiState,
     onEvent: (DebugMenuEvent) -> Unit,
     onOpenCatalog: () -> Unit,
-    onOpenDayChart: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onOpenDayChart: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val spacing = ThelpyTheme.spacing

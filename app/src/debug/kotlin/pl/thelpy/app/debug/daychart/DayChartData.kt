@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // One day's assembly is one pipeline; the tests pin it as a whole.
+
 package pl.thelpy.app.debug.daychart
 
 import pl.thelpy.app.debug.ModelSignal
@@ -27,7 +29,9 @@ internal const val ZOOM_WINDOW_MS: Long = 2 * 3_600_000L
 /** The full-day chart draws one bucket per five minutes. */
 internal const val FULL_DAY_BUCKET_MS: Long = 5 * 60_000L
 
-/** The app_field model's threshold (wear/src/debug/assets/arousal/app_field.json "threshold"); a test keeps them equal. */
+/**
+ * The app_field model's threshold (wear/src/debug/assets/arousal/app_field.json "threshold"); a test keeps them equal.
+ */
 internal const val MODEL_THRESHOLD: Double = 0.51
 
 private const val MS_PER_HOUR: Long = 3_600_000L
@@ -191,8 +195,8 @@ internal fun nearestMarker(
     tapMs: Long,
     toleranceMs: Long,
 ): Int? {
-    val nearest = markersMs.indices.minByOrNull { abs(markersMs[it] - tapMs) } ?: return null
-    return nearest.takeIf { abs(markersMs[it] - tapMs) <= toleranceMs }
+    val nearest = markersMs.indices.minByOrNull { abs(markersMs[it] - tapMs) }
+    return nearest?.takeIf { abs(markersMs[it] - tapMs) <= toleranceMs }
 }
 
 /** The start of a zoom window: kept inside the day, so the window ends no later than the day does. */
@@ -265,25 +269,29 @@ private fun surveyMarkers(
     responses: List<SurveyResponse>,
     startMs: Long,
     endMs: Long,
-): List<SurveyMarker> =
-    responses
-        .mapNotNull { response ->
-            val at = response.promptedAt ?: response.scheduledAt ?: response.answeredAt ?: return@mapNotNull null
-            val tMs = at.toEpochMilli()
-            if (tMs !in startMs until endMs) {
-                null
-            } else {
-                SurveyMarker(
-                    id = response.id,
-                    tMs = tMs,
-                    trigger = response.trigger,
-                    answered = response.answeredAt != null,
-                    answeredAtMs = response.answeredAt?.toEpochMilli(),
-                    arousal = response.arousal,
-                    valence = response.valence,
-                )
-            }
-        }.sortedBy { it.tMs }
+): List<SurveyMarker> = responses.mapNotNull { surveyMarker(it, startMs, endMs) }.sortedBy { it.tMs }
+
+/** A survey row as a marker, when it has a time inside the day: its prompt, else its planned or answer time. */
+private fun surveyMarker(
+    response: SurveyResponse,
+    startMs: Long,
+    endMs: Long,
+): SurveyMarker? {
+    val tMs = (response.promptedAt ?: response.scheduledAt ?: response.answeredAt)?.toEpochMilli()
+    return if (tMs == null || tMs !in startMs until endMs) {
+        null
+    } else {
+        SurveyMarker(
+            id = response.id,
+            tMs = tMs,
+            trigger = response.trigger,
+            answered = response.answeredAt != null,
+            answeredAtMs = response.answeredAt?.toEpochMilli(),
+            arousal = response.arousal,
+            valence = response.valence,
+        )
+    }
+}
 
 /** One tick per real hour from [startMs] while it is before [endMs], labelled with the local hour. */
 private fun hourTicks(

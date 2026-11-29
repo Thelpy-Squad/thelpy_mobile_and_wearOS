@@ -38,7 +38,8 @@ internal data class ChartPanel(
 }
 
 /**
- * The chart's pixels for a canvas [widthPx] wide, showing [visible] on the shared time axis. Panels stack top to bottom:
+ * The chart's pixels for a canvas [widthPx] wide, showing [visible] on the shared time axis. Panels stack top to
+ * bottom:
  * heart rate, motion, probability, the signal and survey lanes, then the hour axis at [axisTop].
  */
 internal class ChartLayout(
@@ -130,7 +131,8 @@ internal data class Bar(
 )
 
 /**
- * The series of the visible range: the full day in five-minute buckets, the zoom window step by step. Buckets are drawn at
+ * The series of the visible range: the full day in five-minute buckets, the zoom window step by step. Buckets are drawn
+ * at
  * their centre; a line connects only neighbours that both have a value and are one step apart.
  */
 internal class ChartSeries(

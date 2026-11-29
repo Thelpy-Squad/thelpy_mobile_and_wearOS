@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber", "LongParameterList") // Synthetic sample values and their builders.
+
 package pl.thelpy.app.debug.daychart
 
 import pl.thelpy.core.common.WARSAW_ZONE
@@ -114,7 +116,6 @@ private fun sampleSurveys(start: Instant): List<SurveyResponse> {
         survey(
             id = "random-2026-03-05-1",
             trigger = SurveyTrigger.RANDOM,
-            momentId = null,
             scheduled = start.plusSeconds(9 * HOUR_SECONDS),
             answered = start.plusSeconds(9 * HOUR_SECONDS + 120),
             arousal = 35,
@@ -123,7 +124,6 @@ private fun sampleSurveys(start: Instant): List<SurveyResponse> {
         survey(
             id = "moment-m1",
             trigger = SurveyTrigger.ALERT,
-            momentId = "m1",
             scheduled = start.plusSeconds(11 * HOUR_SECONDS + 1_200),
             answered = start.plusSeconds(11 * HOUR_SECONDS + 1_320),
             arousal = 70,
@@ -143,7 +143,6 @@ private fun sampleSurveys(start: Instant): List<SurveyResponse> {
         survey(
             id = "moment-m2",
             trigger = SurveyTrigger.MANUAL,
-            momentId = "m2",
             scheduled = start.plusSeconds(18 * HOUR_SECONDS),
             answered = start.plusSeconds(18 * HOUR_SECONDS + 300),
             arousal = 55,
@@ -158,7 +157,6 @@ private const val SAMPLE_COMPUTE_MS = 12
 private fun survey(
     id: String,
     trigger: SurveyTrigger,
-    momentId: String?,
     scheduled: Instant,
     answered: Instant,
     arousal: Int,
@@ -166,7 +164,14 @@ private fun survey(
 ) = SurveyResponse(
     id = id,
     trigger = trigger,
-    momentId = momentId,
+    momentId =
+        if (trigger == SurveyTrigger.ALERT ||
+            trigger == SurveyTrigger.MANUAL
+        ) {
+            id.removePrefix("moment-")
+        } else {
+            null
+        },
     scheduledAt = scheduled,
     promptedAt = scheduled,
     answeredAt = answered,

@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // The drawing is one pass over the panels, each a small function.
+
 package pl.thelpy.app.debug.daychart
 
 import androidx.compose.foundation.Canvas
@@ -54,7 +56,8 @@ internal data class ChartCaptions(
 
 /**
  * The day chart: heart rate, motion, probability and the signal and survey lanes on one time axis, with the hour axis
- * under them. A tap on a marker selects it; a tap elsewhere zooms the full day to two hours around the tap; a horizontal
+ * under them. A tap on a marker selects it; a tap elsewhere zooms the full day to two hours around the tap; a
+ * horizontal
  * drag pans the zoom window (drag right = earlier).
  */
 @Composable
@@ -136,6 +139,7 @@ internal fun DayChartCanvas(
 }
 
 /** What the drawing needs, gathered once per frame. */
+@Suppress("LongParameterList") // One value per input of the drawing pass.
 private class ChartPaint(
     val data: DayChartData,
     val mode: ChartMode,
@@ -342,7 +346,9 @@ private fun DrawScope.drawAxis(p: ChartPaint) {
     ticks.forEach { tick -> drawLabel(p, tick.label, layout.x(tick.tMs), labelY, Align.CENTER) }
 }
 
-/** A line at [y] across the plot, dashed: the mute threshold on the motion bars, the model threshold on the probability. */
+/**
+ * A line at [y] across the plot, dashed: the mute threshold on the motion bars, the model threshold on the probability.
+ */
 private fun DrawScope.drawDashedLine(
     p: ChartPaint,
     y: Float,
