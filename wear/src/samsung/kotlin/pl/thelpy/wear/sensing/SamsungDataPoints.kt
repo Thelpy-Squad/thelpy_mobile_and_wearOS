@@ -25,21 +25,48 @@ internal object SamsungDataPoints {
         points.mapNotNull { point ->
             when (kind) {
                 TrackerKind.HEART_RATE -> heartRate(point)
+
                 TrackerKind.EDA -> eda(point)
+
                 TrackerKind.ACCELEROMETER -> accelerometer(point)
+
+                TrackerKind.PPG -> ppg(point)
+
+                TrackerKind.ANDROID_ACCELEROMETER,
+                TrackerKind.GYROSCOPE,
+                TrackerKind.GRAVITY,
+                TrackerKind.PRESSURE,
+                TrackerKind.LIGHT,
+                TrackerKind.STEP_COUNTER,
+                TrackerKind.HEART_RATE_ANDROID,
+                TrackerKind.PPG_RAW,
+                -> null
             }
         }
 
     /**
      * One HeartRateSet data point: its timestamp for every interval of IBI_LIST, in list order, each with its entry
      * of IBI_STATUS_LIST. The SDK gives both lists the same length; should one ever be longer, its extra entries are
-     * dropped (an interval without a status cannot be judged by the phone).
+     * dropped (an interval without a status cannot be judged by the phone). HEART_RATE and HEART_RATE_STATUS are
+     * carried along when the point has them (arousal test).
      */
     fun heartRate(point: DataPoint): HrReading {
         val ibis: List<Int> = point.valueOrNull(ValueKey.HeartRateSet.IBI_LIST).orEmpty()
         val statuses: List<Int> = point.valueOrNull(ValueKey.HeartRateSet.IBI_STATUS_LIST).orEmpty()
         val count = minOf(ibis.size, statuses.size)
-        return HrReading(ts = point.ts(), ibiMs = ibis.take(count), ibiStatus = statuses.take(count))
+        return HrReading(
+            ts = point.ts(),
+            ibiMs = ibis.take(count),
+            ibiStatus = statuses.take(count),
+            bpm = point.valueOrNull(ValueKey.HeartRateSet.HEART_RATE),
+            hrStatus = point.valueOrNull(ValueKey.HeartRateSet.HEART_RATE_STATUS),
+        )
+    }
+
+    /** PPG_CONTINUOUS green (arousal test): the ADC value and its status; `null` when the point has no green value. */
+    fun ppg(point: DataPoint): PpgReading? {
+        val green: Int = point.valueOrNull(ValueKey.PpgSet.PPG_GREEN) ?: return null
+        return PpgReading(ts = point.ts(), green = green, status = point.valueOrNull(ValueKey.PpgSet.GREEN_STATUS))
     }
 
     /**

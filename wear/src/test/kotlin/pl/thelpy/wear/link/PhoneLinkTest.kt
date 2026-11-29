@@ -18,13 +18,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import pl.thelpy.core.model.RawFileAck
 import pl.thelpy.core.model.SensorBatchAck
 import pl.thelpy.core.model.ThelpyWireJson
 import pl.thelpy.core.model.WatchPaths
 import pl.thelpy.wear.moment.DefaultMarkMoment
 import pl.thelpy.wear.moment.FakeHaptics
 import pl.thelpy.wear.outbox.OutboxTestRule
+import pl.thelpy.wear.outbox.RawFile
 import pl.thelpy.wear.outbox.batchEndingAt
+import pl.thelpy.wear.outbox.rawFileIn
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -377,8 +380,130 @@ internal class PhoneLinkTest {
             )
         }
 
+    @Test
+    fun rawFilesGoAfterTheBatchesOfTheSameFlush() =
+        runTest(dispatcher) {
+            val watch = harness()
+            watch.collectUntil(t0.plus(Duration.ofMinutes(1)))
+            storeRaw(watch, id = 1, windowStart = t0)
+
+            assertEquals(FlushResult.Sent(marks = 0, batches = 1, rawFiles = 1), watch.link.flush())
+
+            assertEquals(listOf(WatchPaths.SENSOR_BATCH), watch.sender.sent.map { it.path })
+            assertEquals(
+                listOf("/thelpy/raw/${UUID(0, 1)}/${t0.toEpochMilli()}"),
+                watch.sender.sentFiles.map { it.path },
+            )
+            assertEquals(listOf(1), watch.rawOutbox.pending().map { it.attempts })
+        }
+
+    @Test
+    fun aRawFileWithoutBatchesIsSentWhenItIsDue() =
+        runTest(dispatcher) {
+            val watch = harness()
+            storeRaw(watch, id = 2, windowStart = t0)
+
+            assertEquals(FlushResult.NotDue, watch.link.maybeFlush())
+            db.clock.advanceBy(Duration.ofMinutes(5))
+            assertEquals(FlushResult.Sent(marks = 0, batches = 0, rawFiles = 1), watch.link.maybeFlush())
+            assertEquals(1, watch.sender.sentFiles.size)
+        }
+
+    @Test
+    fun aFlushSendsAtMostSixtyRawFilesOldestFirstAndTheRestGoesWithTheNextFlush() =
+        runTest(dispatcher) {
+            val watch = harness()
+            repeat(61) { storeRaw(watch, id = it + 1L, windowStart = t0.plusSeconds(60L * it)) }
+
+            assertEquals(FlushResult.Sent(marks = 0, batches = 0, rawFiles = 60), watch.link.flush())
+
+            assertEquals(
+                (0 until 60).map { "/thelpy/raw/${UUID(0, it + 1L)}/${t0.plusSeconds(60L * it).toEpochMilli()}" },
+                watch.sender.sentFiles.map { it.path },
+            )
+            assertEquals(FlushResult.Sent(marks = 0, batches = 0, rawFiles = 1), watch.link.flush())
+            assertEquals(
+                "/thelpy/raw/${UUID(0, 61)}/${t0.plusSeconds(60L * 60).toEpochMilli()}",
+                watch.sender.sentFiles
+                    .last()
+                    .path,
+            )
+            assertEquals(List(61) { 1 }, watch.rawOutbox.pending().map { it.attempts })
+        }
+
+    @Test
+    fun aRefusedRawFileStopsTheRestAndKeepsThem() =
+        runTest(dispatcher) {
+            val watch = harness()
+            storeRaw(watch, id = 1, windowStart = t0)
+            storeRaw(watch, id = 2, windowStart = t0.plusSeconds(60))
+            watch.sender.acceptOnly = 1
+
+            assertEquals(FlushResult.Interrupted(marks = 0, batches = 0, rawFiles = 1), watch.link.flush())
+
+            assertEquals(1, watch.sender.sentFiles.size)
+            assertEquals(listOf(1, 1), watch.rawOutbox.pending().map { it.attempts })
+        }
+
+    @Test
+    fun rawFilesWaitWhileABatchIsRefused() =
+        runTest(dispatcher) {
+            val watch = harness()
+            watch.collectUntil(t0.plus(Duration.ofMinutes(1)))
+            storeRaw(watch, id = 1, windowStart = t0)
+            watch.sender.acceptOnly = 0
+
+            assertEquals(FlushResult.Interrupted(marks = 0, batches = 0, rawFiles = 0), watch.link.flush())
+
+            assertEquals(emptyList<SentFile>(), watch.sender.sentFiles)
+            assertEquals(listOf(0), watch.rawOutbox.pending().map { it.attempts })
+        }
+
+    @Test
+    fun aResetDeletesTheRawFilesAndTheirFiles() =
+        runTest(dispatcher) {
+            val watch = harness()
+            val raw = storeRaw(watch, id = 1, windowStart = t0)
+
+            watch.link.reset()
+
+            assertEquals(emptyList<String>(), watch.rawOutbox.pending().map { it.fileId })
+            assertFalse(raw.file.exists())
+        }
+
+    @Test
+    fun aRawAckDeletesOnlyItsFile() =
+        runTest(dispatcher) {
+            val watch = harness()
+            val first = storeRaw(watch, id = 1, windowStart = t0)
+            val second = storeRaw(watch, id = 2, windowStart = t0.plusSeconds(60))
+            watch.link.flush()
+
+            assertTrue(watch.acks.onMessage(WatchPaths.ACK_RAW, rawAck(first.fileId)))
+            assertFalse(watch.acks.onMessage(WatchPaths.ACK_RAW, rawAck(first.fileId)))
+            assertFalse(watch.acks.onMessage(WatchPaths.ACK, rawAck(second.fileId)))
+
+            assertFalse(first.file.exists())
+            assertTrue(second.file.exists())
+            assertEquals(listOf("${second.fileId}"), watch.rawOutbox.pending().map { it.fileId })
+        }
+
+    /** Stores a raw file for the minute at [windowStart], as the recorder hands it to the outbox. */
+    private suspend fun storeRaw(
+        watch: WatchHarness,
+        id: Long,
+        windowStart: Instant,
+    ): RawFile {
+        val raw = rawFileIn(db.rawFolder, UUID(0, id), windowStart)
+        watch.rawOutbox.store { raw }
+        return raw
+    }
+
+    private fun rawAck(fileId: UUID): ByteArray =
+        ThelpyWireJson.encodeToString(RawFileAck.serializer(), RawFileAck(fileId)).encodeToByteArray()
+
     private fun TestScope.harness(interval: Duration = Duration.ofMinutes(5)) =
-        WatchHarness(db.clock, db.outbox, backgroundScope, SendIntervalSource { interval })
+        WatchHarness(db.clock, db.outbox, db.rawOutbox, backgroundScope, SendIntervalSource { interval })
 
     /** [count] batches of past minutes, 13 h later (due, within the 24 h retention), with a slow phone link. */
     private suspend fun backlog(

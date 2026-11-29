@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import pl.thelpy.core.common.DefaultDispatcher
 import pl.thelpy.core.common.appResultOf
+import pl.thelpy.core.data.battery.PhoneBatteryLog
 import pl.thelpy.core.data.mapper.toEntities
 import pl.thelpy.core.data.mapper.toEntity
 import pl.thelpy.core.data.mapper.toModel
@@ -85,6 +86,7 @@ internal class LocalSensorRepository
         private val momentRepository: MomentRepository,
         private val detectionRequester: DetectionRequester,
         private val settingsRepository: SettingsRepository,
+        private val phoneBatteryLog: PhoneBatteryLog,
         private val clock: Clock,
         @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     ) : SensorRepository,
@@ -122,6 +124,8 @@ internal class LocalSensorRepository
             stored.getOrNull()?.let { range ->
                 appResultOf { detectionRequester.requestDetection(range.from, range.until) }
             }
+            // Arousal test: one phone battery reading per stored batch (nothing when the test is off).
+            appResultOf { phoneBatteryLog.sample() }
             return stored.isSuccess
         }
 

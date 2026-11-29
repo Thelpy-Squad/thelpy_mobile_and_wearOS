@@ -1,8 +1,10 @@
 package pl.thelpy.wear.service
 
+import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -27,10 +29,18 @@ import pl.thelpy.wear.link.SendIntervalSource
 import pl.thelpy.wear.link.SentMessage
 import pl.thelpy.wear.outbox.BatchOutbox
 import pl.thelpy.wear.outbox.OutboxDatabase
+import pl.thelpy.wear.outbox.RawDirectory
+import pl.thelpy.wear.outbox.RawOutbox
 import pl.thelpy.wear.outbox.batchEndingAt
+import pl.thelpy.wear.raw.BatteryLevelSource
+import pl.thelpy.wear.raw.RAW_HEADER
+import pl.thelpy.wear.raw.RawRecorder
 import pl.thelpy.wear.sensing.SimTrackers
 import pl.thelpy.wear.ui.InMemoryPreferences
+import java.io.File
 import java.time.Duration
+import java.util.UUID
+import java.util.zip.GZIPInputStream
 
 /**
  * W-009 acceptance: readings → buffer → batch → outbox wiring, with [SimTrackers] on a test clock (virtual time) and
@@ -44,16 +54,21 @@ internal class SensingPipelineTest {
         val sent: List<SentMessage>,
         val stored: List<SensorBatch>,
         val storedAfterStop: List<SensorBatch>,
+        /** Arousal test: the lines of each raw minute file left in the outbox after the stop, oldest first. */
+        val rawFiles: List<List<String>> = emptyList(),
     )
 
     /**
      * Collects for [duration] of virtual time (test clock in step), then stops the collection. [backlog] batches from
-     * two hours earlier wait in the outbox at the start; every send takes [sendDelay].
+     * two hours earlier wait in the outbox at the start; every send takes [sendDelay]. [rawEnabled] is the arousal
+     * test's flag; [rawFolder] is where the raw files go (a fresh folder by default).
      */
     private fun TestScope.collect(
         duration: Duration,
         backlog: Int = 0,
         sendDelay: Duration = Duration.ZERO,
+        rawEnabled: Boolean = false,
+        rawFolder: File? = null,
     ): Run {
         val clock = TestClock()
         val database =
@@ -62,8 +77,11 @@ internal class SensingPipelineTest {
                 .setQueryCoroutineContext(StandardTestDispatcher(testScheduler))
                 .allowMainThreadQueries()
                 .build()
+        val folder =
+            rawFolder ?: File(ApplicationProvider.getApplicationContext<Context>().cacheDir, "raw-${UUID.randomUUID()}")
         try {
             val outbox = BatchOutbox(database.outboxDao(), clock)
+            val rawOutbox = RawOutbox(database.outboxDao(), clock, RawDirectory(folder))
             val ids = SequentialIds()
             val sender = FakeMessageSender().also { it.sendDelay = sendDelay }
             val earlier = clock.instant().minus(Duration.ofHours(2))
@@ -79,6 +97,7 @@ internal class SensingPipelineTest {
                     link =
                         PhoneLink(
                             outbox,
+                            rawOutbox,
                             sender,
                             clock,
                             SendIntervalSource { Duration.ofMinutes(5) },
@@ -88,6 +107,16 @@ internal class SensingPipelineTest {
                         ),
                     interval = SendIntervalSource { Duration.ofMinutes(5) },
                     counter = {},
+                    rawRecorder =
+                        RawRecorder(
+                            clock,
+                            BatteryLevelSource { null },
+                            rawOutbox,
+                            RawDirectory(folder),
+                            SequentialIds(),
+                            Dispatchers.Unconfined,
+                        ),
+                    rawEnabled = rawEnabled,
                 )
             val job = backgroundScope.launch { pipeline.run() }
             runCurrent()
@@ -99,10 +128,24 @@ internal class SensingPipelineTest {
             val stored = decode(outbox)
             job.cancel()
             runCurrent()
-            return Run(sender.sent.toList(), stored, decode(outbox))
+            return Run(sender.sent.toList(), stored, decode(outbox), rawLines(rawOutbox))
         } finally {
             database.close()
+            folder.deleteRecursively()
         }
+    }
+
+    /** The lines of each raw file still in the outbox, oldest minute first (gzip read back). */
+    private fun TestScope.rawLines(rawOutbox: RawOutbox): List<List<String>> {
+        var files: List<List<String>> = emptyList()
+        backgroundScope.launch {
+            files =
+                rawOutbox.pending().map { row ->
+                    GZIPInputStream(File(row.path).inputStream()).bufferedReader().use { it.readLines() }
+                }
+        }
+        runCurrent()
+        return files
     }
 
     private fun TestScope.decode(outbox: BatchOutbox): List<SensorBatch> {
@@ -186,6 +229,44 @@ internal class SensingPipelineTest {
             val second = collect(Duration.ofMinutes(5).plusSeconds(1))
 
             assertEquals(first.sent, second.sent)
+        }
+
+    @Test
+    fun withTheArousalFlagOffNoRawFileIsWritten() =
+        runTest {
+            val run = collect(Duration.ofMinutes(2).plusSeconds(30), rawEnabled = false)
+
+            assertEquals(3, run.storedAfterStop.size)
+            assertEquals(emptyList<List<String>>(), run.rawFiles)
+        }
+
+    @Test
+    fun withTheArousalFlagOnEveryMinuteIsAFileWithTheHeaderAndSensorRows() =
+        runTest {
+            val run = collect(Duration.ofMinutes(2).plusSeconds(30), rawEnabled = true)
+
+            // Two minutes closed on their clock, the third closed by the stop; no battery source, so no `bat` rows.
+            assertEquals(3, run.rawFiles.size)
+            run.rawFiles.forEach { lines ->
+                assertEquals(RAW_HEADER, lines.first())
+                assertTrue(lines.drop(1).any { it.startsWith("ibi,") })
+                assertTrue(lines.drop(1).all { it.count { char -> char == ',' } == 17 })
+                assertTrue(lines.none { it.startsWith("bat,") })
+            }
+            // The batches are unaffected by the recording.
+            assertEquals(3, run.storedAfterStop.size)
+        }
+
+    @Test
+    fun aRecorderThatCannotWriteDoesNotStopTheBatches() =
+        runTest {
+            // A file where the raw folder should be: no minute can be opened.
+            val blocked = File.createTempFile("raw-blocked", ".tmp")
+
+            val run = collect(Duration.ofMinutes(2).plusSeconds(30), rawEnabled = true, rawFolder = blocked)
+
+            assertEquals(3, run.storedAfterStop.size)
+            assertEquals(emptyList<List<String>>(), run.rawFiles)
         }
 
     private companion object {

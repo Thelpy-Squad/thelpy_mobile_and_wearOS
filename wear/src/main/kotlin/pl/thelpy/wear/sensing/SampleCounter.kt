@@ -15,4 +15,8 @@ internal val SensorReading.kind: TrackerKind
             is HrReading -> TrackerKind.HEART_RATE
             is EdaReading -> TrackerKind.EDA
             is AccelReading -> TrackerKind.ACCELEROMETER
+            is ImuReading -> kind
+            is ScalarReading -> kind
+            is PpgRawReading -> TrackerKind.PPG_RAW
+            is PpgReading -> TrackerKind.PPG
         }

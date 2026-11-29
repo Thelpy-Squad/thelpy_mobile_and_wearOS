@@ -1,6 +1,7 @@
 package pl.thelpy.wear.link
 
 import kotlinx.coroutines.flow.Flow
+import java.io.File
 
 /**
  * The watch's only way out (M9 brief §7): Data Layer messages to the paired phone. Implementations talk only to a
@@ -16,6 +17,17 @@ internal interface MessageSender {
         nodeId: String,
         path: String,
         payload: ByteArray,
+    ): Boolean
+
+    /**
+     * Arousal test: streams [file] to [nodeId] over a channel on [path] (a raw minute is too large for a message).
+     * `true` once the whole file was written and the channel closed; `false` on any failure, and the file stays for
+     * the next flush.
+     */
+    suspend fun sendFile(
+        nodeId: String,
+        path: String,
+        file: File,
     ): Boolean
 
     /**

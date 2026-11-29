@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Arousal field test (debug builds only, feat/arousal-test): a partial wake lock keeps the CPU awake for the
+         Android sensor readings while the screen is off (AndroidSensorBackend). Declared here, never in release:
+         ReleaseManifestTest checks it is absent. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+</manifest>

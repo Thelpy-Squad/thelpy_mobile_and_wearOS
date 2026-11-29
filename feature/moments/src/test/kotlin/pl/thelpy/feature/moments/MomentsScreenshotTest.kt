@@ -5,6 +5,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.core.testing.captureAllVariants
+import pl.thelpy.core.testing.captureLight
 import pl.thelpy.feature.moments.describe.DescribeMomentPreviewData
 import pl.thelpy.feature.moments.describe.DescribeMomentScreen
 import pl.thelpy.feature.moments.describe.DescribeMomentUiState
@@ -17,6 +18,8 @@ import pl.thelpy.feature.moments.list.MomentListUiState
 import pl.thelpy.feature.moments.settings.MomentSettingsPreviewData
 import pl.thelpy.feature.moments.settings.MomentSettingsScreen
 import pl.thelpy.feature.moments.settings.MomentSettingsUiState
+import pl.thelpy.feature.moments.survey.SurveyPreviewData
+import pl.thelpy.feature.moments.survey.SurveyScreen
 
 /**
  * Roborazzi baselines for the states of SPEC §5.2: P16 (empty, filled), P17 (list, empty, learning banner), P18
@@ -29,6 +32,28 @@ class MomentsScreenshotTest {
 
     @Test
     fun p16_describe_filled() = describe("p16_describe_filled", DescribeMomentPreviewData.filled)
+
+    /** Arousal field test, light only: the sliders in P16 before anything is chosen. */
+    @Test
+    fun p16_describe_sliders() =
+        captureLight("p16_describe_sliders") {
+            ThelpyTheme {
+                DescribeMomentScreen(
+                    state = DescribeMomentPreviewData.withSliders,
+                    onEvent = {},
+                    onBack = {},
+                    onOpenHelp = {},
+                    onOpenProfile = {},
+                )
+            }
+        }
+
+    /** Arousal field test, light only: the random survey before anything is chosen. */
+    @Test
+    fun survey_empty() =
+        captureLight("survey_empty") {
+            ThelpyTheme { SurveyScreen(state = SurveyPreviewData.empty, onEvent = {}) }
+        }
 
     @Test
     fun p17_moments_list() = list("p17_moments_list", MomentListPreviewData.list)

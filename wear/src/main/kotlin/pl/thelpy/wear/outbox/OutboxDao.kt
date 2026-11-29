@@ -57,6 +57,69 @@ internal abstract class OutboxDao {
     @Query("DELETE FROM pending_mark")
     abstract suspend fun deleteAllMarks()
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertRawFile(file: PendingRawFile): Long
+
+    /** Oldest data first (ties by storage time, then id). */
+    @Query("SELECT * FROM pending_raw_file ORDER BY window_start, created_at, file_id")
+    abstract suspend fun rawFiles(): List<PendingRawFile>
+
+    @Query("SELECT * FROM pending_raw_file WHERE file_id = :fileId")
+    abstract suspend fun rawFile(fileId: String): PendingRawFile?
+
+    @Query("SELECT MIN(window_start) FROM pending_raw_file")
+    abstract suspend fun oldestRawWindowStart(): Instant?
+
+    @Query("SELECT COUNT(*) FROM pending_raw_file")
+    abstract fun observeRawFileCount(): Flow<Int>
+
+    @Query("UPDATE pending_raw_file SET attempts = attempts + 1, last_attempt_at = :at WHERE file_id = :fileId")
+    abstract suspend fun recordRawAttempt(
+        fileId: String,
+        at: Instant,
+    ): Int
+
+    @Query("DELETE FROM pending_raw_file WHERE file_id = :fileId")
+    abstract suspend fun deleteRawFile(fileId: String): Int
+
+    @Query("SELECT * FROM pending_raw_file WHERE created_at < :cutoff")
+    abstract suspend fun rawFilesCreatedBefore(cutoff: Instant): List<PendingRawFile>
+
+    @Query("DELETE FROM pending_raw_file WHERE created_at < :cutoff")
+    abstract suspend fun deleteRawFilesCreatedBefore(cutoff: Instant): Int
+
+    @Query("DELETE FROM pending_raw_file")
+    abstract suspend fun deleteAllRawFiles()
+
+    @Query("DELETE FROM outbox_counter WHERE name = :name")
+    abstract suspend fun deleteCounter(name: String): Int
+
+    /** Deletes the raw file rows stored before [cutoff], counts them as dropped, and returns them (their files go). */
+    @Transaction
+    open suspend fun pruneRawFiles(cutoff: Instant): List<PendingRawFile> {
+        val expired = rawFilesCreatedBefore(cutoff)
+        deleteRawFilesCreatedBefore(cutoff)
+        addToCounter(DROPPED_RAW_FILES, expired.size)
+        return expired
+    }
+
+    /** The row of an acked raw file, deleted with it; `null` when it was not pending (repeated ack). */
+    @Transaction
+    open suspend fun removeRawFile(fileId: String): PendingRawFile? {
+        val row = rawFile(fileId) ?: return null
+        deleteRawFile(fileId)
+        return row
+    }
+
+    /** Every raw file row and the dropped-raw counter ("Usuń dane z zegarka"); returns the rows (their files go). */
+    @Transaction
+    open suspend fun takeAllRawFiles(): List<PendingRawFile> {
+        val all = rawFiles()
+        deleteAllRawFiles()
+        deleteCounter(DROPPED_RAW_FILES)
+        return all
+    }
+
     @Query("SELECT value FROM outbox_counter WHERE name = :name")
     abstract suspend fun counter(name: String): Long?
 
@@ -97,6 +160,7 @@ internal abstract class OutboxDao {
     companion object {
         const val DROPPED_BATCHES: String = "dropped_batches"
         const val DROPPED_MARKS: String = "dropped_marks"
+        const val DROPPED_RAW_FILES: String = "dropped_raw_files"
     }
 }
 

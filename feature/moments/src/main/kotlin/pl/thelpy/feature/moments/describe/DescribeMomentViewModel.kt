@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -20,11 +21,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.today
+import pl.thelpy.core.data.repository.ArousalTestRepository
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.SensorRepository
 import pl.thelpy.core.data.repository.TakeToSession
 import pl.thelpy.core.model.Moment
+import pl.thelpy.core.model.SurveyResponse
 import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.feature.moments.common.MomentTension
 import pl.thelpy.feature.moments.common.observeTension
@@ -35,9 +38,11 @@ import javax.inject.Inject
 /**
  * P16: describe a moment. The draft starts from the stored moment (empty for a new one) and is saved with
  * [MomentRepository.describe]; the description and feelings stay on the phone (SPEC §7.1). After the therapy ended
- * (P32) nothing can be changed; only "Wróć" works.
+ * (P32) nothing can be changed; only "Wróć" works. With the arousal field test the two sliders come first and are
+ * required; their answer is stored with [ArousalTestRepository.answerForMoment] in the same save.
  */
 @HiltViewModel
+@Suppress("LongParameterList") // One dependency per data source, the clock and the arousal test.
 internal class DescribeMomentViewModel
     @Inject
     constructor(
@@ -47,6 +52,7 @@ internal class DescribeMomentViewModel
         configRepository: ConfigRepository,
         private val takeToSession: TakeToSession,
         private val clock: Clock,
+        private val arousalTest: ArousalTestRepository,
     ) : ViewModel() {
         /** Route argument of `MomentDescribeRoute(momentId)` (type-safe navigation stores it by property name). */
         private val momentId: String = savedStateHandle.get<String>(MOMENT_ID_KEY).orEmpty()
@@ -65,12 +71,27 @@ internal class DescribeMomentViewModel
         private val readOnly: Flow<Boolean> =
             configRepository.config.map { it?.therapyStatus == TherapyStatus.ENDED }.distinctUntilChanged()
 
+        /** The sliders saved for this moment before (arousal field test), read once: the draft starts from them. */
+        private val stored: Flow<SurveyResponse?> =
+            flow { emit(if (arousalTest.enabled) arousalTest.responseForMoment(momentId) else null) }
+
+        private val readOnlyAndStored: Flow<Pair<Boolean, SurveyResponse?>> =
+            combine(readOnly, stored) { readOnly, answer -> readOnly to answer }
+
         val uiState: StateFlow<DescribeMomentUiState> =
-            combine(moment, tension, draft, saving, readOnly) { moment, tension, draft, saving, readOnly ->
+            combine(moment, tension, draft, saving, readOnlyAndStored) { moment, tension, draft, saving, flags ->
+                val (readOnly, answer) = flags
                 if (moment == null) {
                     DescribeMomentUiState.NotFound
                 } else {
-                    val current = draft ?: Draft(moment.description.orEmpty(), moment.feelings, moment.takeToSession)
+                    val current =
+                        draft ?: Draft(
+                            description = moment.description.orEmpty(),
+                            feelings = moment.feelings,
+                            takeToSession = moment.takeToSession,
+                            arousal = answer?.arousal,
+                            valence = answer?.valence,
+                        )
                     val startedAt = moment.startedAt.atZone(WARSAW_ZONE)
                     Content(
                         date = startedAt.toLocalDate(),
@@ -83,6 +104,9 @@ internal class DescribeMomentViewModel
                         takeToSession = current.takeToSession,
                         saving = saving,
                         readOnly = readOnly,
+                        showSliders = arousalTest.enabled,
+                        arousal = current.arousal,
+                        valence = current.valence,
                     )
                 }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DescribeMomentUiState.Loading)
@@ -109,6 +133,14 @@ internal class DescribeMomentViewModel
                     }
                 }
 
+                is DescribeMomentEvent.ArousalChanged -> {
+                    editDraft { it.copy(arousal = event.value) }
+                }
+
+                is DescribeMomentEvent.ValenceChanged -> {
+                    editDraft { it.copy(valence = event.value) }
+                }
+
                 is DescribeMomentEvent.TakeToSessionChanged -> {
                     toggleTakeToSession(event.added)
                 }
@@ -131,7 +163,16 @@ internal class DescribeMomentViewModel
         private fun editDraft(transform: (Draft) -> Draft) {
             val content = uiState.value as? Content ?: return
             if (content.saving) return
-            draft.value = transform(Draft(content.description, content.feelings, content.takeToSession))
+            draft.value =
+                transform(
+                    Draft(
+                        description = content.description,
+                        feelings = content.feelings,
+                        takeToSession = content.takeToSession,
+                        arousal = content.arousal,
+                        valence = content.valence,
+                    ),
+                )
         }
 
         private fun toggleTakeToSession(added: Boolean) {
@@ -152,6 +193,7 @@ internal class DescribeMomentViewModel
             viewModelScope.launch {
                 val result =
                     runCatching {
+                        if (content.showSliders) saveSliders(content.arousal, content.valence)
                         val wasTaken = momentRepository.observeMoment(momentId).first()?.takeToSession == true
                         momentRepository.describe(
                             id = momentId,
@@ -174,10 +216,20 @@ internal class DescribeMomentViewModel
             }
         }
 
+        /** Sliders first in the save; both are set, as [DescribeMomentUiState.Content.canSave] requires. */
+        private suspend fun saveSliders(
+            arousal: Int?,
+            valence: Int?,
+        ) {
+            if (arousal != null && valence != null) arousalTest.answerForMoment(momentId, arousal, valence)
+        }
+
         private data class Draft(
             val description: String,
             val feelings: Set<String>,
             val takeToSession: Boolean,
+            val arousal: Int?,
+            val valence: Int?,
         )
 
         companion object {

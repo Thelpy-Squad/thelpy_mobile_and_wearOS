@@ -69,6 +69,17 @@ public data class SensorBatchAck(
     val batchId: UUID,
 )
 
+/**
+ * Arousal field test (branch `feat/arousal-test`, debug builds only): phone → watch acknowledgement on
+ * [WatchPaths.ACK_RAW] of one raw per-minute file received over a `ChannelClient` channel on
+ * `[WatchPaths.RAW_FILE_PREFIX]<fileId>/<windowStartEpochMillis>`, sent only after the file is stored. Format of the
+ * file: `uni-ml-project/docs/test-export-format.md`.
+ */
+@Serializable
+public data class RawFileAck(
+    val fileId: UUID,
+)
+
 /** Timing shared by the watch and the phone (M9). */
 public object WatchTiming {
     /**
@@ -85,6 +96,15 @@ public object WatchPaths {
     public const val SENSOR_BATCH: String = "$PREFIX/sensor-batch"
     public const val MOMENT_MARK: String = "$PREFIX/moment-mark"
     public const val ACK: String = "$PREFIX/ack"
+
+    /**
+     * Arousal test: channel path prefix of one raw per-minute file, `/thelpy/raw/<fileId>/<windowStartEpochMillis>`
+     * (ChannelClient; too large for a message).
+     */
+    public const val RAW_FILE_PREFIX: String = "$PREFIX/raw/"
+
+    /** Arousal test: [RawFileAck] path. Starts with [ACK], so the watch's existing ack listener filter receives it. */
+    public const val ACK_RAW: String = "$PREFIX/ack-raw"
 
     /** Capability the phone app declares (remote flavor `res/values/wear.xml`); the watch sends only to it. */
     public const val CAP_PHONE: String = "thelpy_phone"

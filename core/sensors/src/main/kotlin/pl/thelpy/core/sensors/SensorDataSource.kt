@@ -5,6 +5,9 @@ import kotlinx.coroutines.flow.StateFlow
 import pl.thelpy.core.model.MomentMarkEvent
 import pl.thelpy.core.model.SensorBatch
 import pl.thelpy.core.model.WatchConnection
+import java.io.InputStream
+import java.time.Instant
+import java.util.UUID
 
 /**
  * Where watch data comes from (SPEC §10.2): `WearSensorSource` in the remote flavor (T-062), `SimulatedSensorSource`
@@ -36,4 +39,22 @@ public interface SensorBatchSink {
      * sends each one at most once, so a failure here is not retried.
      */
     public suspend fun mark(event: MomentMarkEvent)
+}
+
+/** Arousal test: stores raw per-minute watch files (gzip CSV) received over a channel. Implemented in `:core:data`. */
+public interface RawFileSink {
+    /** `false` when the arousal test is off (the source then ignores raw channels entirely). */
+    public val accepts: Boolean
+
+    /**
+     * Stores the file streamed from [input] idempotently by [fileId]. `true` = handled (stored now or earlier, or
+     * discarded because the sensor-data consent is off) → the source acks; `false` = not stored (no ack, the watch
+     * resends).
+     */
+    public suspend fun storeRawFile(
+        fileId: UUID,
+        windowStart: Instant,
+        sourceNode: String,
+        input: InputStream,
+    ): Boolean
 }

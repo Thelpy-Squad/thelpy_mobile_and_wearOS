@@ -13,6 +13,8 @@
     <!-- Daily wellbeing reminder. -->
     <string name="notifications_rating_title">Jak minął dzień?</string>
     <string name="notifications_rating_text">Jeśli masz chwilę, możesz zapisać ocenę dnia.</string>
+    <string name="notifications_survey_title">Jak się teraz czujesz?</string>
+    <string name="notifications_survey_text">Zaznacz pobudzenie i nastrój. To zajmie kilka sekund.</string>
 
     <!-- P15 moment prompt (SPEC §6 moment_prompt_*): neutral wording, stress is information, not an alarm. -->
     <string name="notifications_moment_title">Twoje ciało było przed chwilą bardziej spięte</string>

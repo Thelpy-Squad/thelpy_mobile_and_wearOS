@@ -23,6 +23,7 @@ import dagger.hilt.android.testing.HiltTestApplication
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -50,11 +51,16 @@ import pl.thelpy.core.data.repository.SessionState
 import pl.thelpy.core.data.repository.SettingsRepository
 import pl.thelpy.core.data.repository.TaskRepository
 import pl.thelpy.core.database.ThelpyDatabase
+import pl.thelpy.core.database.model.PhoneBatterySampleEntity
+import pl.thelpy.core.database.model.RawWatchFileEntity
+import pl.thelpy.core.database.model.SurveyResponseEntity
 import pl.thelpy.core.datastore.SessionStore
 import pl.thelpy.core.model.AppSettings
 import pl.thelpy.core.model.Feelings
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.Rating
+import pl.thelpy.core.model.SurveyTrigger
+import java.io.File
 import java.time.Clock
 import javax.inject.Inject
 
@@ -101,6 +107,12 @@ internal class SettingsFlowTest {
 
     @Inject lateinit var clock: Clock
 
+    // Where the raw watch store keeps its files (`RawWatchFileStore`): one indexed file, one orphan without a row.
+    private val rawWatchDir: File =
+        File(ApplicationProvider.getApplicationContext<Context>().filesDir, "arousal-raw")
+    private val rawWatchFile: File = File(rawWatchDir, "file-1.csv.gz")
+    private val orphanRawFile: File = File(rawWatchDir, "orphan.csv.gz")
+
     @Before
     fun inject() {
         hiltRule.inject()
@@ -127,6 +139,9 @@ internal class SettingsFlowTest {
         }
 
         assertEquals(emptyMap<String, Int>(), tableCounts().filterValues { it > 0 })
+        assertFalse("raw watch file left on disk", rawWatchFile.exists())
+        assertFalse("orphan raw watch file left on disk", orphanRawFile.exists())
+        assertEquals(emptyList<String>(), rawWatchDir.list().orEmpty().toList())
         runBlocking {
             assertEquals(SessionState.SignedOut, sessionRepository.state.first())
             assertNull(sessionStore.session.first())
@@ -231,6 +246,37 @@ internal class SettingsFlowTest {
             prepareSimulatedDetection(sensorRepository, settingsRepository, configRepository, clock)
             simulator.play(SensorScenario.CALM_DAY, SimulationPace.ACCELERATED)
             workManager.awaitDetectionIdle()
+            // Arousal field test rows, written straight to the DAOs so the tables are filled whatever the flag: a survey
+            // row, a battery reading, and a raw watch file on disk with its index row plus one orphan without a row.
+            database.surveyResponseDao().insertIfAbsent(
+                SurveyResponseEntity(
+                    id = "random-$today-0",
+                    trigger = SurveyTrigger.RANDOM,
+                    momentId = null,
+                    scheduledAt = clock.instant(),
+                    promptedAt = clock.instant(),
+                    answeredAt = null,
+                    updatedAt = null,
+                    arousal = null,
+                    valence = null,
+                ),
+            )
+            database.phoneBatterySampleDao().insert(
+                PhoneBatterySampleEntity(ts = clock.instant(), level = 80, charging = false),
+            )
+            rawWatchDir.mkdirs()
+            rawWatchFile.writeText("raw")
+            orphanRawFile.writeText("raw")
+            database.rawWatchFileDao().insert(
+                RawWatchFileEntity(
+                    fileId = "file-1",
+                    windowStart = clock.instant(),
+                    receivedAt = clock.instant(),
+                    sourceNode = "node-1",
+                    bytes = rawWatchFile.length(),
+                    path = rawWatchFile.absolutePath,
+                ),
+            )
         }
 
     /** Row count of every app table (Room's own bookkeeping tables excluded). */

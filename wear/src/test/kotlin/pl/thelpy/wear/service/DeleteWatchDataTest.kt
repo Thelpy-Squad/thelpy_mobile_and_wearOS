@@ -1,6 +1,7 @@
 package pl.thelpy.wear.service
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -23,10 +24,15 @@ import pl.thelpy.wear.link.PhoneLink
 import pl.thelpy.wear.link.SendIntervalSource
 import pl.thelpy.wear.outbox.OutboxStatus
 import pl.thelpy.wear.outbox.OutboxTestRule
+import pl.thelpy.wear.outbox.RawDirectory
 import pl.thelpy.wear.outbox.batchEndingAt
+import pl.thelpy.wear.outbox.rawFileIn
+import pl.thelpy.wear.raw.BatteryLevelSource
+import pl.thelpy.wear.raw.RawRecorder
 import pl.thelpy.wear.sensing.HrReading
 import pl.thelpy.wear.ui.InMemoryPreferences
 import java.time.Duration
+import java.util.UUID
 
 /**
  * W-012 acceptance: "Usuń dane z zegarka" empties the outbox (batches, marks, dropped counters) and also deletes the
@@ -43,10 +49,21 @@ internal class DeleteWatchDataTest {
     private val deviceIds = DataStoreDeviceIdStore(preferences, ids)
     private val lastSent = LastSentStore(preferences)
     private val sender = FakeMessageSender()
+    private val rawRecorder by lazy {
+        RawRecorder(
+            clock,
+            BatteryLevelSource { null },
+            db.rawOutbox,
+            RawDirectory(db.rawFolder),
+            ids,
+            Dispatchers.Unconfined,
+        )
+    }
 
     private fun TestScope.link() =
         PhoneLink(
             db.outbox,
+            db.rawOutbox,
             sender,
             clock,
             SendIntervalSource { Duration.ofMinutes(5) },
@@ -75,7 +92,7 @@ internal class DeleteWatchDataTest {
                 outbox.observeStatus().first(),
             )
 
-            DefaultDeleteWatchData(builder, link, deviceIds)()
+            DefaultDeleteWatchData(builder, rawRecorder, link, deviceIds)()
 
             assertEquals(emptyList<Any>(), outbox.pendingBatches())
             assertEquals(emptyList<Any>(), outbox.pendingMarks())
@@ -89,13 +106,38 @@ internal class DeleteWatchDataTest {
         }
 
     @Test
+    fun deleteAllRemovesTheRawFilesAndTheOpenRawMinute() =
+        runTest {
+            val link = link()
+            val builder = BatchBuilder(clock, deviceIds, ids)
+            val finished = rawFileIn(db.rawFolder, UUID(0, 7), clock.instant())
+            db.rawOutbox.store { finished }
+            rawRecorder.add(HrReading(clock.instant(), ibiMs = listOf(812), ibiStatus = listOf(0)))
+
+            DefaultDeleteWatchData(builder, rawRecorder, link, deviceIds)()
+
+            assertEquals(emptyList<String>(), db.rawOutbox.pending().map { it.fileId })
+            assertFalse(finished.file.exists())
+            assertEquals(
+                emptyList<String>(),
+                db.rawFolder
+                    .listFiles()
+                    ?.map { it.name }
+                    .orEmpty(),
+            )
+            // Nothing of the deleted minute is stored when the collection stops afterwards.
+            rawRecorder.closeNow()
+            assertEquals(emptyList<String>(), db.rawOutbox.pending().map { it.fileId })
+        }
+
+    @Test
     fun collectionGoesOnAfterwardsWithOnlyNewSamplesAndANewDeviceId() =
         runTest {
             val builder = BatchBuilder(clock, deviceIds, ids)
             builder.add(HrReading(clock.instant(), ibiMs = listOf(812), ibiStatus = listOf(0)))
             val oldDeviceId = deviceIds.deviceId()
 
-            DefaultDeleteWatchData(builder, link(), deviceIds)()
+            DefaultDeleteWatchData(builder, rawRecorder, link(), deviceIds)()
             clock.advanceBy(Duration.ofSeconds(10))
             builder.add(HrReading(clock.instant(), ibiMs = listOf(790), ibiStatus = listOf(0)))
             val batch = checkNotNull(builder.closeNow())
@@ -109,7 +151,7 @@ internal class DeleteWatchDataTest {
     fun aWindowClosedJustBeforeTheDeleteIsNotStoredAfterIt() =
         runTest {
             val builder = BatchBuilder(clock, deviceIds, ids)
-            val delete = DefaultDeleteWatchData(builder, link(), deviceIds)
+            val delete = DefaultDeleteWatchData(builder, rawRecorder, link(), deviceIds)
             builder.add(HrReading(clock.instant(), ibiMs = listOf(812), ibiStatus = listOf(0)))
             val oldDeviceId = deviceIds.deviceId()
             clock.advanceBy(Duration.ofSeconds(60))
@@ -133,7 +175,7 @@ internal class DeleteWatchDataTest {
     fun theOpenWindowStoredOnStopDuringADeleteIsDroppedButLaterWindowsAreKept() =
         runTest {
             val builder = BatchBuilder(clock, deviceIds, ids)
-            val delete = DefaultDeleteWatchData(builder, link(), deviceIds)
+            val delete = DefaultDeleteWatchData(builder, rawRecorder, link(), deviceIds)
             builder.add(HrReading(clock.instant(), ibiMs = listOf(812), ibiStatus = listOf(0)))
 
             // Stop and delete together: the stop's early close races with the delete and loses.

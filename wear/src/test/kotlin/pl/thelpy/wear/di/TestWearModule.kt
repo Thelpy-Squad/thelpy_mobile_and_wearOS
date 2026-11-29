@@ -13,10 +13,12 @@ import dagger.hilt.testing.TestInstallIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import pl.thelpy.core.common.ArousalTestEnabled
 import pl.thelpy.core.testing.jvm.TestClock
 import pl.thelpy.wear.batch.UuidGenerator
 import pl.thelpy.wear.outbox.OutboxDao
 import pl.thelpy.wear.outbox.OutboxDatabase
+import pl.thelpy.wear.outbox.RawDirectory
 import java.io.File
 import java.time.Clock
 import java.util.UUID
@@ -36,6 +38,11 @@ internal object TestWearModule {
     @Provides
     fun uuidGenerator(): UuidGenerator = UuidGenerator(UUID::randomUUID)
 
+    /** The arousal test's Android sensors need real hardware: off in the Hilt tests (WearModule binds it per build). */
+    @Provides
+    @ArousalTestEnabled
+    fun arousalTest(): Boolean = false
+
     @Provides
     @Singleton
     fun settings(
@@ -54,4 +61,11 @@ internal object TestWearModule {
 
     @Provides
     fun outboxDao(database: OutboxDatabase): OutboxDao = database.outboxDao()
+
+    /** Arousal test: the raw folder of the Hilt tests (the flag is off there, so nothing is written). */
+    @Provides
+    @Singleton
+    fun rawDirectory(
+        @ApplicationContext context: Context,
+    ): RawDirectory = RawDirectory(File(context.noBackupFilesDir, "raw-outbox-test"))
 }

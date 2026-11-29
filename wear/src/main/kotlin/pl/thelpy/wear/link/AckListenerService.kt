@@ -6,6 +6,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.runBlocking
 import pl.thelpy.core.model.WatchPaths
 import pl.thelpy.wear.outbox.BatchOutbox
+import pl.thelpy.wear.outbox.RawOutbox
 import javax.inject.Inject
 
 /**
@@ -23,18 +24,30 @@ internal class AckListenerService : WearableListenerService() {
     }
 }
 
-/** An ack on [WatchPaths.ACK] deletes exactly the acked batch; anything else is ignored. */
+/**
+ * An ack on [WatchPaths.ACK] deletes exactly the acked batch; an ack on [WatchPaths.ACK_RAW] deletes exactly the acked
+ * raw file (arousal test). Anything else is ignored.
+ */
 internal class AckHandler
     @Inject
     constructor(
         private val outbox: BatchOutbox,
+        private val rawOutbox: RawOutbox,
     ) {
-        /** `true` when [payload] acked a pending batch (now deleted). */
+        /** `true` when [payload] acked a pending batch or raw file (now deleted). */
         suspend fun onMessage(
             path: String,
             payload: ByteArray,
-        ): Boolean {
-            val ack = (if (path == WatchPaths.ACK) WireMessages.decodeAck(payload) else null) ?: return false
-            return outbox.acknowledge(ack.batchId)
-        }
+        ): Boolean =
+            when (path) {
+                WatchPaths.ACK -> acknowledgeBatch(payload)
+                WatchPaths.ACK_RAW -> acknowledgeRawFile(payload)
+                else -> false
+            }
+
+        private suspend fun acknowledgeBatch(payload: ByteArray): Boolean =
+            WireMessages.decodeAck(payload)?.let { outbox.acknowledge(it.batchId) } == true
+
+        private suspend fun acknowledgeRawFile(payload: ByteArray): Boolean =
+            WireMessages.decodeRawAck(payload)?.let { rawOutbox.acknowledge(it.fileId) } == true
     }

@@ -48,11 +48,11 @@ internal class ManagedTrackersTest {
 
             assertEquals(listOf(TrackerKind.HEART_RATE, TrackerKind.ACCELEROMETER), backend.starts)
             assertEquals(
-                mapOf(
-                    TrackerKind.HEART_RATE to TrackerHealth.Running,
-                    TrackerKind.EDA to TrackerHealth.Unsupported,
-                    TrackerKind.ACCELEROMETER to TrackerHealth.Running,
-                ),
+                allTrackers(TrackerHealth.Unsupported) +
+                    mapOf(
+                        TrackerKind.HEART_RATE to TrackerHealth.Running,
+                        TrackerKind.ACCELEROMETER to TrackerHealth.Running,
+                    ),
                 trackers.health.value,
             )
 
@@ -79,6 +79,8 @@ internal class ManagedTrackersTest {
     @Test
     fun aQuietTrackerIsRestartedAfterTwoMinutesThenReportedAfterThreeRestarts() =
         runTest {
+            // Only the three original trackers: the others would be quiet too and restarted as well.
+            backend.supported = setOf(TrackerKind.HEART_RATE, TrackerKind.EDA, TrackerKind.ACCELEROMETER)
             collect()
 
             // Heart rate and EDA keep delivering; the accelerometer goes quiet from the start.
@@ -122,6 +124,22 @@ internal class ManagedTrackersTest {
 
             assertEquals(TrackerHealth.Failed(TrackerProblem.DEVELOPER_MODE), trackers.health.value[TrackerKind.EDA])
             assertEquals(1, backend.starts.count { it == TrackerKind.EDA })
+        }
+
+    @Test
+    fun anUnwatchedTrackerIsNotRestartedForBeingQuietButAWatchedOneIs() =
+        runTest {
+            val quiet = ManagedTrackers(backend, clock, EmptyCoroutineContext, unwatched = setOf(TrackerKind.LIGHT))
+            backend.supported = setOf(TrackerKind.LIGHT, TrackerKind.EDA)
+            backgroundScope.launch { quiet.readings().toList(received) }
+            runCurrent()
+
+            // Nothing arrives for two minutes: the watched EDA is restarted at the two-minute timeout, LIGHT is not.
+            repeat(4) { pass(Duration.ofSeconds(30)) }
+
+            assertEquals(1, backend.starts.count { it == TrackerKind.LIGHT })
+            assertEquals(TrackerHealth.Running, quiet.health.value[TrackerKind.LIGHT])
+            assertEquals(2, backend.starts.count { it == TrackerKind.EDA })
         }
 
     @Test

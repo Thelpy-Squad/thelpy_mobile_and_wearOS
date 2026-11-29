@@ -18,17 +18,20 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import pl.thelpy.core.model.AppSettings
 import pl.thelpy.core.model.Consents
+import pl.thelpy.core.model.MomentPromptSettings
 import pl.thelpy.core.model.Rating
 import pl.thelpy.core.model.TaskCompletion
 import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.core.notifications.ReminderAlarm
 import pl.thelpy.core.notifications.ThelpyNotifier
+import pl.thelpy.core.testing.fakes.repository.FakeArousalTestRepository
 import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeRatingRepository
 import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
 import pl.thelpy.core.testing.fakes.repository.FakeTaskRepository
 import pl.thelpy.core.testing.fakes.repository.TestData
 import pl.thelpy.core.testing.jvm.TestClock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -49,8 +52,48 @@ class RemindersTest {
     private val alarms = shadowOf(app.getSystemService(AlarmManager::class.java))
     private val notifications = shadowOf(app.getSystemService(NotificationManager::class.java))
     private val dispatcher = UnconfinedTestDispatcher()
+    private val arousal = FakeArousalTestRepository(enabled = false)
     private val reminders =
-        DefaultReminders(settings, config, tasks, ratings, notifier, alarm, clock, dispatcher)
+        DefaultReminders(
+            settings,
+            config,
+            tasks,
+            ratings,
+            arousal,
+            InstallDateSource {
+                null
+            },
+            notifier,
+            alarm,
+            clock,
+            dispatcher,
+        )
+
+    /** Arousal test on, installed 30 days before [monday] (three prompts a day). */
+    private val install = monday.minusDays(30)
+    private val planned =
+        RandomSurveyPlanner.plan(
+            monday,
+            install,
+            MomentPromptSettings.resolve(AppSettings(), TestData.config.momentDefaults),
+            RandomSurveyPlanner.SEED,
+        )
+
+    private fun remindersWithArousalTest(prompts: FakeArousalTestRepository): DefaultReminders =
+        DefaultReminders(
+            settings,
+            config,
+            tasks,
+            ratings,
+            prompts,
+            InstallDateSource {
+                install
+            },
+            notifier,
+            alarm,
+            clock,
+            dispatcher,
+        )
 
     @Before
     fun grantPermission() {
@@ -90,6 +133,63 @@ class RemindersTest {
             // The rating reminder is not repeated; the task reminder is added.
             assertEquals(2, notifications.allNotifications.size)
             assertTrue(breathing.title in shownTitles())
+        }
+
+    @Test
+    fun arousalTest_alarmShowsTheDueSurvey_andRecordsItsPrompt() =
+        runTest(dispatcher) {
+            val prompts = FakeArousalTestRepository()
+            val first = planned.first()
+            clock.setTo(first.at.plusSeconds(60))
+            remindersWithArousalTest(prompts).onAlarm()
+            assertEquals(listOf(first.id), prompts.randomPrompts)
+            assertEquals(listOf("Zaznacz pobudzenie i nastrój. To zajmie kilka sekund."), shownTitles())
+        }
+
+    @Test
+    fun arousalTest_aSurveyMoreThanAnHourLateIsSkipped() =
+        runTest(dispatcher) {
+            val prompts = FakeArousalTestRepository()
+            clock.setTo(planned.first().at.plus(Duration.ofHours(2)))
+            remindersWithArousalTest(prompts).onAlarm()
+            assertTrue(planned.first().id !in prompts.randomPrompts)
+        }
+
+    /**
+     * Two prompts of one day less than 55 minutes apart, so a late alarm finds both due (the planner keeps 45 minutes
+     * between them). The first such day is found by search, so the test does not depend on one particular date.
+     */
+    private fun closeSurveyPair(): Pair<PlannedSurvey, PlannedSurvey> {
+        val quiet = MomentPromptSettings.resolve(AppSettings(), TestData.config.momentDefaults)
+        return (0L..365L)
+            .asSequence()
+            .flatMap { offset ->
+                RandomSurveyPlanner
+                    .plan(install.plusDays(offset), install, quiet, RandomSurveyPlanner.SEED)
+                    .zipWithNext()
+            }.first { (a, b) -> Duration.between(a.at, b.at) < Duration.ofMinutes(55) }
+    }
+
+    @Test
+    fun arousalTest_twoSurveysDueAtOneAlarm_onlyTheLaterIsPromptedAndShown() =
+        runTest(dispatcher) {
+            val prompts = FakeArousalTestRepository()
+            val (earlier, later) = closeSurveyPair()
+            clock.setTo(later.at.plusSeconds(60))
+            remindersWithArousalTest(prompts).onAlarm()
+            // One survey notification has one id: the earlier prompt was never shown, so it gets no row.
+            assertEquals(listOf(later.id), prompts.randomPrompts)
+            assertNull(prompts.responses.value[earlier.id])
+            assertEquals(1, shownTitles().count { it.startsWith("Zaznacz") })
+        }
+
+    @Test
+    fun arousalTestOff_noSurveyIsShown() =
+        runTest(dispatcher) {
+            clock.setTo(planned.first().at.plusSeconds(60))
+            reminders.onAlarm()
+            assertTrue(arousal.randomPrompts.isEmpty())
+            assertTrue(shownTitles().none { it.startsWith("Zaznacz") })
         }
 
     @Test

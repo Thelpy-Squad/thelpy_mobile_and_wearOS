@@ -14,6 +14,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import pl.thelpy.core.testing.fakes.repository.FakeArousalTestRepository
 
 @RunWith(RobolectricTestRunner::class)
 class WorkSchedulerTest {
@@ -28,10 +29,21 @@ class WorkSchedulerTest {
             Configuration.Builder().setExecutor(SynchronousExecutor()).build(),
         )
         workManager = WorkManager.getInstance(context)
-        scheduler = WorkManagerScheduler(workManager)
+        scheduler = WorkManagerScheduler(workManager, FakeArousalTestRepository(enabled = false))
     }
 
     private fun unique(name: String): List<WorkInfo> = workManager.getWorkInfosForUniqueWork(name).get()
+
+    @Test
+    fun arousalTest_batteryLogEvery15MinutesOnlyWhenOn() {
+        scheduler.scheduleOnAppStart()
+        assertTrue(unique(WorkNames.BATTERY_LOG_PERIODIC).isEmpty())
+
+        WorkManagerScheduler(workManager, FakeArousalTestRepository(enabled = true)).scheduleOnAppStart()
+        val battery = unique(WorkNames.BATTERY_LOG_PERIODIC).single()
+        assertEquals(15 * 60 * 1000L, battery.periodicityInfo?.repeatIntervalMillis)
+        assertTrue(battery.tags.contains(WorkNames.TAG))
+    }
 
     @Test
     fun appStartSchedulesPeriodicAndImmediateWork() {

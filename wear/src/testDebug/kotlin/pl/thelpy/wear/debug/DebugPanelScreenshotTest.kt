@@ -44,6 +44,9 @@ internal abstract class DebugPanelScreenshots {
 
     private val panel: DebugItems = { info, onSet -> debugPanelItems(info, onSet) }
 
+    /** The interval label: after the header, one line per tracker and the two dropped counters. */
+    private val intervalLabelIndex = DEBUG_HEADER + 1 + TrackerKind.entries.size + 2
+
     @Test
     fun theRates() {
         captureWear("status_debug_rates") {
@@ -62,7 +65,7 @@ internal abstract class DebugPanelScreenshots {
             StatusScreen(
                 state = state,
                 onEvent = {},
-                listState = rememberScalingLazyListState(initialCenterItemIndex = DEBUG_HEADER + 6),
+                listState = rememberScalingLazyListState(initialCenterItemIndex = intervalLabelIndex),
                 debugItems = panel,
             )
         }

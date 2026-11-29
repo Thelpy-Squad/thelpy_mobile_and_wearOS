@@ -6,6 +6,7 @@ import pl.thelpy.wear.batch.BatchBuilder
 import pl.thelpy.wear.batch.FixedDeviceId
 import pl.thelpy.wear.batch.SequentialIds
 import pl.thelpy.wear.outbox.BatchOutbox
+import pl.thelpy.wear.outbox.RawOutbox
 import pl.thelpy.wear.sensing.HrReading
 import pl.thelpy.wear.ui.InMemoryPreferences
 import java.time.Duration
@@ -20,6 +21,7 @@ import java.time.Instant
 internal class WatchHarness(
     val clock: TestClock,
     val outbox: BatchOutbox,
+    val rawOutbox: RawOutbox,
     scope: CoroutineScope,
     interval: SendIntervalSource = SendIntervalSource { Duration.ofMinutes(5) },
 ) {
@@ -27,8 +29,8 @@ internal class WatchHarness(
     val ids = SequentialIds()
     val builder = BatchBuilder(clock, FixedDeviceId("a7e3f1c2-58d4-4b9e-8f26-0d1c3e5b7a90"), ids)
     val lastSent = LastSentStore(InMemoryPreferences())
-    val link = PhoneLink(outbox, sender, clock, interval, ids, lastSent, scope)
-    val acks = AckHandler(outbox)
+    val link = PhoneLink(outbox, rawOutbox, sender, clock, interval, ids, lastSent, scope)
+    val acks = AckHandler(outbox, rawOutbox)
 
     /** Flush results of the checks made after closed batches, in order. */
     val results = mutableListOf<FlushResult>()

@@ -68,6 +68,12 @@ androidComponents {
             baseUrl.map { BuildConfigField("String", "\"$it\"", "Backend base URL (SPEC §2.2)") },
         )
 
+        // Arousal field test (branch feat/arousal-test): debug builds only. Release and releaseCheck keep it off.
+        variant.buildConfigFields?.put(
+            "AROUSAL_TEST",
+            BuildConfigField("boolean", (variant.buildType == "debug").toString(), "Arousal field test (debug only)"),
+        )
+
         // T-070: e.g. `checkRemoteReleaseSqlCipherLibs` (builds the APK; remoteRelease needs -Pthelpy.baseUrl).
         val variantName = variant.name.replaceFirstChar(Char::uppercase)
         tasks.register<CheckApkNativeLibraryTask>("check${variantName}SqlCipherLibs") {

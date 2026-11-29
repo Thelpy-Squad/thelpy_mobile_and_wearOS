@@ -7,6 +7,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,11 +20,14 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import pl.thelpy.app.R
 import pl.thelpy.core.common.WARSAW_ZONE
+import pl.thelpy.core.data.repository.ArousalTestRepository
 import pl.thelpy.core.data.repository.BaselineShortcut
 import pl.thelpy.core.data.repository.MomentRepository
 import pl.thelpy.core.data.repository.NotesRepository
 import pl.thelpy.core.data.repository.RatingRepository
 import pl.thelpy.core.data.repository.SessionRepository
+import pl.thelpy.core.database.ThelpyDatabase
+import pl.thelpy.core.database.model.RawWatchFileEntity
 import pl.thelpy.core.model.Feelings
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.MomentStatus
@@ -70,6 +74,10 @@ internal class DebugMenuViewModelTest {
 
     @Inject lateinit var baselineShortcut: BaselineShortcut
 
+    @Inject lateinit var arousalTest: ArousalTestRepository
+
+    @Inject lateinit var database: ThelpyDatabase
+
     private val viewModel by lazy {
         DebugMenuViewModel(
             apiControls,
@@ -79,6 +87,7 @@ internal class DebugMenuViewModelTest {
             momentRepository,
             sessionRepository,
             baselineShortcut,
+            arousalTest,
         )
     }
 
@@ -93,6 +102,19 @@ internal class DebugMenuViewModelTest {
 
     private suspend fun content(): DebugMenuUiState.Content =
         viewModel.uiState.filterIsInstance<DebugMenuUiState.Content>().first()
+
+    /** The menu once its pending confirmation is [expected] (`null`: nothing pending). */
+    private suspend fun contentWithConfirmation(expected: DebugConfirmation?): DebugMenuUiState.Content =
+        viewModel.uiState
+            .filterIsInstance<DebugMenuUiState.Content>()
+            .first { it.confirmation == expected }
+
+    /** The "Dane z zegarka" section once [ready] holds for it (the first one is the loading section). */
+    private suspend fun watchFiles(ready: (DebugWatchFilesSection) -> Boolean): DebugWatchFilesSection =
+        viewModel.uiState
+            .filterIsInstance<DebugMenuUiState.Content>()
+            .mapNotNull { it.watchFiles }
+            .first { ready(it) }
 
     @Test
     fun theAppClockIsTheDebugClock() {
@@ -118,8 +140,10 @@ internal class DebugMenuViewModelTest {
             val api = content().api ?: return@runTest // remote: nothing to switch
 
             viewModel.onEvent(DebugMenuEvent.SelectScenario("session-day"))
+            viewModel.onEvent(DebugMenuEvent.ConfirmPending)
             viewModel.onEvent(DebugMenuEvent.SelectLatency(1_500L))
             viewModel.onEvent(DebugMenuEvent.SelectForcedError(ForcedError.OFFLINE))
+            viewModel.onEvent(DebugMenuEvent.ConfirmPending)
 
             assertEquals("default", api.scenario)
             assertEquals(DebugApiSettings("session-day", 1_500L, ForcedError.OFFLINE), apiControls.settings.value)
@@ -134,10 +158,12 @@ internal class DebugMenuViewModelTest {
     fun clockShiftsJumpToSessionDayAndReset() =
         runTest {
             viewModel.onEvent(DebugMenuEvent.ShiftClock(Duration.ofDays(1)))
+            viewModel.onEvent(DebugMenuEvent.ConfirmPending)
             assertEquals(LocalDate.of(2026, 3, 6), appClock.instant().atZone(WARSAW_ZONE).toLocalDate())
 
             // Friday → next Thursday 16:30.
             viewModel.onEvent(DebugMenuEvent.ClockToSessionDay)
+            viewModel.onEvent(DebugMenuEvent.ConfirmPending)
             val sessionDay = appClock.instant().atZone(WARSAW_ZONE)
             assertEquals(DayOfWeek.THURSDAY, sessionDay.dayOfWeek)
             assertEquals(LocalDate.of(2026, 3, 12), sessionDay.toLocalDate())
@@ -149,10 +175,42 @@ internal class DebugMenuViewModelTest {
         }
 
     @Test
+    fun watchFilesSectionFollowsTheStoredFiles() =
+        runTest {
+            // Debug builds have the arousal test on (AppModule: BuildConfig.AROUSAL_TEST), so the section is there.
+            assertTrue(arousalTest.enabled)
+            val empty = watchFiles { it.totals != null }
+            assertEquals(0, empty.totals?.count)
+            assertTrue(empty.deliveries.isEmpty())
+            assertEquals(LocalDate.of(2026, 3, 5), empty.today)
+
+            database.rawWatchFileDao().insert(
+                RawWatchFileEntity("watch-1", thursdayNoon, thursdayNoon, "node", 2_048L, "/no/watch-1"),
+            )
+            val stored = watchFiles { it.totals?.count == 1 }
+            assertEquals(2_048L, stored.totals?.bytes)
+            assertEquals(thursdayNoon, stored.totals?.lastReceivedAt)
+            val delivery = WatchDelivery(thursdayNoon, 1, thursdayNoon, thursdayNoon, 2_048L)
+            assertEquals(delivery, stored.deliveries.single())
+        }
+
+    @Test
+    fun watchFilesDatesFollowTheDebugClock() =
+        runTest {
+            assertEquals(LocalDate.of(2026, 3, 5), watchFiles { it.totals != null }.today)
+
+            viewModel.onEvent(DebugMenuEvent.ShiftClock(Duration.ofDays(1)))
+            viewModel.onEvent(DebugMenuEvent.ConfirmPending)
+
+            assertEquals(LocalDate.of(2026, 3, 6), watchFiles { it.today == LocalDate.of(2026, 3, 6) }.today)
+        }
+
+    @Test
     fun simulateMomentAddsAWatchMomentNow() =
         runTest {
             viewModel.effect.test(timeout = EFFECT_TIMEOUT) {
                 viewModel.onEvent(DebugMenuEvent.SimulateMoment)
+                viewModel.onEvent(DebugMenuEvent.ConfirmPending)
                 assertEquals(DebugMenuEffect.Message(R.string.debug_menu_moment_added), awaitItem())
             }
 
@@ -168,6 +226,7 @@ internal class DebugMenuViewModelTest {
             // D-084: the success path is covered in :core:data (BaselineShortcutTest).
             viewModel.effect.test(timeout = EFFECT_TIMEOUT) {
                 viewModel.onEvent(DebugMenuEvent.BaselineFromRecentData)
+                viewModel.onEvent(DebugMenuEvent.ConfirmPending)
                 assertEquals(DebugMenuEffect.Message(R.string.debug_menu_baseline_not_enough), awaitItem())
             }
         }
@@ -177,8 +236,10 @@ internal class DebugMenuViewModelTest {
         runTest {
             viewModel.effect.test(timeout = EFFECT_TIMEOUT) {
                 viewModel.onEvent(DebugMenuEvent.SeedSampleData)
+                viewModel.onEvent(DebugMenuEvent.ConfirmPending)
                 assertEquals(DebugMenuEffect.Message(R.string.debug_menu_seeded), awaitItem())
                 viewModel.onEvent(DebugMenuEvent.SeedSampleData)
+                viewModel.onEvent(DebugMenuEvent.ConfirmPending)
                 awaitItem()
             }
 
@@ -223,10 +284,137 @@ internal class DebugMenuViewModelTest {
 
             viewModel.effect.test(timeout = EFFECT_TIMEOUT) {
                 viewModel.onEvent(DebugMenuEvent.ClearData)
+                viewModel.onEvent(DebugMenuEvent.ConfirmPending)
                 assertEquals(DebugMenuEffect.Message(R.string.debug_menu_cleared), awaitItem())
             }
             assertEquals(emptyList<Any>(), momentRepository.moments.first())
             assertNull(notesRepository.activeNote.first())
+        }
+
+    @Test
+    fun guardedActionsWaitForConfirmation() =
+        runTest {
+            val offset = debugClock.offset.value
+            val guarded =
+                listOf(
+                    DebugMenuEvent.ClearData to DebugConfirmation.ClearData,
+                    DebugMenuEvent.SimulateMoment to DebugConfirmation.SimulateMoment,
+                    DebugMenuEvent.SeedSampleData to DebugConfirmation.SeedSampleData,
+                    DebugMenuEvent.BaselineFromRecentData to DebugConfirmation.BaselineFromRecentData,
+                    DebugMenuEvent.ShiftClock(Duration.ofDays(1)) to DebugConfirmation.ShiftClock(Duration.ofDays(1)),
+                    DebugMenuEvent.ClockToSessionDay to DebugConfirmation.ClockToSessionDay,
+                )
+            viewModel.effect.test(timeout = EFFECT_TIMEOUT) {
+                guarded.forEach { (request, expected) ->
+                    viewModel.onEvent(request)
+                    assertEquals(expected, contentWithConfirmation(expected).confirmation)
+                    viewModel.onEvent(DebugMenuEvent.DismissPending)
+                    contentWithConfirmation(null)
+                }
+                expectNoEvents()
+            }
+            assertEquals(offset, debugClock.offset.value)
+            assertTrue(momentRepository.moments.first().isEmpty())
+        }
+
+    @Test
+    fun cancelDoesNothing() =
+        runTest {
+            val offset = debugClock.offset.value
+            viewModel.effect.test(timeout = EFFECT_TIMEOUT) {
+                viewModel.onEvent(DebugMenuEvent.SimulateMoment)
+                contentWithConfirmation(DebugConfirmation.SimulateMoment)
+                viewModel.onEvent(DebugMenuEvent.DismissPending)
+                contentWithConfirmation(null)
+
+                viewModel.onEvent(DebugMenuEvent.ShiftClock(Duration.ofHours(1)))
+                contentWithConfirmation(DebugConfirmation.ShiftClock(Duration.ofHours(1)))
+                viewModel.onEvent(DebugMenuEvent.DismissPending)
+                contentWithConfirmation(null)
+                expectNoEvents()
+            }
+            assertTrue(momentRepository.moments.first().isEmpty())
+            assertEquals(offset, debugClock.offset.value)
+        }
+
+    @Test
+    fun cancelClearDataKeepsTheData() =
+        runTest {
+            viewModel.effect.test(timeout = EFFECT_TIMEOUT) {
+                viewModel.onEvent(DebugMenuEvent.SimulateMoment)
+                viewModel.onEvent(DebugMenuEvent.ConfirmPending)
+                assertEquals(DebugMenuEffect.Message(R.string.debug_menu_moment_added), awaitItem())
+
+                viewModel.onEvent(DebugMenuEvent.ClearData)
+                contentWithConfirmation(DebugConfirmation.ClearData)
+                viewModel.onEvent(DebugMenuEvent.DismissPending)
+                contentWithConfirmation(null)
+                expectNoEvents()
+            }
+            assertEquals(1, momentRepository.moments.first().size)
+        }
+
+    @Test
+    fun confirmRunsTheAction() =
+        runTest {
+            val offset = debugClock.offset.value
+            viewModel.effect.test(timeout = EFFECT_TIMEOUT) {
+                viewModel.onEvent(DebugMenuEvent.ClearData)
+                viewModel.onEvent(DebugMenuEvent.ConfirmPending)
+                assertEquals(DebugMenuEffect.Message(R.string.debug_menu_cleared), awaitItem())
+            }
+
+            viewModel.onEvent(DebugMenuEvent.ShiftClock(Duration.ofHours(1)))
+            viewModel.onEvent(DebugMenuEvent.ConfirmPending)
+            assertEquals(offset.plus(Duration.ofHours(1)), debugClock.offset.value)
+            contentWithConfirmation(null)
+        }
+
+    @Test
+    fun safeChoicesNeedNoConfirmation() =
+        runTest {
+            viewModel.onEvent(DebugMenuEvent.ShiftClock(Duration.ofDays(1)))
+            viewModel.onEvent(DebugMenuEvent.ConfirmPending)
+            viewModel.onEvent(DebugMenuEvent.ResetClock)
+            assertEquals(Duration.ZERO, debugClock.offset.value)
+            contentWithConfirmation(null)
+
+            if (!apiControls.available) return@runTest // remote: nothing to switch
+
+            viewModel.onEvent(DebugMenuEvent.SelectForcedError(ForcedError.OFFLINE))
+            contentWithConfirmation(DebugConfirmation.SelectForcedError(ForcedError.OFFLINE))
+            assertEquals(ForcedError.NONE, apiControls.settings.value.forcedError)
+            viewModel.onEvent(DebugMenuEvent.ConfirmPending)
+            assertEquals(ForcedError.OFFLINE, apiControls.settings.value.forcedError)
+            viewModel.onEvent(DebugMenuEvent.SelectForcedError(ForcedError.NONE))
+            assertEquals(ForcedError.NONE, apiControls.settings.value.forcedError)
+            contentWithConfirmation(null)
+
+            viewModel.onEvent(DebugMenuEvent.SelectScenario("session-day"))
+            contentWithConfirmation(DebugConfirmation.SelectScenario("session-day"))
+            assertEquals("default", apiControls.settings.value.scenario)
+            viewModel.onEvent(DebugMenuEvent.ConfirmPending)
+            assertEquals("session-day", apiControls.settings.value.scenario)
+            viewModel.onEvent(DebugMenuEvent.SelectScenario("default"))
+            assertEquals("default", apiControls.settings.value.scenario)
+            contentWithConfirmation(null)
+
+            viewModel.onEvent(DebugMenuEvent.SelectLatency(1_500L))
+            assertEquals(1_500L, apiControls.settings.value.latencyMs)
+        }
+
+    @Test
+    fun playSensorScenarioWaitsForConfirmation() =
+        runTest {
+            if (!sensorControls.available) return@runTest // remote: the real watch
+            val scenario = sensorControls.scenarios.first()
+
+            viewModel.onEvent(DebugMenuEvent.PlaySensorScenario(scenario))
+            contentWithConfirmation(DebugConfirmation.PlaySensorScenario(scenario))
+            assertFalse(sensorControls.simulation.value is SensorSimulationState.Running)
+
+            viewModel.onEvent(DebugMenuEvent.DismissPending)
+            contentWithConfirmation(null)
         }
 }
 

@@ -25,6 +25,38 @@ public object ThelpyMigrations {
             }
         }
 
+    /**
+     * 2 → 3: the arousal field test tables (debug builds only, but the schema is the same in every build). Empty on
+     * upgrade; the rows are written only when the test is on.
+     */
+    internal val MIGRATION_2_3: Migration =
+        object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `survey_response` (`id` TEXT NOT NULL, `trigger` TEXT NOT NULL, " +
+                        "`moment_id` TEXT, `scheduled_at` INTEGER, `prompted_at` INTEGER, `answered_at` INTEGER, " +
+                        "`updated_at` INTEGER, `arousal` INTEGER, `valence` INTEGER, PRIMARY KEY(`id`))",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_survey_response_moment_id` ON `survey_response` (`moment_id`)",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `phone_battery_sample` (`ts` INTEGER NOT NULL, " +
+                        "`level` INTEGER NOT NULL, `charging` INTEGER NOT NULL, PRIMARY KEY(`ts`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `raw_watch_file` (`file_id` TEXT NOT NULL, " +
+                        "`window_start` INTEGER NOT NULL, `received_at` INTEGER NOT NULL, " +
+                        "`source_node` TEXT NOT NULL, `bytes` INTEGER NOT NULL, `path` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`file_id`))",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_raw_watch_file_window_start` " +
+                        "ON `raw_watch_file` (`window_start`)",
+                )
+            }
+        }
+
     /** Every migration, oldest first. */
-    public val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+    public val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }

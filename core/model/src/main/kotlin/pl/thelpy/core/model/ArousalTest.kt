@@ -1,0 +1,69 @@
+package pl.thelpy.core.model
+
+import java.time.Instant
+
+/*
+ * Arousal field test (branch `feat/arousal-test`, debug builds only). Everything here is local: none of these types
+ * has a remote path. The export format is `uni-ml-project/docs/test-export-format.md`.
+ */
+
+/** Why a survey row exists (`survey_response.trigger`). */
+public enum class SurveyTrigger {
+    /** A random prompt of the day's plan (`random-<date>-<index>`). */
+    RANDOM,
+
+    /** The app's detector asked after a moment (`moment-<id>`, the moment's source is WATCH). */
+    ALERT,
+
+    /** A moment without a prompt: "Oznacz moment" on the watch or phone, or a manual answer (`moment-<id>`). */
+    MANUAL,
+}
+
+/**
+ * One survey row: a prompt (when [promptedAt] is set) and the answer to its two sliders. Both sliders are 0–100 and
+ * empty until the first save; [answeredAt] is the first save, [updatedAt] the last one.
+ */
+public data class SurveyResponse(
+    /** `random-<yyyy-MM-dd>-<index>` or `moment-<moment id>`. */
+    val id: String,
+    val trigger: SurveyTrigger,
+    /** The moment answered (ALERT, MANUAL); `null` for RANDOM. */
+    val momentId: String?,
+    /** RANDOM: the planned time; ALERT and MANUAL: the moment's start. */
+    val scheduledAt: Instant?,
+    /** When the notification was posted; `null` when no notification was shown. */
+    val promptedAt: Instant?,
+    val answeredAt: Instant?,
+    val updatedAt: Instant?,
+    /** Slider "Pobudzenie": 0 = calm, 100 = strongly activated. */
+    val arousal: Int?,
+    /** Slider "Nastrój": 0 = very unpleasant, 100 = very pleasant. */
+    val valence: Int?,
+)
+
+/** A phone battery reading: [level] in percent, [charging] when plugged in or charging. */
+public data class BatterySample(
+    val ts: Instant,
+    val level: Int,
+    val charging: Boolean,
+)
+
+/**
+ * A raw watch file received over the Wear Data Layer and stored under the app's private storage: one watch minute
+ * ([windowStart]), kept until the retention deletes it. [path] is the absolute path of the stored file.
+ */
+public data class RawWatchFile(
+    val fileId: String,
+    val windowStart: Instant,
+    val receivedAt: Instant,
+    val sourceNode: String,
+    val bytes: Long,
+    val path: String,
+)
+
+/** Totals of the raw watch files stored on the phone (debug menu). [lastReceivedAt] is `null` when there are none. */
+public data class RawWatchFileTotals(
+    val count: Int,
+    val bytes: Long,
+    val lastReceivedAt: Instant?,
+)

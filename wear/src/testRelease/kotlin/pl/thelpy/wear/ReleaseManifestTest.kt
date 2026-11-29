@@ -38,6 +38,13 @@ class ReleaseManifestTest {
         assertFalse(requested.toString(), "android.permission.INTERNET" in requested)
     }
 
+    /** The arousal test's wake lock is declared in src/debug only (AndroidSensorBackend). */
+    @Test
+    fun noWakeLockPermission() {
+        val requested = manifest.children("uses-permission").map { it.android("name") }
+        assertFalse(requested.toString(), "android.permission.WAKE_LOCK" in requested)
+    }
+
     @Test
     fun onlyTheLauncherTheAckListenerAndTheTileAreExported() {
         val exported = components.filter { it.isExported() }.map { it.android("name") }

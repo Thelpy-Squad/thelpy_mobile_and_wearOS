@@ -8,6 +8,7 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import pl.thelpy.app.BuildConfig
+import pl.thelpy.core.common.ArousalTestEnabled
 import pl.thelpy.core.common.DefaultDispatcher
 import pl.thelpy.core.common.IoDispatcher
 import pl.thelpy.core.common.WARSAW_ZONE
@@ -60,4 +61,9 @@ internal object AppModule {
     @Provides
     @BaseUrl
     fun baseUrl(): String = BuildConfig.BASE_URL
+
+    /** Arousal field test (branch `feat/arousal-test`): on in debug builds only, off in release (`BuildConfig`). */
+    @Provides
+    @ArousalTestEnabled
+    fun arousalTestEnabled(): Boolean = BuildConfig.AROUSAL_TEST
 }

@@ -1,5 +1,6 @@
 package pl.thelpy.core.data.repository
 
+import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -11,6 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.thelpy.core.data.DataTest
+import pl.thelpy.core.data.battery.PhoneBatteryLog
 import pl.thelpy.core.data.sensing.DetectionRange
 import pl.thelpy.core.data.sensing.DetectionRequester
 import pl.thelpy.core.data.sync.SyncRequester
@@ -28,6 +30,7 @@ import pl.thelpy.core.model.WatchConnection
 import pl.thelpy.core.model.WatchStatus
 import pl.thelpy.core.sensing.SignalPipeline
 import pl.thelpy.core.sensors.SensorDataSource
+import pl.thelpy.core.testing.fakes.repository.FakeArousalTestRepository
 import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
 import java.io.IOException
 import java.time.Duration
@@ -50,6 +53,11 @@ class SensorRepositoryTest : DataTest() {
             moments,
             DetectionRequester { from, until -> detectionRequests += DetectionRange(from, until) },
             settingsRepository,
+            PhoneBatteryLog(
+                ApplicationProvider.getApplicationContext(),
+                FakeArousalTestRepository(enabled = false),
+                io,
+            ),
             clock,
             io,
         )

@@ -17,6 +17,8 @@ import pl.thelpy.core.model.EdaSample
 import pl.thelpy.core.model.IbiSample
 import pl.thelpy.core.model.MotionSample
 import pl.thelpy.core.model.SensorWindow
+import pl.thelpy.core.testing.fakes.repository.FakeArousalTestRepository
+import pl.thelpy.core.testing.fakes.repository.FakeMomentRepository
 import pl.thelpy.core.testing.fakes.repository.FakeSensorRepository
 import pl.thelpy.core.testing.jvm.TestClock
 import java.io.File
@@ -91,8 +93,16 @@ internal class SensorCsvExporterTest {
             assertEquals("ts,variance\n$ts,0.5\n", file("motion"))
         }
 
+    /** The arousal test is off here: the separate CSV files, as before the test. */
     private fun TestScope.exporter() =
-        SensorCsvExporter(context, repository, clock, StandardTestDispatcher(testScheduler))
+        SensorCsvExporter(
+            context,
+            repository,
+            FakeArousalTestRepository(enabled = false),
+            FakeMomentRepository(clock),
+            clock,
+            StandardTestDispatcher(testScheduler),
+        )
 
     private companion object {
         val WINDOW = SensorWindow(Instant.parse("2026-03-02T08:00:00Z"), 37.269, 74.932, 2.008, 0.023, valid = true)

@@ -102,4 +102,23 @@
 
     <!-- P32: therapy ended (T-074) -->
     <string name="moments_therapy_ended">Terapia została zakończona. Twoje dane są tylko do odczytu.</string>
+
+    <!-- Arousal field test: the two sliders (ArousalValenceSliders), the section in P16 and the random survey. -->
+    <string name="arousal_section_title">Jak się teraz czujesz?</string>
+    <string name="arousal_title_arousal">Pobudzenie</string>
+    <string name="arousal_end_arousal_low">Spokój</string>
+    <string name="arousal_end_arousal_high">Silne pobudzenie</string>
+    <string name="arousal_title_valence">Nastrój</string>
+    <string name="arousal_end_valence_low">Bardzo nieprzyjemnie</string>
+    <string name="arousal_end_valence_high">Bardzo przyjemnie</string>
+    <string name="arousal_hint_tap">Dotknij skali, aby zaznaczyć</string>
+    <string name="arousal_not_set">nie zaznaczono</string>
+    <string name="arousal_selected">zaznaczono</string>
+
+    <string name="survey_title">Jak się teraz czujesz?</string>
+    <string name="survey_body">Zaznacz, jak jest w tej chwili. Nie ma złych odpowiedzi.</string>
+    <string name="survey_save">Zapisz</string>
+    <string name="survey_later">Nie teraz</string>
+    <string name="survey_not_found_title">Ta ankieta jest już nieaktualna.</string>
+    <string name="survey_back">Wróć</string>
 </resources>

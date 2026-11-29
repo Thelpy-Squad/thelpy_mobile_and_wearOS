@@ -54,6 +54,7 @@ import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.core.model.Feelings
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.feature.moments.R
+import pl.thelpy.feature.moments.common.ArousalValenceSliders
 import pl.thelpy.feature.moments.common.MomentTension
 import pl.thelpy.feature.moments.common.MomentTensionChart
 import pl.thelpy.feature.moments.common.TensionSeries
@@ -209,6 +210,9 @@ private fun DescribeMomentContent(
                 color = ThelpyTheme.colors.textSecondary,
             )
         }
+        if (state.showSliders) {
+            ArousalSection(state = state, enabled = true, onEvent = onEvent)
+        }
         NoteSection(
             title = stringResource(R.string.moments_describe_what_happened),
             text = state.description,
@@ -273,6 +277,9 @@ private fun ReadOnlyMomentContent(
         if (state.tension != null) {
             MomentTensionChart(tension = state.tension, timeLabel = formatTime(state.time))
         }
+        if (state.showSliders) {
+            ArousalSection(state = state, enabled = false, onEvent = onEvent)
+        }
         ReadOnlySection(
             title = stringResource(R.string.moments_describe_what_happened),
             text = state.description.ifBlank { stringResource(R.string.moments_detail_no_description) },
@@ -292,6 +299,31 @@ private fun ReadOnlyMomentContent(
             onClick = { onEvent(DescribeMomentEvent.Later) },
             variant = ThelpyButtonVariant.Tonal,
             fullWidth = true,
+        )
+    }
+}
+
+/** Arousal field test (P16): "Jak się teraz czujesz?" with the two sliders; disabled once the therapy ended. */
+@Composable
+private fun ArousalSection(
+    state: Content,
+    enabled: Boolean,
+    onEvent: (DescribeMomentEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.s)) {
+        Text(
+            text = stringResource(R.string.arousal_section_title),
+            style = ThelpyTheme.typography.titleSmall,
+            color = ThelpyTheme.colors.textPrimary,
+            modifier = Modifier.semantics { heading() },
+        )
+        ArousalValenceSliders(
+            arousal = state.arousal,
+            valence = state.valence,
+            onArousal = { onEvent(DescribeMomentEvent.ArousalChanged(it)) },
+            onValence = { onEvent(DescribeMomentEvent.ValenceChanged(it)) },
+            enabled = enabled,
         )
     }
 }
@@ -420,6 +452,9 @@ internal object DescribeMomentPreviewData {
 
     /** P32: the therapy ended, the moment is read-only. */
     val readOnly: Content = filled.copy(readOnly = true)
+
+    /** Arousal field test: the sliders are shown, nothing chosen yet. */
+    val withSliders: Content = empty.copy(showSliders = true)
 }
 
 @Preview(name = "light")
@@ -462,6 +497,22 @@ private fun DescribeMomentReadOnlyPreview() {
     ThelpyTheme {
         DescribeMomentScreen(
             state = DescribeMomentPreviewData.readOnly,
+            onEvent = {},
+            onBack = {},
+            onOpenHelp = {},
+            onOpenProfile = {},
+        )
+    }
+}
+
+@Preview(name = "light")
+@Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "font 2x", fontScale = 2f)
+@Composable
+private fun DescribeMomentWithSlidersPreview() {
+    ThelpyTheme {
+        DescribeMomentScreen(
+            state = DescribeMomentPreviewData.withSliders,
             onEvent = {},
             onBack = {},
             onOpenHelp = {},

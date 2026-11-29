@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
+import pl.thelpy.core.data.battery.PhoneBatteryMonitor
 import pl.thelpy.core.data.notifications.Reminders
 import pl.thelpy.core.data.work.WorkScheduler
 import timber.log.Timber
@@ -22,6 +23,9 @@ internal class ThelpyApplication :
     @Inject
     lateinit var reminders: Reminders
 
+    @Inject
+    lateinit var phoneBatteryMonitor: PhoneBatteryMonitor
+
     /** On-demand WorkManager setup with Hilt workers (the default initializer is removed in the manifest). */
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -32,6 +36,8 @@ internal class ThelpyApplication :
         workScheduler.scheduleOnAppStart()
         // Rating and task reminders follow settings, config and tasks while the process lives (T-042).
         reminders.start()
+        // Arousal field test: battery changes are logged while the process lives (nothing when the test is off).
+        phoneBatteryMonitor.start()
     }
 }
 

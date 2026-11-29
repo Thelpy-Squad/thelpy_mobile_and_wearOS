@@ -13,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import pl.thelpy.core.common.SessionCalendar
+import pl.thelpy.core.data.repository.ArousalTestRepository
 import pl.thelpy.core.data.repository.NoteCycleSync
 import pl.thelpy.core.data.repository.TakeToSession
 import pl.thelpy.core.model.Baseline
@@ -23,6 +24,7 @@ import pl.thelpy.core.model.MomentStatus
 import pl.thelpy.core.model.SensorWindow
 import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.core.testing.MainDispatcherRule
+import pl.thelpy.core.testing.fakes.repository.FakeArousalTestRepository
 import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeMomentRepository
 import pl.thelpy.core.testing.fakes.repository.FakeNotesRepository
@@ -49,15 +51,21 @@ class DescribeMomentViewModelTest {
     private val notes = FakeNotesRepository(clock)
     private val config = FakeConfigRepository(TestData.config)
 
-    private fun viewModel(id: String? = toDescribe.id) =
-        DescribeMomentViewModel(
-            savedStateHandle = SavedStateHandle(if (id == null) emptyMap() else mapOf("momentId" to id)),
-            momentRepository = moments,
-            sensorRepository = sensors,
-            configRepository = config,
-            takeToSession = TakeToSession(notes, NoteCycleSync(config, notes, SessionCalendar(clock))),
-            clock = clock,
-        )
+    /** The arousal field test is off unless a test turns it on (the sliders then do not show). */
+    private val arousal: ArousalTestRepository = FakeArousalTestRepository(enabled = false)
+
+    private fun viewModel(
+        id: String? = toDescribe.id,
+        arousalTest: ArousalTestRepository = arousal,
+    ) = DescribeMomentViewModel(
+        savedStateHandle = SavedStateHandle(if (id == null) emptyMap() else mapOf("momentId" to id)),
+        momentRepository = moments,
+        sensorRepository = sensors,
+        configRepository = config,
+        takeToSession = TakeToSession(notes, NoteCycleSync(config, notes, SessionCalendar(clock))),
+        clock = clock,
+        arousalTest = arousalTest,
+    )
 
     private suspend fun noteItems() =
         notes.activeNote
@@ -322,6 +330,85 @@ class DescribeMomentViewModelTest {
                     ),
                 )
                 assertEquals(DescribeMomentViewModel.DESCRIPTION_LIMIT, (awaitItem() as Content).description.length)
+            }
+        }
+
+    @Test
+    fun withTheTestOff_theSlidersAreHidden_andTheOldRuleApplies() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val viewModel = viewModel()
+            viewModel.uiState.test {
+                val content = awaitState() as Content
+                assertFalse(content.showSliders)
+                assertFalse(content.canSave)
+                viewModel.onEvent(DescribeMomentEvent.DescriptionChanged("Coś"))
+                assertTrue((awaitItem() as Content).canSave)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun withTheTest_saveNeedsBothSliders_andTheDescriptionStaysOptional() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val viewModel = viewModel(arousalTest = FakeArousalTestRepository(enabled = true))
+            viewModel.uiState.test {
+                val content = awaitState() as Content
+                assertTrue(content.showSliders)
+                assertNull(content.arousal)
+                assertNull(content.valence)
+                assertFalse(content.canSave)
+                viewModel.onEvent(DescribeMomentEvent.ArousalChanged(40))
+                assertFalse((awaitItem() as Content).canSave)
+                viewModel.onEvent(DescribeMomentEvent.ValenceChanged(70))
+                val both = awaitItem() as Content
+                assertEquals(40, both.arousal)
+                assertEquals(70, both.valence)
+                assertTrue(both.canSave)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun withTheTest_saveStoresTheSlidersFirst_andThenTheDescription() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val arousalTest = FakeArousalTestRepository(enabled = true)
+            // The row the detector's prompt would have created for this moment.
+            arousalTest.onAlertPrompted(toDescribe.id, startedAt)
+            val viewModel = viewModel(arousalTest = arousalTest)
+            viewModel.effect.test {
+                viewModel.uiState.test {
+                    awaitState()
+                    viewModel.onEvent(DescribeMomentEvent.ArousalChanged(40))
+                    awaitItem()
+                    viewModel.onEvent(DescribeMomentEvent.ValenceChanged(70))
+                    awaitItem()
+                    viewModel.onEvent(DescribeMomentEvent.DescriptionChanged("Tramwaj"))
+                    awaitItem()
+                    viewModel.onEvent(DescribeMomentEvent.Save(SESSION_LABEL))
+                    cancelAndIgnoreRemainingEvents()
+                }
+                assertEquals(DescribeMomentEffect.Close, awaitItem())
+            }
+            val row = arousalTest.responses.value.getValue("moment-m-1")
+            assertEquals(40, row.arousal)
+            assertEquals(70, row.valence)
+            assertNotNull(row.answeredAt)
+            val saved = moments.momentsFlow.value.single()
+            assertEquals(MomentStatus.DESCRIBED, saved.status)
+            assertEquals("Tramwaj", saved.description)
+        }
+
+    @Test
+    fun withTheTest_sliderFieldsArePrefilledFromTheStoredAnswer() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val arousalTest = FakeArousalTestRepository(enabled = true)
+            arousalTest.onAlertPrompted(toDescribe.id, startedAt)
+            arousalTest.answerForMoment(toDescribe.id, arousal = 30, valence = 80)
+            viewModel(arousalTest = arousalTest).uiState.test {
+                val content = awaitState() as Content
+                assertEquals(30, content.arousal)
+                assertEquals(80, content.valence)
+                assertTrue(content.canSave)
             }
         }
 

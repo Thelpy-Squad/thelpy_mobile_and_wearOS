@@ -44,15 +44,19 @@ internal class SensorCsvExportActivity : ComponentActivity() {
         }
     }
 
-    /** All files of the export at once: windows and raw samples (D-090). */
+    /** All files of the export at once: windows and raw samples (D-090), or the one arousal test zip. */
     private fun share(export: SensorCsvExport) {
         val uris = ArrayList(export.files.map(ExportFile::uri))
         val send =
-            Intent(Intent.ACTION_SEND_MULTIPLE)
-                .setType(CSV_MIME_TYPE)
-                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-                .putExtra(Intent.EXTRA_SUBJECT, export.files.first().fileName)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (uris.size == 1) {
+                Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.single())
+            } else {
+                Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            }
+        send
+            .setType(export.mimeType)
+            .putExtra(Intent.EXTRA_SUBJECT, export.files.first().fileName)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         // The chooser and its target only get the read grant through ClipData.
         val clip = ClipData.newRawUri(export.files.first().fileName, uris.first())
         uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
@@ -62,6 +66,9 @@ internal class SensorCsvExportActivity : ComponentActivity() {
 
     companion object {
         const val CSV_MIME_TYPE: String = "text/csv"
+
+        /** The arousal test export: one zip (`thelpy-arousal-<stamp>.zip`). */
+        const val ZIP_MIME_TYPE: String = "application/zip"
 
         /** For a future row in the debug menu. */
         fun intent(context: Context): Intent = Intent(context, SensorCsvExportActivity::class.java)

@@ -1,11 +1,13 @@
 package pl.thelpy.core.data.sensing
 
+import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.thelpy.core.data.DataTest
+import pl.thelpy.core.data.battery.PhoneBatteryLog
 import pl.thelpy.core.data.repository.LocalMomentRepository
 import pl.thelpy.core.data.repository.LocalSensorRepository
 import pl.thelpy.core.data.sync.SyncRequester
@@ -17,6 +19,7 @@ import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.SensorBatch
 import pl.thelpy.core.sensing.NaiveStressDetector
 import pl.thelpy.core.sensing.SignalPipeline
+import pl.thelpy.core.testing.fakes.repository.FakeArousalTestRepository
 import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
 import pl.thelpy.core.testing.jvm.SyntheticSignal
 import pl.thelpy.core.testing.jvm.edaSamples
@@ -42,6 +45,11 @@ class MomentDetectionTest : DataTest() {
             moments,
             DetectionRequester { from, until -> detection.detect(until, changedFrom = from) },
             FakeSettingsRepository(AppSettings(consents = Consents(sensorData = true))),
+            PhoneBatteryLog(
+                ApplicationProvider.getApplicationContext(),
+                FakeArousalTestRepository(enabled = false),
+                io,
+            ),
             clock,
             io,
         )

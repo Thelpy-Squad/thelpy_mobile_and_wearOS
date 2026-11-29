@@ -3,6 +3,7 @@ package pl.thelpy.app.flows
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -37,6 +39,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import pl.thelpy.app.BuildConfig
 import pl.thelpy.app.MainActivity
 import pl.thelpy.app.debug.ForcedError
 import pl.thelpy.app.mock.MockScenario
@@ -213,6 +216,7 @@ internal class PocFlowsTest {
                 .performScrollTo()
                 .performTextInput(DESCRIPTION)
             click(checkbox and hasText("niepokój"))
+            setArousalSliders()
             click(hasText("Zapisz") and hasClickAction())
 
             await(heading("Dziś"))
@@ -259,6 +263,7 @@ internal class PocFlowsTest {
                 .onNode(hasContentDescription("Co się działo?") and hasSetTextAction())
                 .performScrollTo()
                 .performTextInput(DESCRIPTION)
+            setArousalSliders()
             click(hasText("Zapisz") and hasClickAction())
 
             // Back on P17 ("Do opisu"): the described moment left the filter, two are still waiting.
@@ -330,6 +335,20 @@ internal class PocFlowsTest {
 
     private fun heading(text: String): SemanticsMatcher = hasText(text) and isHeading()
 
+    /**
+     * The arousal field test (debug builds) asks for both sliders before a moment can be saved. With the flag off
+     * (release) the describe screen has no sliders, as on main, so there is nothing to set.
+     */
+    private fun setArousalSliders() {
+        if (!BuildConfig.AROUSAL_TEST) return
+        listOf("Pobudzenie", "Nastrój").forEach { title ->
+            composeRule
+                .onNode(hasContentDescription(title))
+                .performScrollTo()
+                .performSemanticsAction(SemanticsActions.SetProgress) { it(SLIDER_MIDDLE) }
+        }
+    }
+
     private fun click(matcher: SemanticsMatcher) {
         await(matcher)
         val node = composeRule.onNode(matcher)
@@ -347,6 +366,7 @@ internal class PocFlowsTest {
 
     private companion object {
         const val TIMEOUT_MS = 5_000L
+        const val SLIDER_MIDDLE = 50f
         const val DESCRIPTION = "Rozmowa o terminie w pracy."
     }
 }

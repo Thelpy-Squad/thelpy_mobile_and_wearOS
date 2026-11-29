@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -24,6 +25,9 @@ import kotlin.coroutines.CoroutineContext
  * show [TrackerProblem.SERVICE_UNAVAILABLE]. A tracker error (permission, SDK policy) is final for that tracker until
  * the next collection: restarts would not fix it, so the watchdog leaves it alone.
  *
+ * [unwatched] kinds get no watchdog at all: on-change sensors (light, step counter) may legitimately stay silent for
+ * a long time, so a quiet one is not restarted (arousal test). Their errors are still reported.
+ *
  * Backend calls run in [backendContext] (the main thread on the watch); events from the backend's callbacks are
  * queued and handled by one coroutine, so the watchdogs need no locking.
  */
@@ -33,6 +37,7 @@ internal class ManagedTrackers(
     private val backendContext: CoroutineContext,
     private val checkEvery: Duration = CHECK_INTERVAL,
     private val reconnectAfter: Duration = RECONNECT_DELAY,
+    private val unwatched: Set<TrackerKind> = emptySet(),
 ) : SensorTrackers {
     private val state = MutableStateFlow(allTrackers(TrackerHealth.Off))
 
@@ -48,7 +53,7 @@ internal class ManagedTrackers(
             } finally {
                 state.value = allTrackers(TrackerHealth.Off)
             }
-        }
+        }.buffer(READINGS_BUFFER)
 
     /** One connection: returns when it fails or ends (with the trackers marked unavailable). */
     private suspend fun ProducerScope<SensorReading>.connectAndCollect() {
@@ -80,7 +85,10 @@ internal class ManagedTrackers(
         try {
             withContext(backendContext) { active.forEach { backend.start(it, eventsOf(it, events)) } }
             val now = clock.instant()
-            val watchdogs = active.associateWith { TrackerWatchdog().apply { onStarted(now) } }
+            val watchdogs =
+                active
+                    .filter { it !in unwatched }
+                    .associateWith { TrackerWatchdog().apply { onStarted(now) } }
             coroutineScope {
                 val ticker =
                     launch {
@@ -194,5 +202,8 @@ internal class ManagedTrackers(
 
         /** Wait before connecting again after a failed or lost connection. */
         val RECONNECT_DELAY: Duration = Duration.ofMinutes(1)
+
+        /** Readings queued for the collector: a batch from the backend arrives as a burst of them (arousal test). */
+        private const val READINGS_BUFFER = 256
     }
 }
