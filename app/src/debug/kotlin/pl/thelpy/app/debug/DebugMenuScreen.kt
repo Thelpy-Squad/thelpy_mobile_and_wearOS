@@ -47,6 +47,7 @@ internal const val DEBUG_MENU_LIST_TAG = "debug_menu_list"
 internal fun DebugMenuRoute(
     viewModel: DebugMenuViewModel,
     onOpenCatalog: () -> Unit,
+    onOpenDayChart: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -63,6 +64,7 @@ internal fun DebugMenuRoute(
         state = state,
         onEvent = viewModel::onEvent,
         onOpenCatalog = onOpenCatalog,
+        onOpenDayChart = onOpenDayChart,
         modifier = modifier,
         snackbarHostState = snackbarHostState,
     )
@@ -78,6 +80,7 @@ internal fun DebugMenuScreen(
     state: DebugMenuUiState,
     onEvent: (DebugMenuEvent) -> Unit,
     onOpenCatalog: () -> Unit,
+    onOpenDayChart: () -> Unit = {},
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -107,7 +110,7 @@ internal fun DebugMenuScreen(
                     state.api?.let { ApiSection(it, onEvent) }
                     state.sensors?.let { SensorSection(it, onEvent) }
                     state.watchFiles?.let { WatchFilesSection(it) }
-                    state.model?.let { ModelSection(it, onEvent) }
+                    state.model?.let { ModelSection(it, onEvent, onOpenDayChart) }
                     ClockSection(state.clock, onEvent)
                     DataSection(busy = state.busy, onEvent = onEvent)
                     state.confirmation?.let { DebugConfirmationDialog(it, busy = state.busy, onEvent = onEvent) }

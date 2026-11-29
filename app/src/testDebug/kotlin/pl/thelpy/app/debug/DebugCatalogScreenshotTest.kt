@@ -70,7 +70,7 @@ internal class DebugCatalogScreenshotTest {
                         .background(ThelpyTheme.colors.background)
                         .padding(ThelpyTheme.spacing.screenHorizontal),
             ) {
-                ModelSection(sampleModelSection(), onEvent = {})
+                ModelSection(sampleModelSection(), onEvent = {}, onOpenDayChart = {})
             }
         }
     }

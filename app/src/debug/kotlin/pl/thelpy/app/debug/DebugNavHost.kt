@@ -20,22 +20,36 @@ internal data object DebugMenuRoute
 @Serializable
 internal data object CatalogRoute
 
+/** "Wykres dnia" (arousal field test): the day chart, opened from the "Model" section. */
+@Serializable
+internal data object DayChartDestination
+
 /** One catalog page, [id] = `CatalogEntry.id`. */
 @Serializable
 internal data class CatalogEntryRoute(
     val id: String,
 )
 
-/** Navigation of [DebugMenuActivity]: [menu] (gets "open catalog") → catalog → component page. */
+/**
+ * Navigation of [DebugMenuActivity]: [menu] (gets "open catalog" and "open day chart") → catalog → component page, and
+ * menu → [dayChart] (back pops it).
+ */
 @Composable
 internal fun DebugNavHost(
-    menu: @Composable (onOpenCatalog: () -> Unit) -> Unit,
+    menu: @Composable (onOpenCatalog: () -> Unit, onOpenDayChart: () -> Unit) -> Unit,
+    dayChart: @Composable (onBack: () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
 ) {
     NavHost(navController = navController, startDestination = DebugMenuRoute, modifier = modifier) {
         composable<DebugMenuRoute> {
-            menu { navController.navigate(CatalogRoute) }
+            menu(
+                { navController.navigate(CatalogRoute) },
+                { navController.navigate(DayChartDestination) },
+            )
+        }
+        composable<DayChartDestination> {
+            dayChart { navController.popBackStack() }
         }
         composable<CatalogRoute> {
             CatalogScreen(

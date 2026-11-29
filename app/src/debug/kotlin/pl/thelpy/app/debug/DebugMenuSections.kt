@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import pl.thelpy.app.R
+import pl.thelpy.app.debug.catalog.CatalogRow
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.designsystem.component.EmotionChip
 import pl.thelpy.core.designsystem.component.ThelpyButton
@@ -210,11 +211,17 @@ internal fun WatchFilesSection(
 internal fun ModelSection(
     section: DebugModelSection,
     onEvent: (DebugMenuEvent) -> Unit,
+    onOpenDayChart: () -> Unit,
     zone: ZoneId = WARSAW_ZONE,
 ) {
     val switches = section.switches
     Section(title = stringResource(R.string.debug_menu_model)) {
         Caption(stringResource(R.string.debug_menu_model_caption))
+        CatalogRow(
+            title = stringResource(R.string.debug_day_chart_entry_title),
+            caption = stringResource(R.string.debug_day_chart_entry_caption),
+            onClick = onOpenDayChart,
+        )
         ToggleRow(
             title = stringResource(R.string.debug_menu_model_notifications),
             checked = switches.notifications,
