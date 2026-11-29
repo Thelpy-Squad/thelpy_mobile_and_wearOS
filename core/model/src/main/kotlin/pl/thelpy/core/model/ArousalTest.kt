@@ -97,4 +97,9 @@ public data class ModelVerdict(
     val modelVersion: String,
     val computeMs: Int?,
     val receivedAt: Instant,
+    /**
+     * [hrBpm]: the step's mean heart rate (bpm) from the beats the model's PPG features use, `null` when the window had
+     * no valid beat or the verdict came from a watch build that did not send it (verdicts before schema v5).
+     */
+    val hrBpm: Double? = null,
 )
