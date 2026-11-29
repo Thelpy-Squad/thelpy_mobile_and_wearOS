@@ -292,6 +292,7 @@ internal class SettingsFlowTest {
                         modelVersion = "test",
                         computeMs = 10,
                         receivedAt = clock.instant(),
+                        hrBpm = null,
                     ),
                 ),
             )

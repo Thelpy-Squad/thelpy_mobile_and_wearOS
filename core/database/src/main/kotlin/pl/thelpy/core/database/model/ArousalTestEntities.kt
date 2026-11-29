@@ -50,7 +50,8 @@ public data class RawWatchFileEntity(
 
 /**
  * One verdict of the watch model, keyed by its window end [t]: a resent verdict is ignored by the insert (see
- * `ModelVerdictDao.insertAll`). Columns mirror `ModelVerdict` in `:core:model`.
+ * `ModelVerdictDao.insertAll`). Columns mirror `ModelVerdict` in `:core:model`; [hrBpm] is null for the verdicts
+ * stored before schema 5 (`ThelpyMigrations.MIGRATION_4_5`) and for a window without a valid beat.
  */
 @Entity(tableName = "model_verdict")
 public data class ModelVerdictEntity(
@@ -65,6 +66,7 @@ public data class ModelVerdictEntity(
     @ColumnInfo(name = "model_version") val modelVersion: String,
     @ColumnInfo(name = "compute_ms") val computeMs: Int?,
     @ColumnInfo(name = "received_at") val receivedAt: Instant,
+    @ColumnInfo(name = "hr_bpm") val hrBpm: Double?,
 )
 
 /**

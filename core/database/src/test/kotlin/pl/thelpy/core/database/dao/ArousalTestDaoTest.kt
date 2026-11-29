@@ -18,6 +18,7 @@ class ArousalTestDaoTest : DatabaseTest() {
         seconds: Long,
         probability: Double? = 0.4,
         onWrist: Boolean = true,
+        hrBpm: Double? = null,
     ) = ModelVerdictEntity(
         t = t0Plus(seconds),
         probability = probability,
@@ -30,6 +31,7 @@ class ArousalTestDaoTest : DatabaseTest() {
         modelVersion = "step7-2026-11-25",
         computeMs = 12,
         receivedAt = t0Plus(seconds + 5),
+        hrBpm = hrBpm,
     )
 
     private fun survey(
@@ -106,6 +108,15 @@ class ArousalTestDaoTest : DatabaseTest() {
 
             assertEquals(listOf(true, false), dao.between(T0, t0Plus(60)).map { it.onWrist })
             assertEquals(verdict(30, onWrist = false), dao.latest())
+        }
+
+    @Test
+    fun verdicts_keepTheHeartRateOfAWindow_andANullStaysNull() =
+        runTest {
+            val dao = db.modelVerdictDao()
+            dao.insertAll(listOf(verdict(0, hrBpm = 72.4), verdict(30)))
+
+            assertEquals(listOf(72.4, null), dao.between(T0, t0Plus(60)).map { it.hrBpm })
         }
 
     @Test

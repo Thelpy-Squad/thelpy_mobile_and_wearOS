@@ -234,6 +234,7 @@ internal fun ModelVerdictEntity.toModel(): ModelVerdict =
         modelVersion = modelVersion,
         computeMs = computeMs,
         receivedAt = receivedAt,
+        hrBpm = hrBpm,
     )
 
 internal fun ModelVerdict.toEntity(): ModelVerdictEntity =
@@ -249,4 +250,5 @@ internal fun ModelVerdict.toEntity(): ModelVerdictEntity =
         modelVersion = modelVersion,
         computeMs = computeMs,
         receivedAt = receivedAt,
+        hrBpm = hrBpm,
     )

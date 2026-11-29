@@ -74,6 +74,17 @@ public object ThelpyMigrations {
             }
         }
 
+    /**
+     * 4 → 5: the heart rate of each model verdict, nullable with no default. Existing rows get null: verdicts before
+     * this build carry no heart rate.
+     */
+    internal val MIGRATION_4_5: Migration =
+        object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `model_verdict` ADD COLUMN `hr_bpm` REAL")
+            }
+        }
+
     /** Every migration, oldest first. */
-    public val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    public val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }

@@ -367,6 +367,7 @@ class ArousalTestRepositoryTest : DataTest() {
         seconds: Long,
         probability: Double? = 0.4,
         onWrist: Boolean = true,
+        hrBpm: Double? = null,
     ): ModelVerdict =
         ModelVerdict(
             t = start.plusSeconds(seconds),
@@ -380,19 +381,23 @@ class ArousalTestRepositoryTest : DataTest() {
             modelVersion = "step7-2026-11-25",
             computeMs = 14,
             receivedAt = start,
+            hrBpm = hrBpm,
         )
 
     @Test
     fun storeVerdicts_returnsEveryWindow_andStoresItWithThePhonesReceiveTime() =
         runTest {
             clock.setTo(start)
-            val stored = repo.storeVerdicts(listOf(verdict(0), verdict(30, probability = null)))
+            val stored = repo.storeVerdicts(listOf(verdict(0, hrBpm = 71.5), verdict(30, probability = null)))
 
             assertEquals(listOf(start, start.plusSeconds(30)), stored.handled)
             assertEquals(listOf(start, start.plusSeconds(30)), stored.inserted)
             val received = clock.instant()
             assertEquals(
-                listOf(verdict(0), verdict(30, probability = null)).map { it.copy(receivedAt = received) },
+                listOf(
+                    verdict(0, hrBpm = 71.5),
+                    verdict(30, probability = null),
+                ).map { it.copy(receivedAt = received) },
                 repo.verdictsBetween(start, start.plusSeconds(60)),
             )
         }

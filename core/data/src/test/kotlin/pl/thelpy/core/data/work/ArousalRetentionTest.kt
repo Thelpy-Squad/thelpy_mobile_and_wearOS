@@ -86,6 +86,7 @@ class ArousalRetentionTest : DataTest() {
             modelVersion = "step7-2026-11-25",
             computeMs = 14,
             receivedAt = at,
+            hrBpm = null,
         )
 
     private fun rawFile(

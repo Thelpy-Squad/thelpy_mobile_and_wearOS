@@ -124,9 +124,9 @@ public abstract class ThelpyDatabase : RoomDatabase() {
         /**
          * 2: IBI samples keyed by `(ts, seq)` (W-005, [ThelpyMigrations.MIGRATION_1_2]). 3: arousal field test tables
          * (survey, battery, raw watch files, [ThelpyMigrations.MIGRATION_2_3]). 4: arousal model verdicts
-         * ([ThelpyMigrations.MIGRATION_3_4]).
+         * ([ThelpyMigrations.MIGRATION_3_4]). 5: heart rate of each model verdict ([ThelpyMigrations.MIGRATION_4_5]).
          */
-        public const val VERSION: Int = 4
+        public const val VERSION: Int = 5
         public const val NAME: String = "thelpy.db"
     }
 }
