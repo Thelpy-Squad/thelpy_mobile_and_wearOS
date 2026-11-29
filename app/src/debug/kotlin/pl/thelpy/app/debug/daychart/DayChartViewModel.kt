@@ -3,16 +3,21 @@ package pl.thelpy.app.debug.daychart
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -31,37 +36,54 @@ import javax.inject.Inject
 /** The chart's zoom: the full day, or a two-hour window of it. */
 internal enum class ChartMode { FULL_DAY, ZOOM }
 
-/** The marker the bottom sheet shows: a raw signal or a survey. */
+/**
+ * The marker the bottom sheet shows, by its key: the signal's time or the survey's id. The state looks the marker up in
+ * the current data on every change, so a refreshed signal shows its new flags, and a marker that is gone shows nothing.
+ */
 internal sealed interface DayChartSelection {
     data class Signal(
-        val signal: ModelSignal,
+        val t: Instant,
     ) : DayChartSelection
 
     data class Survey(
-        val survey: SurveyMarker,
+        val id: String,
     ) : DayChartSelection
 }
 
-/** The screen's state: the day is still loading, or it is shown with its chart data. */
+/** The screen's state: the day is still loading, it failed to load, or it is shown with its chart data. */
 internal sealed interface DayChartUiState {
     data class Loading(
         val day: LocalDate,
         val isToday: Boolean,
     ) : DayChartUiState
 
-    /** [windowStartMs] is the start of the zoom window (the default of the day when the user has not moved it). */
+    /** The day could not be read; the picker still moves to the other days. */
+    data class Error(
+        val day: LocalDate,
+        val isToday: Boolean,
+        val canGoNext: Boolean,
+    ) : DayChartUiState
+
+    /**
+     * [windowStartMs] is the start of the zoom window (the default of the day when the user has not moved it). The
+     * selected marker is in [selectedSignal] or [selectedSurvey]; both are `null` without a selection or when it is gone.
+     */
     data class Content(
         val data: DayChartData,
         val isToday: Boolean,
         val canGoNext: Boolean,
         val mode: ChartMode,
         val windowStartMs: Long,
-        val selection: DayChartSelection?,
+        val selectedSignal: ModelSignal?,
+        val selectedSurvey: SurveyMarker?,
     ) : DayChartUiState
 }
 
 /** What the user can do on the chart. */
 internal sealed interface DayChartEvent {
+    /** The screen was opened: it starts again on today, the full day, without a selection. */
+    data object Opened : DayChartEvent
+
     data object PreviousDay : DayChartEvent
 
     data object NextDay : DayChartEvent
@@ -104,10 +126,21 @@ private data class ChartSettings(
     val selection: DayChartSelection? = null,
 )
 
-/** The day being loaded; [data] is `null` until its verdicts and survey rows are read. */
+/** What a load of a day gave: nothing yet, its data, or a failure. */
+private sealed interface DayLoad {
+    data object Loading : DayLoad
+
+    data class Ready(
+        val data: DayChartData,
+    ) : DayLoad
+
+    data object Failed : DayLoad
+}
+
+/** The day a load is for, with what it gave. */
 private data class LoadedDay(
     val day: LocalDate,
-    val data: DayChartData?,
+    val load: DayLoad,
 )
 
 /**
@@ -125,39 +158,35 @@ internal class DayChartViewModel
     ) : ViewModel() {
         private val settings = MutableStateFlow(ChartSettings(day = today()))
 
-        /** The selected day with its data. Reloaded on every new verdict, so today refreshes live. */
+        /**
+         * The selected day with its data. Reloaded on every new verdict and every minute, so today refreshes live: the
+         * trailing gap grows and the day changes at midnight without a new verdict.
+         */
         private val loaded: StateFlow<LoadedDay> =
             settings
                 .map { it.day }
                 .distinctUntilChanged()
                 .flatMapLatest { selected ->
-                    arousalTest
-                        .observeLatestVerdict()
+                    merge(arousalTest.observeLatestVerdict().map { Unit }, minuteTicks())
                         .mapLatest { LoadedDay(selected, loadDay(selected)) }
-                        .onStart { emit(LoadedDay(selected, null)) }
+                        .onStart { emit(LoadedDay(selected, DayLoad.Loading)) }
                 }.flowOn(defaultDispatcher)
                 .stateIn(
                     viewModelScope,
                     SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-                    LoadedDay(settings.value.day, null),
+                    LoadedDay(settings.value.day, DayLoad.Loading),
                 )
 
         val uiState: StateFlow<DayChartUiState> =
             combine(loaded, settings) { loadedDay, chosen ->
                 val isToday = chosen.day == today()
-                // Content only for the chosen day: until its data is loaded the screen shows the loading state.
-                val data = loadedDay.data?.takeIf { loadedDay.day == chosen.day }
-                if (data == null) {
-                    DayChartUiState.Loading(chosen.day, isToday)
-                } else {
-                    DayChartUiState.Content(
-                        data = data,
-                        isToday = isToday,
-                        canGoNext = chosen.day < today(),
-                        mode = chosen.mode,
-                        windowStartMs = windowStartOf(data, chosen.window),
-                        selection = chosen.selection,
-                    )
+                val canGoNext = chosen.day < today()
+                // A load of another day than the chosen one is stale: the screen shows the loading state until its own.
+                val load = loadedDay.load.takeIf { loadedDay.day == chosen.day }
+                when (load) {
+                    is DayLoad.Ready -> content(chosen, load.data, isToday, canGoNext)
+                    DayLoad.Failed -> DayChartUiState.Error(chosen.day, isToday, canGoNext)
+                    DayLoad.Loading, null -> DayChartUiState.Loading(chosen.day, isToday)
                 }
             }.stateIn(
                 viewModelScope,
@@ -167,6 +196,10 @@ internal class DayChartViewModel
 
         fun onEvent(event: DayChartEvent) {
             when (event) {
+                DayChartEvent.Opened -> {
+                    settings.update { ChartSettings(day = today()) }
+                }
+
                 DayChartEvent.PreviousDay -> {
                     changeDay(-1)
                 }
@@ -176,19 +209,7 @@ internal class DayChartViewModel
                 }
 
                 is DayChartEvent.SetMode -> {
-                    settings.update {
-                        it.copy(
-                            mode = event.mode,
-                            window =
-                                if (event.mode ==
-                                    ChartMode.ZOOM
-                                ) {
-                                    null
-                                } else {
-                                    it.window
-                                },
-                        )
-                    }
+                    setMode(event.mode)
                 }
 
                 is DayChartEvent.ShiftWindow -> {
@@ -225,6 +246,44 @@ internal class DayChartViewModel
             }
         }
 
+        private fun content(
+            chosen: ChartSettings,
+            data: DayChartData,
+            isToday: Boolean,
+            canGoNext: Boolean,
+        ): DayChartUiState.Content {
+            val selection = chosen.selection
+            return DayChartUiState.Content(
+                data = data,
+                isToday = isToday,
+                canGoNext = canGoNext,
+                mode = chosen.mode,
+                windowStartMs = windowStartOf(data, chosen.window),
+                selectedSignal =
+                    (selection as? DayChartSelection.Signal)?.let { key ->
+                        data.signals.firstOrNull { it.t == key.t }
+                    },
+                selectedSurvey =
+                    (selection as? DayChartSelection.Survey)?.let { key ->
+                        data.surveys.firstOrNull { it.id == key.id }
+                    },
+            )
+        }
+
+        /**
+         * A change of mode resets the window: a zoom starts at its default. Choosing the mode that is shown keeps the
+         * window, so a panned zoom stays where it is.
+         */
+        private fun setMode(mode: ChartMode) {
+            settings.update { current ->
+                when {
+                    current.mode == mode -> current
+                    mode == ChartMode.ZOOM -> current.copy(mode = mode, window = null)
+                    else -> current.copy(mode = mode)
+                }
+            }
+        }
+
         /** Moves the chosen day by [days]; the mode is kept, the window and the selection are reset. */
         private fun changeDay(days: Long) {
             settings.update { it.copy(day = it.day.plusDays(days), window = null, selection = null) }
@@ -242,22 +301,41 @@ internal class DayChartViewModel
         }
 
         private fun selectSignal(t: Instant) {
-            val signal = currentData()?.signals?.firstOrNull { it.t == t } ?: return
-            settings.update { it.copy(selection = DayChartSelection.Signal(signal)) }
+            val data = currentData() ?: return
+            if (data.signals.any { it.t == t }) {
+                settings.update { it.copy(selection = DayChartSelection.Signal(t)) }
+            }
         }
 
         private fun selectSurvey(id: String) {
-            val survey = currentData()?.surveys?.firstOrNull { it.id == id } ?: return
-            settings.update { it.copy(selection = DayChartSelection.Survey(survey)) }
+            val data = currentData() ?: return
+            if (data.surveys.any { it.id == id }) {
+                settings.update { it.copy(selection = DayChartSelection.Survey(id)) }
+            }
         }
 
-        /** The loaded data of the chosen day, or `null` while it loads. */
+        /** The loaded data of the chosen day, or `null` while it loads or failed. */
         private fun currentData(): DayChartData? {
             val loadedDay = loaded.value
-            return loadedDay.data?.takeIf { loadedDay.day == settings.value.day }
+            val ready = loadedDay.load as? DayLoad.Ready ?: return null
+            return ready.data.takeIf { loadedDay.day == settings.value.day }
         }
 
-        private suspend fun loadDay(selected: LocalDate): DayChartData {
+        /**
+         * The day's chart, or [DayLoad.Failed]: any failure of the repository shows the error state; the cause is not
+         * shown. Cancellation is not a failure.
+         */
+        @Suppress("TooGenericExceptionCaught") // The repository may fail in any way; the screen shows its error text.
+        private suspend fun loadDay(selected: LocalDate): DayLoad =
+            try {
+                DayLoad.Ready(readDay(selected))
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (failure: Exception) {
+                DayLoad.Failed
+            }
+
+        private suspend fun readDay(selected: LocalDate): DayChartData {
             val start = selected.atStartOfDay(WARSAW_ZONE).toInstant()
             val end = selected.plusDays(1).atStartOfDay(WARSAW_ZONE).toInstant()
             val verdicts = arousalTest.verdictsBetween(start.minus(LOOKBACK), end.plus(AFTER_DAY))
@@ -288,10 +366,20 @@ internal class DayChartViewModel
             return clampWindowStart(firstHour ?: data.startMs, data)
         }
 
+        /** One emission now and then one every minute: the trailing gap and today move without any new verdict. */
+        private fun minuteTicks(): Flow<Unit> =
+            flow {
+                while (true) {
+                    emit(Unit)
+                    delay(MINUTE_MS)
+                }
+            }
+
         private fun today(): LocalDate = clock.today()
 
         private companion object {
             const val STOP_TIMEOUT_MS = 5_000L
+            const val MINUTE_MS = 60_000L
 
             /** The verdicts before the day, so the filters and the cooldown see the MODEL decision's history. */
             val LOOKBACK: Duration = Duration.ofHours(24)

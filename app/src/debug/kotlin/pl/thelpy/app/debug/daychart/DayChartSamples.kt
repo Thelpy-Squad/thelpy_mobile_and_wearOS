@@ -59,7 +59,8 @@ internal fun sampleDayChartContent(mode: ChartMode = ChartMode.FULL_DAY): DayCha
         canGoNext = true,
         mode = mode,
         windowStartMs = data.startMs + TEN_HOURS_MS,
-        selection = null,
+        selectedSignal = null,
+        selectedSurvey = null,
     )
 }
 

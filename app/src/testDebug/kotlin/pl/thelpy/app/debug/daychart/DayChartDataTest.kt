@@ -285,6 +285,47 @@ class DayChartDataTest {
     }
 
     @Test
+    fun theSpringChangeDayHasTwentyThreeHoursOfBucketsAndNoGapAtTheJump() {
+        // Verdicts every 30 s of real time from 00:50 UTC to 01:10 UTC: 01:50 to 01:59:30, then 03:00 to 03:10 Warsaw.
+        val first = Instant.parse("2026-03-29T00:50:00Z")
+        val verdicts = (0..40).map { modelVerdict(first.plusSeconds(30L * it), worn = false) }
+        val data = assembleDayChart(LocalDate.of(2026, 3, 29), verdicts, emptyList(), warsaw(2026, 3, 30, 12, 0))
+        val lastStep = first.plusSeconds(30L * 40)
+
+        assertEquals(276, bucketize(data.points, data.startMs, data.endMs, FULL_DAY_BUCKET_MS).size)
+        assertEquals(listOf(TimeSpan(first.minusSeconds(30).toEpochMilli(), lastStep.toEpochMilli())), data.notWorn)
+        assertEquals(
+            listOf(
+                TimeSpan(data.startMs, first.minusSeconds(30).toEpochMilli()),
+                TimeSpan(lastStep.toEpochMilli(), data.endMs),
+            ),
+            data.noData,
+        )
+    }
+
+    @Test
+    fun theAutumnChangeDayKeepsEveryVerdictOfTheSecondTwoOhHour() {
+        // Verdicts every 30 s of real time from 23:50 UTC (01:50 CEST) to 02:10 UTC (03:10 CET). The second 02:xx Warsaw
+        // hour is 01:00 to 02:00 UTC.
+        val first = Instant.parse("2026-10-24T23:50:00Z")
+        val verdicts = (0..280).map { modelVerdict(first.plusSeconds(30L * it), worn = false) }
+        val data = assembleDayChart(LocalDate.of(2026, 10, 25), verdicts, emptyList(), warsaw(2026, 10, 26, 12, 0))
+        val secondTwoOhFrom = Instant.parse("2026-10-25T01:00:00Z").toEpochMilli()
+        val secondTwoOhUntil = Instant.parse("2026-10-25T02:00:00Z").toEpochMilli()
+        val lastStep = first.plusSeconds(30L * 280)
+
+        assertEquals(300, bucketize(data.points, data.startMs, data.endMs, FULL_DAY_BUCKET_MS).size)
+        assertEquals(120, data.points.count { it.tMs in secondTwoOhFrom until secondTwoOhUntil })
+        assertEquals(
+            listOf(
+                TimeSpan(data.startMs, first.minusSeconds(30).toEpochMilli()),
+                TimeSpan(lastStep.toEpochMilli(), data.endMs),
+            ),
+            data.noData,
+        )
+    }
+
+    @Test
     fun theThresholdEqualsTheAppFieldModelThreshold() {
         val file =
             listOf(

@@ -151,6 +151,7 @@
     <string name="debug_day_chart_empty">Brak danych z tego dnia.</string>
     <string name="debug_day_chart_hint">Dotknij znacznika, aby zobaczyć szczegóły. Dotknij wykresu, aby powiększyć to miejsce.</string>
     <string name="debug_day_chart_loading">Wczytywanie danych dnia…</string>
+    <string name="debug_day_chart_error">Nie udało się wczytać danych tego dnia.</string>
     <string name="debug_day_chart_signal_title">Sygnał surowy</string>
     <string name="debug_day_chart_time">Godzina: %1$s</string>
     <string name="debug_day_chart_signal_probability">p = %1$s</string>

@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -80,6 +81,7 @@ internal fun DayChartRoute(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
+    LaunchedEffect(Unit) { viewModel.onEvent(DayChartEvent.Opened) }
     DayChartScreen(state = state, onEvent = viewModel::onEvent, onBack = onBack, modifier = modifier)
 }
 
@@ -115,22 +117,19 @@ internal fun DayChartScreen(
                         Caption(stringResource(R.string.debug_day_chart_loading))
                     }
 
+                    is DayChartUiState.Error -> {
+                        DayPicker(state.day, state.isToday, state.canGoNext, onEvent)
+                        Caption(stringResource(R.string.debug_day_chart_error))
+                    }
+
                     is DayChartUiState.Content -> {
                         DayContent(state, onEvent)
                     }
                 }
             }
         }
-        when (state) {
-            is DayChartUiState.Loading -> {
-                Unit
-            }
-
-            is DayChartUiState.Content -> {
-                state.selection?.let {
-                    Sheet(it, onDismiss = { onEvent(DayChartEvent.DismissSelection) })
-                }
-            }
+        if (state is DayChartUiState.Content) {
+            Sheets(state, onDismiss = { onEvent(DayChartEvent.DismissSelection) })
         }
     }
 }
@@ -412,28 +411,26 @@ private fun Caption(text: String) {
     Text(text = text, style = ThelpyTheme.typography.bodySmall, color = ThelpyTheme.colors.textSecondary)
 }
 
+/** The bottom sheet of the selected marker: at most one of the two is set. */
 @Composable
-private fun Sheet(
-    selection: DayChartSelection,
+private fun Sheets(
+    state: DayChartUiState.Content,
     onDismiss: () -> Unit,
 ) {
-    when (selection) {
-        is DayChartSelection.Signal -> {
-            ThelpyBottomSheet(
-                onDismissRequest = onDismiss,
-                title = stringResource(R.string.debug_day_chart_signal_title),
-            ) {
-                SignalDetails(selection.signal)
-            }
+    state.selectedSignal?.let { signal ->
+        ThelpyBottomSheet(
+            onDismissRequest = onDismiss,
+            title = stringResource(R.string.debug_day_chart_signal_title),
+        ) {
+            SignalDetails(signal)
         }
-
-        is DayChartSelection.Survey -> {
-            ThelpyBottomSheet(
-                onDismissRequest = onDismiss,
-                title = stringResource(R.string.debug_day_chart_survey_title),
-            ) {
-                SurveyDetails(selection.survey)
-            }
+    }
+    state.selectedSurvey?.let { survey ->
+        ThelpyBottomSheet(
+            onDismissRequest = onDismiss,
+            title = stringResource(R.string.debug_day_chart_survey_title),
+        ) {
+            SurveyDetails(survey)
         }
     }
 }
