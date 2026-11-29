@@ -460,8 +460,9 @@ private fun DrawScope.drawSeries(
     val path = Path()
     val dotRadius = (LINE_WIDTH_DP / 2f + DOT_EXTRA_DP).dp.toPx()
     val samples = series.samples
-    samples.forEachIndexed { index, sample ->
-        val value = sample.value ?: return@forEachIndexed
+    for ((index, sample) in samples.withIndex()) {
+        val value = sample.value
+        if (value == null) continue
         val point = Offset(p.layout.x(sample.tMs), y(value))
         val joinedBefore = index > 0 && joined(samples[index - 1], sample, series.stepMs)
         val joinedAfter = index < samples.lastIndex && joined(sample, samples[index + 1], series.stepMs)

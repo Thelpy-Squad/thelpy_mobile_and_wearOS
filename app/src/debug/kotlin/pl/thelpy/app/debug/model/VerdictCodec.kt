@@ -70,6 +70,30 @@ private fun readableTime(element: JsonElement): Long? {
     return if (time.isString) null else time.content.toLongOrNull()
 }
 
+/** A heart rate above this (bpm) is not a reading: the verdict is kept with a null heart rate. */
+private const val MAX_HEART_RATE_BPM: Double = 300.0
+
+/** A heart rate outside (0, [MAX_HEART_RATE_BPM]] bpm is not a reading: the verdict keeps its other readings. */
+private fun WireVerdict.withHeartRateInRange(): WireVerdict {
+    val heartRate = hrBpm ?: return this
+    val inRange = heartRate.isFinite() && heartRate > 0.0 && heartRate <= MAX_HEART_RATE_BPM
+    return if (inRange) this else copy(hrBpm = null)
+}
+
+/**
+ * The element with a non-finite `hrBpm` (NaN, or 1e400, which the decoder refuses) read as JSON null, so the rest of
+ * the verdict is still decoded. Its heart rate then reads as null, as one out of range does.
+ */
+private fun withFiniteHeartRate(element: JsonElement): JsonElement {
+    val heartRate = (element as? JsonObject)?.get("hrBpm") as? JsonPrimitive
+    val number = heartRate?.takeUnless { it.isString }?.content?.toDoubleOrNull()
+    return if (element is JsonObject && number != null && !number.isFinite()) {
+        JsonObject(element + ("hrBpm" to JsonNull))
+    } else {
+        element
+    }
+}
+
 internal object VerdictCodec {
     const val VERSION: Int = 1
 
@@ -78,9 +102,6 @@ internal object VerdictCodec {
 
     /** One verdict per 30 s step; a verdict time is the end of its 150 s window, on this grid. */
     private const val STEP_MS: Long = 30_000
-
-    /** A heart rate above this (bpm) is not a reading: the verdict is kept with a null heart rate. */
-    private const val MAX_HEART_RATE_BPM: Double = 300.0
 
     /**
      * Explicit nulls and ignored unknown keys: the golden fixture writes `"p":null` and `"motion":null`, so a null is a
@@ -134,18 +155,9 @@ internal object VerdictCodec {
 
     /** One element as a verdict, or `null` when it does not have the shape of [WireVerdict]. */
     private fun decodeElement(element: JsonElement): WireVerdict? =
-        runCatching { json.decodeFromJsonElement(WireVerdict.serializer(), withFiniteHeartRate(element)) }.getOrNull()
-
-    /**
-     * The element with a non-finite `hrBpm` (NaN, or 1e400, which the decoder refuses) read as JSON null, so that the rest
-     * of the verdict is still decoded. [withHeartRateInRange] then keeps the verdict with a null heart rate.
-     */
-    private fun withFiniteHeartRate(element: JsonElement): JsonElement {
-        val fields = element as? JsonObject ?: return element
-        val heartRate = fields["hrBpm"] as? JsonPrimitive ?: return element
-        val number = if (heartRate.isString) null else heartRate.content.toDoubleOrNull()
-        return if (number != null && !number.isFinite()) JsonObject(fields + ("hrBpm" to JsonNull)) else element
-    }
+        runCatching {
+            json.decodeFromJsonElement(WireVerdict.serializer(), withFiniteHeartRate(element))
+        }.getOrNull()
 
     /** The ack `{"v":1,"t":[...]}` for [times], in the given order. */
     fun encodeAck(times: List<Long>): ByteArray =
@@ -176,13 +188,6 @@ internal object VerdictCodec {
             (motionValue == null || (motionValue.isFinite() && motionValue >= 0.0)) &&
             imputed >= 0 &&
             (computed == null || computed >= 0)
-    }
-
-    /** A heart rate outside (0, [MAX_HEART_RATE_BPM]] bpm is not a reading: the verdict keeps its other readings. */
-    private fun WireVerdict.withHeartRateInRange(): WireVerdict {
-        val heartRate = hrBpm ?: return this
-        val inRange = heartRate.isFinite() && heartRate > 0.0 && heartRate <= MAX_HEART_RATE_BPM
-        return if (inRange) this else copy(hrBpm = null)
     }
 
     /** A verdict that fired has a probability and was worn: the watch sets `fired` only from a worn step's score. */

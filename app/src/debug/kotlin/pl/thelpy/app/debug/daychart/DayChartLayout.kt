@@ -67,8 +67,8 @@ internal class ChartLayout(
     val captionHeight: Float = captionPx
 
     /**
-     * The bands the shading covers, as (top, bottom) pixels: each panel's plot band down to the next caption. The shading
-     * starts at the heart-rate panel and leaves every other caption clear.
+     * The bands the shading covers, as (top, bottom) pixels: each panel's plot band down to the next caption. The
+     * shading starts at the heart-rate panel and leaves every other caption clear.
      */
     val shadeBands: List<Pair<Float, Float>> =
         listOf(

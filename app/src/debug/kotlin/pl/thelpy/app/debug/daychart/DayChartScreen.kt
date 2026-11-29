@@ -355,8 +355,8 @@ private fun ChartLegend() {
 }
 
 /**
- * The swatch of a shade, drawn as the chart draws it: hatched for a stretch not worn, filled with [fill] for one off the
- * wrist, blank with an outline for no data.
+ * The swatch of a shade, drawn as the chart draws it: hatched for a stretch not worn, filled with [fill] for one off
+ * the wrist, blank with an outline for no data.
  */
 @Composable
 private fun ShadeSwatch(

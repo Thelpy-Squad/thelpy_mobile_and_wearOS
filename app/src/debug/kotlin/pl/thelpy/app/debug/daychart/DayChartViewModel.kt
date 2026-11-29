@@ -26,6 +26,7 @@ import pl.thelpy.core.common.DefaultDispatcher
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.today
 import pl.thelpy.core.data.repository.ArousalTestRepository
+import timber.log.Timber
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -66,7 +67,8 @@ internal sealed interface DayChartUiState {
 
     /**
      * [windowStartMs] is the start of the zoom window (the default of the day when the user has not moved it). The
-     * selected marker is in [selectedSignal] or [selectedSurvey]; both are `null` without a selection or when it is gone.
+     * selected marker is in [selectedSignal] or [selectedSurvey]; both are `null` without a selection, or when the
+     * marker is gone.
      */
     data class Content(
         val data: DayChartData,
@@ -148,6 +150,7 @@ private data class LoadedDay(
  * chart. Reads the arousal test's repository and the app clock; the day is today until the user moves it. Every write
  * is a debug-only view state: nothing leaves the phone.
  */
+@Suppress("TooManyFunctions") // One function per event of the screen and per value the chart derives from them.
 @HiltViewModel
 internal class DayChartViewModel
     @Inject
@@ -332,6 +335,7 @@ internal class DayChartViewModel
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (failure: Exception) {
+                Timber.w("day chart: the day failed to load (%s)", failure.javaClass.simpleName)
                 DayLoad.Failed
             }
 
