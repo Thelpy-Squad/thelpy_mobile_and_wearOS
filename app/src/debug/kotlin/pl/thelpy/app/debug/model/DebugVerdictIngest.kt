@@ -79,6 +79,7 @@ private fun WireVerdict.toModel(receivedAt: Instant): ModelVerdict =
         modelVersion = version,
         computeMs = computeMs,
         receivedAt = receivedAt,
+        hrBpm = hrBpm,
     )
 
 /**

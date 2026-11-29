@@ -13,9 +13,9 @@ private const val MODEL_VERSION = "step7-2026-11-25"
 private const val GOLDEN_MESSAGE =
     "{\"v\":1,\"verdicts\":[" +
         "{\"t\":1764331230000,\"p\":0.5321468723,\"fired\":true,\"worn\":true,\"onWrist\":true,\"imputed\":3," +
-        "\"motion\":0.0123,\"model\":\"app_field\",\"version\":\"step7-2026-11-25\",\"computeMs\":14}," +
+        "\"motion\":0.0123,\"model\":\"app_field\",\"version\":\"step7-2026-11-25\",\"computeMs\":14,\"hrBpm\":72.4}," +
         "{\"t\":1764331260000,\"p\":null,\"fired\":false,\"worn\":false,\"onWrist\":false,\"imputed\":41," +
-        "\"motion\":null,\"model\":\"app_field\",\"version\":\"step7-2026-11-25\",\"computeMs\":9}]}"
+        "\"motion\":null,\"model\":\"app_field\",\"version\":\"step7-2026-11-25\",\"computeMs\":9,\"hrBpm\":null}]}"
 
 /** JSON written with single quotes, so the test literals stay readable. */
 private fun wire(text: String): ByteArray = text.replace('\'', '"').encodeToByteArray()
@@ -34,6 +34,7 @@ internal class ArousalVerdictCodecTest {
             model = MODEL_NAME,
             version = MODEL_VERSION,
             computeMs = 14,
+            hrBpm = 72.4,
         )
 
     private val notWorn =
@@ -48,6 +49,7 @@ internal class ArousalVerdictCodecTest {
             model = MODEL_NAME,
             version = MODEL_VERSION,
             computeMs = 9,
+            hrBpm = null,
         )
 
     @Test
@@ -75,6 +77,27 @@ internal class ArousalVerdictCodecTest {
         val verdict = ArousalVerdictCodec.decode(payload)?.single()
 
         assertEquals(false, verdict?.onWrist)
+    }
+
+    @Test
+    fun aVerdictWithoutHrBpmDecodesAsNoHeartRate() {
+        val payload =
+            wire(
+                "{'v':1,'verdicts':[{'t':1,'fired':false,'worn':false,'imputed':0," +
+                    "'model':'m','version':'v','computeMs':1}]}",
+            )
+
+        val verdict = ArousalVerdictCodec.decode(payload)?.single()
+
+        assertNull(verdict?.hrBpm)
+    }
+
+    @Test
+    fun theHeartRateIsWrittenAsItsDecimalOrNull() {
+        val text = ArousalVerdictCodec.encode(listOf(worn, notWorn)).decodeToString()
+
+        assertTrue(text.contains("\"hrBpm\":72.4}"))
+        assertTrue(text.contains("\"hrBpm\":null}"))
     }
 
     @Test

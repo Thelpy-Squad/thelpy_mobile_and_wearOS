@@ -20,9 +20,12 @@ internal object FeatureNames {
 
     val MOTION_EARLY: List<String> = MOTION_PRE.map { it.removeSuffix("_pre") + "_early" }
 
+    /** The mean heart rate of the window's valid beats (bpm); NaN when there is none (`StepResult.hrBpm`). */
+    const val HR_MEAN: String = "ppg_hr_mean_pre"
+
     val PPG: List<String> =
         listOf(
-            "ppg_hr_mean_pre",
+            HR_MEAN,
             "ppg_hr_std_pre",
             "ppg_sdnn_pre",
             "ppg_rmssd_pre",

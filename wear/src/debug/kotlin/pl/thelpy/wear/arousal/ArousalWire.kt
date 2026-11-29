@@ -35,6 +35,11 @@ internal data class WireVerdict(
     val model: String,
     val version: String,
     val computeMs: Long,
+    /**
+     * [hrBpm]: the step's mean heart rate (bpm, one decimal), null when the window had no valid beat. An older phone
+     * ignores it (unknown keys are ignored); an older message without it reads null.
+     */
+    val hrBpm: Double? = null,
 )
 
 /** `{"v":1,"verdicts":[...]}`. */

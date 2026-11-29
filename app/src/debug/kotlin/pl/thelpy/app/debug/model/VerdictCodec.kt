@@ -26,6 +26,8 @@ internal data class WireVerdict(
     val model: String,
     val version: String,
     val computeMs: Int? = null,
+    /** Spec §1.1: the step's mean heart rate; a verdict without the key (an older watch) reads as null. */
+    val hrBpm: Double? = null,
 )
 
 /** The watch's message `{"v":1,"verdicts":[...]}`, oldest first. */
@@ -73,10 +75,14 @@ internal object VerdictCodec {
     /** One verdict per 30 s step; a verdict time is the end of its 150 s window, on this grid. */
     private const val STEP_MS: Long = 30_000
 
+    /** A heart rate above this (bpm) is not a reading: the element is unusable, like any out-of-range one. */
+    private const val MAX_HEART_RATE_BPM: Double = 300.0
+
     /**
      * Explicit nulls and ignored unknown keys: the golden fixture writes `"p":null` and `"motion":null`, so a null is a
-     * value on the wire and is written as one. A newer watch may add keys, which are ignored. Missing `p`, `motion` and
-     * `computeMs` read as null. This is deliberately not [pl.thelpy.core.model.ThelpyWireJson], which omits nulls.
+     * value on the wire and is written as one. A newer watch may add keys, which are ignored. Missing `p`, `motion`,
+     * `computeMs` and `hrBpm` read as null. This is deliberately not [pl.thelpy.core.model.ThelpyWireJson], which omits
+     * nulls.
      */
     private val json =
         Json {
@@ -151,10 +157,12 @@ internal object VerdictCodec {
         val probability = p
         val motionValue = motion
         val computed = computeMs
+        val heartRate = hrBpm
         return (probability == null || (probability.isFinite() && probability in 0.0..1.0)) &&
             (motionValue == null || (motionValue.isFinite() && motionValue >= 0.0)) &&
             imputed >= 0 &&
-            (computed == null || computed >= 0)
+            (computed == null || computed >= 0) &&
+            (heartRate == null || (heartRate.isFinite() && heartRate > 0.0 && heartRate <= MAX_HEART_RATE_BPM))
     }
 
     /** A verdict that fired has a probability and was worn: the watch sets `fired` only from a worn step's score. */

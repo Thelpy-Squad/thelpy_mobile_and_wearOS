@@ -22,6 +22,14 @@ class ArousalVerdictContractTest {
     }
 
     @Test
+    fun theFixtureWithoutHrBpmDecodesWithNoHeartRate() {
+        assertEquals(
+            EXAMPLE.map { it.copy(hrBpm = null) },
+            ArousalVerdictCodec.decode(WearContractExamples.read(VERDICTS_WITHOUT_HR_FILE)),
+        )
+    }
+
+    @Test
     fun decodesTheGoldenAck() {
         assertEquals(EXAMPLE.map { it.t }, ArousalVerdictCodec.decodeAck(WearContractExamples.read(ACK_FILE)))
         assertArrayEquals(WearContractExamples.read(ACK_FILE), ArousalVerdictCodec.encodeAck(EXAMPLE.map { it.t }))
@@ -29,9 +37,12 @@ class ArousalVerdictContractTest {
 
     private companion object {
         const val VERDICTS_FILE = "arousal-verdicts.example.json"
+
+        /** The verdict message of the build before `hrBpm`: the same verdicts, no `hrBpm` key. */
+        const val VERDICTS_WITHOUT_HR_FILE = "arousal-verdicts-without-hr.example.json"
         const val ACK_FILE = "arousal-verdicts-ack.example.json"
 
-        /** One worn, fired verdict with every field, and one not-worn verdict with `p` and `motion` null. */
+        /** One worn, fired verdict with every field, and one not-worn verdict with `p`, `motion` and `hrBpm` null. */
         val EXAMPLE =
             listOf(
                 WireVerdict(
@@ -45,6 +56,7 @@ class ArousalVerdictContractTest {
                     model = "app_field",
                     version = "step7-2026-11-25",
                     computeMs = 14,
+                    hrBpm = 72.4,
                 ),
                 WireVerdict(
                     t = 1_764_331_260_000L,
@@ -57,6 +69,7 @@ class ArousalVerdictContractTest {
                     model = "app_field",
                     version = "step7-2026-11-25",
                     computeMs = 9,
+                    hrBpm = null,
                 ),
             )
     }

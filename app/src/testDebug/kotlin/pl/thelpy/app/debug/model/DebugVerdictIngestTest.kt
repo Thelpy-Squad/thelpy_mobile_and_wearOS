@@ -73,6 +73,20 @@ class DebugVerdictIngestTest {
         }
 
     @Test
+    fun theHeartRateOfEachVerdictIsStored() =
+        runTest {
+            ingest().onVerdicts(NODE, WearContractExamples.read(VERDICTS_FILE)) { true }
+
+            assertEquals(
+                listOf(72.4, null),
+                fake.verdicts.value
+                    .toSortedMap()
+                    .values
+                    .map { it.hrBpm },
+            )
+        }
+
+    @Test
     fun garbageIsIgnoredWithoutAnAckOrAStore() =
         runTest {
             val acks = mutableListOf<ByteArray>()

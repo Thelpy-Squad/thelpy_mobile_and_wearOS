@@ -8,6 +8,7 @@ import pl.thelpy.core.testing.jvm.WearContractExamples
 /** The golden verdict messages in `contracts/wear` (arousal test, spec §1.1): decoded, and encoded byte for byte. */
 class VerdictContractFixturesTest {
     private val verdictsFile = "arousal-verdicts.example.json"
+    private val verdictsWithoutHrFile = "arousal-verdicts-without-hr.example.json"
     private val ackFile = "arousal-verdicts-ack.example.json"
 
     private val worn =
@@ -22,6 +23,7 @@ class VerdictContractFixturesTest {
             model = "app_field",
             version = "step7-2026-11-25",
             computeMs = 14,
+            hrBpm = 72.4,
         )
     private val notWorn =
         WireVerdict(
@@ -35,6 +37,7 @@ class VerdictContractFixturesTest {
             model = "app_field",
             version = "step7-2026-11-25",
             computeMs = 9,
+            hrBpm = null,
         )
 
     @Test
@@ -44,6 +47,13 @@ class VerdictContractFixturesTest {
         assertEquals(listOf(worn, notWorn), decoded?.valid)
         assertEquals(emptyList<Long>(), decoded?.discarded)
         assertEquals(listOf(worn.t, notWorn.t), decoded?.times)
+    }
+
+    @Test
+    fun decodesTheGoldenMessageOfTheBuildBeforeHrBpmWithNoHeartRate() {
+        val decoded = VerdictCodec.decode(WearContractExamples.read(verdictsWithoutHrFile))
+
+        assertEquals(listOf(worn.copy(hrBpm = null), notWorn), decoded?.valid)
     }
 
     @Test

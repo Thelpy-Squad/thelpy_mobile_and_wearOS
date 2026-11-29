@@ -14,7 +14,8 @@ internal const val STEP_INTERVAL_MS: Long = 30_000L
  * The outcome of one step. [probability] is null when not [worn]; [fired] = worn and probability >= threshold.
  * [imputed] counts the missing feature_order values before imputation. [motion] is NaN when there is no
  * accelerometer sample in the 60 s before t. [features] holds every feature_order value before imputation (base,
- * `_pdev` and `_excess`; NaN = missing). [computeNanos] is the time spent in [ArousalStepper.step].
+ * `_pdev` and `_excess`; NaN = missing). [computeNanos] is the time spent in [ArousalStepper.step]. [hrBpm] is the mean
+ * heart rate of the window's valid beats, `ppg_hr_mean_pre`; NaN when none.
  */
 internal data class StepResult(
     val tMs: Long,
@@ -25,6 +26,7 @@ internal data class StepResult(
     val motion: Double,
     val computeNanos: Long,
     val features: Map<String, Double>,
+    val hrBpm: Double = Double.NaN,
 )
 
 /**
@@ -58,6 +60,7 @@ internal class ArousalStepper(
         require(tMs % STEP_INTERVAL_MS == 0L) { "step time $tMs ms is not a whole 30 s step" }
         val start = nanoTime()
         val inputs = HashMap<String, Double>(WindowFeatures.compute(buffer, tMs))
+        val hrBpm = inputs.getValue(FeatureNames.HR_MEAN)
         val values = DoubleArray(columns.size) { inputs.getValue(columns[it]) }
         val deviations = baseline.deviationsAndRecord(tMs, values)
         columns.forEachIndexed { i, column -> inputs[column + FeatureNames.PDEV_SUFFIX] = deviations[i] }
@@ -74,6 +77,7 @@ internal class ArousalStepper(
             motion = motion,
             computeNanos = nanoTime() - start,
             features = spec.featureOrder.associateWith { inputs.getValue(it) },
+            hrBpm = hrBpm,
         )
     }
 }

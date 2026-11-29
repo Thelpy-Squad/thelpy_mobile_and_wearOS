@@ -20,9 +20,13 @@ import pl.thelpy.wear.arousal.engine.RawBuffer
 import pl.thelpy.wear.raw.BatteryState
 import pl.thelpy.wear.sensing.AccelReading
 import pl.thelpy.wear.sensing.HrReading
+import pl.thelpy.wear.sensing.PpgReading
 import pl.thelpy.wear.sensing.SensorReading
 import java.io.File
 import java.time.Instant
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 class ArousalRunnerTest {
@@ -136,6 +140,27 @@ class ArousalRunnerTest {
                 assertTrue(verdicts.isNotEmpty())
                 assertTrue(verdicts.values.none { it.onWrist })
             }
+        }
+
+    @Test
+    fun aVerdictCarriesTheRoundedHeartRateOfItsWindow() =
+        runTest {
+            val rig = Rig(folder.newFolder())
+            rig.play(ppg(0, PPG_UNTIL_MS), untilMs = PPG_UNTIL_MS + ArousalRunner.LAG_MS)
+            val hr =
+                rig.queue.stored
+                    .single { it.t - TEST_EPOCH_MS == 150_000L }
+                    .hrBpm ?: error("no heart rate")
+            assertTrue("$hr bpm", abs(hr - KNOWN_BPM) < BPM_TOLERANCE)
+            assertEquals(hr, Math.round(hr * 10.0) / 10.0, 0.0)
+        }
+
+    @Test
+    fun aVerdictWithoutPpgHasNoHeartRate() =
+        runTest {
+            val verdicts = onWristVerdicts(emptyList<Pair<Long, SensorReading>>(), BATTERY_ON_WRIST)
+            assertTrue(verdicts.isNotEmpty())
+            assertTrue(verdicts.values.all { it.hrBpm == null })
         }
 
     @Test
@@ -533,6 +558,9 @@ class ArousalRunnerTest {
         val FIRST_DUE_MS = RawBuffer.WINDOW_MS + ArousalRunner.LAG_MS
         val LOG_LINE = Regex("^[a-zA-Z =_0-9:]+$")
         val BATTERY_ON_WRIST = BatteryState(80, charging = false)
+        const val PPG_UNTIL_MS = 150_000L
+        const val KNOWN_BPM = 72.0
+        const val BPM_TOLERANCE = 1.5
     }
 }
 
@@ -603,6 +631,18 @@ private fun accelAt(atMs: Long): AccelReading =
         (TILT_OFFSET + TILT * sin(atMs / TILT_MS)).toFloat(),
     )
 
+/**
+ * Green PPG samples at 25 Hz from [fromMs] to [untilMs] (exclusive): a 72 bpm pulse, each arriving when it is stamped.
+ */
+private fun ppg(
+    fromMs: Long,
+    untilMs: Long,
+): List<Pair<Long, SensorReading>> =
+    (fromMs until untilMs step PPG_PERIOD_MS).map { atMs ->
+        val green = PPG_BASE + PPG_AMPLITUDE * sin(2 * PI * PULSE_HZ * atMs / 1_000.0)
+        atMs to PpgReading(instant(atMs), green.roundToInt(), status = 1)
+    }
+
 /** A heart-rate data point stamped [atMs] with one inter-beat interval (or none) and the given bpm and status. */
 private fun hr(
     atMs: Long,
@@ -614,6 +654,10 @@ private fun hr(
 private fun instant(atMs: Long): Instant = Instant.ofEpochMilli(TEST_EPOCH_MS + atMs)
 
 private const val ACCEL_PERIOD_MS: Long = 40L
+private const val PPG_PERIOD_MS: Long = 40L
+private const val PULSE_HZ: Double = 1.2
+private const val PPG_BASE: Double = 50_000.0
+private const val PPG_AMPLITUDE: Double = 1_000.0
 private const val SWAY_MS: Double = 700.0
 private const val TILT_MS: Double = 300.0
 private const val GRAVITY: Double = 9.6

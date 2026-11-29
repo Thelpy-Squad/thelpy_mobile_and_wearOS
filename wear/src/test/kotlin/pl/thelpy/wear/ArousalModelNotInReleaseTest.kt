@@ -32,8 +32,16 @@ class ArousalModelNotInReleaseTest {
     }
 
     @Test
+    fun theDebugSourceSetUsesTheHeartRateMember() {
+        val debugSources = sourcesOf(listOf("debug")).map { it.readText() }
+        val used = DEBUG_ONLY_MEMBERS.filter { name -> debugSources.any { Regex("""\b$name\b""").containsMatchIn(it) } }
+
+        assertEquals(DEBUG_ONLY_MEMBERS, used)
+    }
+
+    @Test
     fun releaseSourceSetsNeverReferenceTheModel() {
-        val names = DEBUG_ONLY + listOf("pl.thelpy.wear.arousal", "arousal/app_field.json")
+        val names = DEBUG_ONLY + DEBUG_ONLY_MEMBERS + listOf("pl.thelpy.wear.arousal", "arousal/app_field.json")
         val offenders =
             codeLines(sourcesOf(SHIPPABLE_SOURCE_SETS)).filter { (_, line) ->
                 names.any { Regex("""(?<![\w.])${Regex.escape(it)}\b""").containsMatchIn(line) }
@@ -90,6 +98,9 @@ class ArousalModelNotInReleaseTest {
         /** Source sets that can reach a release APK (as in NoLoggingInReleaseSourcesTest). */
         val SHIPPABLE_SOURCE_SETS = listOf("main", "release", "sim", "samsung", "simRelease", "samsungRelease")
         val CHECKED_EXTENSIONS = setOf("kt", "java", "xml")
+
+        /** Model members (not classes) that no shippable source set may name: the heart rate of a verdict. */
+        val DEBUG_ONLY_MEMBERS = listOf("hrBpm")
 
         val DEBUG_ONLY =
             listOf(

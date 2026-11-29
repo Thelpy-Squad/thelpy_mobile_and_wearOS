@@ -91,8 +91,12 @@ internal class ArousalRunner
 
             private const val MINUTE_MS: Long = 60_000L
             private const val NANOS_PER_MS: Double = 1_000_000.0
+            private const val DECIMAL_SCALE: Double = 10.0
             private const val DEFAULT_MIN_PRIOR: Int = 5
             private const val PDEV_PREFIX: String = "pdev-"
+
+            /** [x] rounded to one decimal (`Math.round`, half up): the precision of a heart rate on the wire. */
+            private fun roundOneDecimal(x: Double): Double = Math.round(x * DECIMAL_SCALE) / DECIMAL_SCALE
 
             /** The first multiple of [STEP_MS] at or after [ms]. */
             private fun ceilToStep(ms: Long): Long = Math.floorDiv(ms + STEP_MS - 1, STEP_MS) * STEP_MS
@@ -331,6 +335,7 @@ internal class ArousalRunner
                             model = loaded.spec.name,
                             version = loaded.spec.version.orEmpty(),
                             computeMs = computeMs,
+                            hrBpm = result.hrBpm.takeIf { it.isFinite() }?.let { roundOneDecimal(it) },
                         ),
                     )
                     computed++

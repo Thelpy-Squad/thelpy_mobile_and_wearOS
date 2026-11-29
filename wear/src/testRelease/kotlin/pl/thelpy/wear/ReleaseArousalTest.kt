@@ -109,6 +109,7 @@ internal class ReleaseArousalTest {
                 "pl.thelpy.wear.arousal.engine.ModelSpec",
                 "pl.thelpy.wear.arousal.engine.PersonBaseline",
                 "pl.thelpy.wear.arousal.engine.FilePdevStore",
+                "pl.thelpy.wear.arousal.engine.StepResult",
             )
     }
 }

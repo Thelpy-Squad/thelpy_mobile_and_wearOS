@@ -444,6 +444,18 @@ internal class VerdictOutboxTest {
     }
 
     @Test
+    fun aLineWrittenBeforeHrBpmExistedStillLoadsWithNoHeartRate() =
+        runTest {
+            modelDir.mkdirs()
+            val previousBuild =
+                """{"t":$t0,"p":0.5,"fired":false,"worn":true,"onWrist":true,"imputed":0,"motion":0.01,""" +
+                    """"model":"$MODEL_NAME","version":"$MODEL_VERSION","computeMs":10}"""
+            file.writeText(previousBuild + "\n")
+
+            assertEquals(listOf(verdict(t0)), outbox().pending())
+        }
+
+    @Test
     fun writesLeaveTheLogLinesIntactAndOneLinePerVerdict() =
         runTest {
             outbox().add(verdict(t0))
