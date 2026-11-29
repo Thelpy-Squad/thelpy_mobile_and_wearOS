@@ -5,6 +5,8 @@ import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
 import pl.thelpy.core.network.di.RefreshApi
+import pl.thelpy.core.network.error.ProblemCode
+import pl.thelpy.core.network.error.problemCodeOf
 import pl.thelpy.core.network.generated.api.AuthApi
 import pl.thelpy.core.network.generated.model.TokenRefreshRequest
 import java.io.IOException
@@ -20,8 +22,10 @@ import javax.inject.Inject
  * - Single flight: refreshes are serialized; a request that failed with a token another call has already
  *   replaced is retried with the current token without a second refresh.
  * - The refresh token is rejected (`401 INVALID_REFRESH`, `400`, `403`), or the refreshed access token is
- *   rejected again: tokens are cleared, [AuthEvents.sessionExpired] fires and the original `401` reaches the caller
- *   (mapped to `AppError.Unauthorized`).
+ *   rejected again: tokens are cleared, [AuthEvents.sessionEnded] fires (`EXPIRED`) and the original `401` reaches
+ *   the caller (mapped to `AppError.Unauthorized`).
+ * - `401 PATIENT_DELETED`: the account is gone, so there is no refresh; tokens are cleared and
+ *   [AuthEvents.sessionEnded] fires with `PATIENT_DELETED` (D-099).
  * - The refresh cannot be completed (I/O error, `429`, `5xx`, malformed body): the call fails with an [IOException]
  *   (mapped to `AppError.Network`); the session stays, a later call refreshes again.
  *
@@ -39,12 +43,17 @@ internal class TokenAuthenticator
 
         override fun intercept(chain: Interceptor.Chain): Response {
             var response = chain.proceed(chain.request())
-            var retries = 0
-            while (response.code == HTTP_UNAUTHORIZED && retries < MAX_RETRIES) {
-                val retry = nextRequest(response, alreadyRetried = retries > 0) ?: return response
-                response.close()
-                response = chain.proceed(retry)
-                retries++
+            if (response.code == HTTP_UNAUTHORIZED && response.isPatientDeleted()) {
+                // No refresh: the account is gone (D-099).
+                runBlocking { endSession<Unit>(SessionEndReason.PATIENT_DELETED) }
+            } else {
+                var retries = 0
+                while (response.code == HTTP_UNAUTHORIZED && retries < MAX_RETRIES) {
+                    val retry = nextRequest(response, alreadyRetried = retries > 0) ?: break
+                    response.close()
+                    response = chain.proceed(retry)
+                    retries++
+                }
             }
             return response
         }
@@ -104,14 +113,22 @@ internal class TokenAuthenticator
             }
         }
 
-        private suspend fun <T> expireSession(): T? {
-            tokenStore.clear()
-            events.notifySessionExpired()
+        private suspend fun <T> expireSession(): T? = endSession(SessionEndReason.EXPIRED)
+
+        private suspend fun <T> endSession(reason: SessionEndReason): T? {
+            tokenStore.clear(reason)
+            events.notifySessionEnded(reason)
             return null
         }
 
+        /** A `401` whose Problem `code` is `PATIENT_DELETED` (on an authenticated request). */
+        private fun Response.isPatientDeleted(): Boolean =
+            request.requiresAuth() &&
+                problemCodeOf(peekBody(PROBLEM_PEEK_BYTES).string()) == ProblemCode.PATIENT_DELETED
+
         private companion object {
             const val HTTP_UNAUTHORIZED = 401
+            const val PROBLEM_PEEK_BYTES = 4_096L
 
             /** A refresh, plus one retry when another call refreshed in between; then the `401` is final. */
             const val MAX_RETRIES = 3

@@ -12,6 +12,7 @@ import pl.thelpy.core.datastore.AuthTokens
 import pl.thelpy.core.datastore.LocalStoreCleaner
 import pl.thelpy.core.datastore.SessionStore
 import pl.thelpy.core.datastore.StoredSession
+import pl.thelpy.core.network.auth.SessionEndReason
 import pl.thelpy.core.network.error.bodyOrThrow
 import pl.thelpy.core.network.error.requireSuccess
 import pl.thelpy.core.network.generated.api.AuthApi
@@ -37,6 +38,12 @@ public sealed interface SessionState {
      * [SignedOut].
      */
     public data object Expired : SessionState
+
+    /**
+     * The therapist deleted the patient account (`PATIENT_DELETED`, D-099): like [Expired] (tokens cleared, local data
+     * kept, P03), with its own explanation. Not persisted.
+     */
+    public data object AccountDeleted : SessionState
 }
 
 public data class LinkedPatient(
@@ -91,10 +98,11 @@ internal class DefaultSessionRepository
                 launch { sessionExpiry.followAuthEvents() }
                 // The flag is read when the session changes, not taken from the combined pair: the flag's own
                 // emission may arrive after the cleared session, which must never be shown as SignedOut.
-                combine(sessionStore.session, sessionExpiry.expired) { session, _ ->
+                combine(sessionStore.session, sessionExpiry.ended) { session, _ ->
                     when {
                         session != null -> SessionState.Linked(session.patientId, session.alias)
-                        sessionExpiry.expired.value -> SessionState.Expired
+                        sessionExpiry.ended.value == SessionEndReason.PATIENT_DELETED -> SessionState.AccountDeleted
+                        sessionExpiry.ended.value == SessionEndReason.EXPIRED -> SessionState.Expired
                         else -> SessionState.SignedOut
                     }
                 }.distinctUntilChanged().collect { send(it) }

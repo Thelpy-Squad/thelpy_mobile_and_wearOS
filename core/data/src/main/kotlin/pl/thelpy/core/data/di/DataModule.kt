@@ -44,9 +44,13 @@ import pl.thelpy.core.data.repository.SharedNoteSender
 import pl.thelpy.core.data.repository.StoredDatabaseKeyProvider
 import pl.thelpy.core.data.repository.TaskRepository
 import pl.thelpy.core.data.repository.WatchRepository
+import pl.thelpy.core.data.sync.LiveUpdates
+import pl.thelpy.core.data.sync.PatientEventSource
+import pl.thelpy.core.data.sync.SseLiveUpdates
 import pl.thelpy.core.data.sync.UnavailableSharedNoteSender
 import pl.thelpy.core.database.DatabaseKeyProvider
 import pl.thelpy.core.network.auth.AuthTokenStore
+import pl.thelpy.core.network.events.PatientEventStream
 import pl.thelpy.core.sensing.NaiveStressDetector
 import pl.thelpy.core.sensing.SignalPipeline
 import pl.thelpy.core.sensing.StressDetector
@@ -137,6 +141,9 @@ internal interface DataBindingsModule {
     @Binds
     fun watchRepository(impl: DefaultWatchRepository): WatchRepository
 
+    @Binds
+    fun liveUpdates(impl: SseLiveUpdates): LiveUpdates
+
     /** Bound per flavor in `:app` (T-035a, T-062); absent means "no watch". */
     @BindsOptionalOf
     fun sensorDataSource(): SensorDataSource
@@ -151,6 +158,9 @@ internal interface DataBindingsModule {
 internal object DataProvidesModule {
     @Provides
     fun sessionCalendar(clock: Clock): SessionCalendar = SessionCalendar(clock)
+
+    @Provides
+    fun patientEventSource(stream: PatientEventStream): PatientEventSource = PatientEventSource(stream::events)
 
     @Provides
     @Singleton

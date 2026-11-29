@@ -228,6 +228,33 @@ class DataHiltTest {
             assertEquals(4, ratingRepository.observeRating(LocalDate.of(2026, 3, 2)).first()?.face)
         }
 
+    /** D-099: `401 PATIENT_DELETED` ends the session as `AccountDeleted` without a refresh; local data stays. */
+    @Test
+    fun deletedAccountEndsTheSessionAndKeepsPrivateData() =
+        runTest {
+            respond = { request ->
+                when (request.path) {
+                    "/patient/link" -> json(200, Fixtures.LINK_OK)
+                    "/helplines" -> json(200, Fixtures.DEFAULT_HELPLINES)
+                    else -> problem(401, "PATIENT_DELETED")
+                }
+            }
+            sessionRepository.link("K7M4QX").getOrThrow()
+            ratingRepository.save(Rating(LocalDate.of(2026, 3, 2), face = 4, feelings = emptySet()))
+
+            sessionRepository.state.test {
+                assertTrue(awaitItem() is SessionState.Linked)
+
+                assertTrue(configRepository.refresh().exceptionOrNull() is AppError.Unauthorized)
+
+                var item = awaitItem()
+                while (item != SessionState.AccountDeleted) item = awaitItem()
+            }
+            assertNull(authTokenStore.current())
+            assertTrue(requests.none { it.path == "/patient/token/refresh" })
+            assertEquals(4, ratingRepository.observeRating(LocalDate.of(2026, 3, 2)).first()?.face)
+        }
+
     /**
      * T-045: a rejected refresh goes straight from `Linked` to `Expired` (a `SignedOut` in between would open P01
      * instead of P03 with the explanation); ratings and the outbox (pending task completion) stay on the phone.

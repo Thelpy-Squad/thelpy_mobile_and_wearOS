@@ -12,6 +12,8 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /*
  * Arousal field test (debug builds only): the person baseline's store on disk, so a restart carries on with the same
@@ -218,9 +220,17 @@ internal class FilePdevStore(
     ) {
         val temp = File(dir, target.name + TMP_SUFFIX)
         writeSynced(temp, bytes, append = false)
-        if (!temp.renameTo(target)) {
+        // Files.move replaces an existing target on every platform; File.renameTo does not on Windows (JVM tests).
+        try {
+            Files.move(
+                temp.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+        } catch (e: IOException) {
             temp.delete()
-            throw IOException("cannot replace ${target.name}")
+            throw IOException("cannot replace ${target.name}", e)
         }
     }
 

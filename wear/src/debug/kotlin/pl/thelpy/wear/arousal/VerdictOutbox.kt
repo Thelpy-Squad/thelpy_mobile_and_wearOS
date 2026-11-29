@@ -19,6 +19,8 @@ import pl.thelpy.wear.link.MessageSender
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -396,7 +398,12 @@ internal class VerdictOutbox
                     it.write(bytes)
                     it.fd.sync()
                 }
-                if (!temp.renameTo(target)) throw IOException("cannot replace ${target.name}")
+                Files.move(
+                    temp.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
             } catch (e: IOException) {
                 temp.delete()
                 throw e

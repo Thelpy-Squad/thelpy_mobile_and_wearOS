@@ -18,6 +18,7 @@ import pl.thelpy.app.lock.AppLockEvent
 import pl.thelpy.app.lock.AppLockViewModel
 import pl.thelpy.app.lock.AuthResult
 import pl.thelpy.app.lock.DeviceAuthenticator
+import pl.thelpy.core.data.sync.LiveUpdates
 import javax.inject.Inject
 
 /**
@@ -34,6 +35,9 @@ internal class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var authenticator: DeviceAuthenticator
+
+    @Inject
+    lateinit var liveUpdates: LiveUpdates
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before super.onCreate: swaps Theme.Thelpy.Starting for Theme.Thelpy (background token color).
@@ -52,6 +56,10 @@ internal class MainActivity : FragmentActivity() {
                     }
                 }
             }
+        }
+        // The therapist's changes arrive while the app is visible (D-099); the stream closes in the background.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { liveUpdates.listen() }
         }
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()

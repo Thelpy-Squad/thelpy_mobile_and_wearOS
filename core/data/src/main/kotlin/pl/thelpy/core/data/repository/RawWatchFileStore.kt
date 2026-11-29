@@ -183,12 +183,18 @@ internal class RawWatchFileStore
 /** The header of the export format document: `stream,ts,v0,…,v15` (18 columns). */
 private val RAW_HEADER: String = (listOf("stream", "ts") + (0..15).map { "v$it" }).joinToString(",")
 
-/** True when the file is a complete gzip CSV whose first line is the raw header. Throws [IOException] when corrupt. */
+/**
+ * True when the file is a complete gzip CSV whose first line is the raw header. Throws [IOException] when corrupt.
+ * The file stream is closed even when `GZIPInputStream` rejects the header (an empty file), so the caller can delete
+ * the part file (an open file cannot be deleted on Windows).
+ */
 private fun File.isValidRawCsv(): Boolean =
-    GZIPInputStream(inputStream().buffered()).bufferedReader().use { reader ->
-        val header = reader.readLine()
-        reader.forEachLine {}
-        header == RAW_HEADER
+    inputStream().buffered().use { raw ->
+        GZIPInputStream(raw).bufferedReader().use { reader ->
+            val header = reader.readLine()
+            reader.forEachLine {}
+            header == RAW_HEADER
+        }
     }
 
 /** Reads the stream to its end and discards it. */

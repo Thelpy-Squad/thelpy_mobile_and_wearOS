@@ -96,12 +96,12 @@ private fun ThelpyAppNavigation(
     // the expiry.
     LaunchedEffect(navController, state.session) {
         when {
-            state.session == AppSession.EXPIRED && !navController.hasLinkScreenInBackStack() -> {
-                navController.navigateToOnboarding(sessionExpired = true)
+            state.session.endedByServer() && !navController.hasLinkScreenInBackStack() -> {
+                navController.navigateToOnboarding(state.session)
             }
 
             state.session != AppSession.LINKED && navController.hasSessionGraphInBackStack() -> {
-                navController.navigateToOnboarding(sessionExpired = state.session == AppSession.EXPIRED)
+                navController.navigateToOnboarding(state.session)
             }
         }
     }

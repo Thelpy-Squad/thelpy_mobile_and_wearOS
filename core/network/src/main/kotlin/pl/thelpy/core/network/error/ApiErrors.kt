@@ -20,7 +20,7 @@ public fun problemToAppError(
         ProblemCode.INVALID_CODE -> AppError.InvalidCode()
         ProblemCode.EXPIRED_CODE -> AppError.ExpiredCode()
         ProblemCode.NOT_SESSION_DAY -> AppError.NotSessionDay()
-        ProblemCode.INVALID_REFRESH, ProblemCode.UNAUTHORIZED -> AppError.Unauthorized()
+        ProblemCode.INVALID_REFRESH, ProblemCode.UNAUTHORIZED, ProblemCode.PATIENT_DELETED -> AppError.Unauthorized()
         else -> if (status == HTTP_UNAUTHORIZED) AppError.Unauthorized() else AppError.Server(status, code)
     }
 

@@ -140,7 +140,7 @@ class AuthFlowTest {
             val store = FakeAuthTokenStore(TOKENS_1)
             val network = TestNetwork(server, store, listOf(rejectAll))
 
-            network.events.sessionExpired.test {
+            network.events.sessionEnded.test {
                 val result = appResultOf { network.api<TasksApi>().getPatientTasks().bodyOrThrow() }
 
                 assertTrue(result.exceptionOrNull() is AppError.Unauthorized)
@@ -164,7 +164,7 @@ class AuthFlowTest {
             val store = FakeAuthTokenStore(TOKENS_1)
             val network = TestNetwork(server, store)
 
-            network.events.sessionExpired.test {
+            network.events.sessionEnded.test {
                 val result = appResultOf { network.api<TasksApi>().getPatientTasks().bodyOrThrow() }
 
                 assertTrue(result.exceptionOrNull() is AppError.Unauthorized)
@@ -187,7 +187,7 @@ class AuthFlowTest {
             val store = FakeAuthTokenStore(TOKENS_1)
             val network = TestNetwork(server, store)
 
-            network.events.sessionExpired.test {
+            network.events.sessionEnded.test {
                 val result = appResultOf { network.api<TasksApi>().getPatientTasks().bodyOrThrow() }
 
                 assertTrue(result.exceptionOrNull() is AppError.Unauthorized)
@@ -233,6 +233,48 @@ class AuthFlowTest {
 
             assertTrue(result.exceptionOrNull() is AppError.Network)
             assertEquals(TOKENS_1, store.value)
+        }
+
+    /** D-099: a deleted account ends the session at once, without a refresh, with its own reason. */
+    @Test
+    fun patientDeletedEndsTheSessionWithoutARefresh() =
+        runTest {
+            route { problem(401, ProblemCode.PATIENT_DELETED) }
+            val store = FakeAuthTokenStore(TOKENS_1)
+            val network = TestNetwork(server, store)
+
+            network.events.sessionEnded.test {
+                val result = appResultOf { network.api<TasksApi>().getPatientTasks().bodyOrThrow() }
+
+                assertTrue(result.exceptionOrNull() is AppError.Unauthorized)
+                assertEquals(SessionEndReason.PATIENT_DELETED, awaitItem())
+            }
+            assertNull(store.value)
+            assertEquals(SessionEndReason.PATIENT_DELETED, store.clearedFor)
+            assertEquals(0, refreshCalls)
+        }
+
+    @Test
+    fun rejectedRefreshEndsTheSessionAsExpired() =
+        runTest {
+            route { request ->
+                if (request.path ==
+                    REFRESH_PATH
+                ) {
+                    problem(401, ProblemCode.INVALID_REFRESH)
+                } else {
+                    problem(401, ProblemCode.UNAUTHORIZED)
+                }
+            }
+            val store = FakeAuthTokenStore(TOKENS_1)
+            val network = TestNetwork(server, store)
+
+            network.events.sessionEnded.test {
+                appResultOf { network.api<TasksApi>().getPatientTasks().bodyOrThrow() }
+
+                assertEquals(SessionEndReason.EXPIRED, awaitItem())
+            }
+            assertEquals(SessionEndReason.EXPIRED, store.clearedFor)
         }
 
     @Test
