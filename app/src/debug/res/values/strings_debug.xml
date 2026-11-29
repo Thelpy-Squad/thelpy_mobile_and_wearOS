@@ -137,7 +137,7 @@
     <string name="debug_day_chart_later_hour">Później o godzinę</string>
     <string name="debug_day_chart_window">%1$s–%2$s</string>
     <string name="debug_day_chart_panel_hr">Tętno (bpm)</string>
-    <string name="debug_day_chart_panel_hr_none">Brak tętna w werdyktach tego dnia</string>
+    <string name="debug_day_chart_panel_hr_none">Brak tętna w tym zakresie</string>
     <string name="debug_day_chart_panel_motion">Ruch</string>
     <string name="debug_day_chart_panel_probability">Prawdopodobieństwo · próg %1$s</string>
     <string name="debug_day_chart_panel_signals">Sygnały surowe i ankiety</string>
