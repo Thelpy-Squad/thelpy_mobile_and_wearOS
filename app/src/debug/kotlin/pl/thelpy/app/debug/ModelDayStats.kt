@@ -79,7 +79,6 @@ internal fun modelDayStats(
     val persistence = keptSignals(raw, stages.persistence)
     val mutePersistence = keptSignals(raw, stages.mutePersistence)
     val cooldown = keptSignals(raw, stages.mutePersistenceCooldown)
-    val probabilityAt = steps.associate { it.tMs to it.probability }
     return ModelDayStats(
         verdictsToday = verdicts.count { onDay(it.t.toEpochMilli()) },
         scoredSteps = scoredSteps,
@@ -91,21 +90,39 @@ internal fun modelDayStats(
         persistence = stageCount(stages.persistence.count(onDay), scoredSteps, scoredHours),
         mutePersistence = stageCount(stages.mutePersistence.count(onDay), scoredSteps, scoredHours),
         mutePersistenceCooldown = stageCount(stages.mutePersistenceCooldown.count(onDay), scoredSteps, scoredHours),
-        recentSignals =
-            raw
-                .filter(onDay)
-                .takeLast(MAX_RECENT_SIGNALS)
-                .reversed()
-                .map { t ->
-                    ModelSignal(
-                        t = Instant.ofEpochMilli(t),
-                        probability = probabilityAt[t],
-                        persistence = t in persistence,
-                        mutePersistence = t in mutePersistence,
-                        mutePersistenceCooldown = t in cooldown,
-                    )
-                },
+        recentSignals = modelSignals(verdicts, today, zone).takeLast(MAX_RECENT_SIGNALS).reversed(),
     )
+}
+
+/**
+ * Every raw signal of [day] (oldest first) with its probability and the later stages that kept it: the rows of the
+ * "Model" section's signal list, and the markers of the day chart. Same filters and kept-by rule as [modelDayStats];
+ * [verdicts] may cover more than the day, so the history of the filters is in them.
+ */
+internal fun modelSignals(
+    verdicts: List<ModelVerdict>,
+    day: LocalDate,
+    zone: ZoneId = WARSAW_ZONE,
+): List<ModelSignal> {
+    val onDay: (Long) -> Boolean = { isOn(it, day, zone) }
+    val steps = verdicts.onWristSteps()
+    val stages = ModelFilters.stages(steps)
+    val raw = stages.raw
+    val persistence = keptSignals(raw, stages.persistence)
+    val mutePersistence = keptSignals(raw, stages.mutePersistence)
+    val cooldown = keptSignals(raw, stages.mutePersistenceCooldown)
+    val probabilityAt = steps.associate { it.tMs to it.probability }
+    return raw
+        .filter(onDay)
+        .map { t ->
+            ModelSignal(
+                t = Instant.ofEpochMilli(t),
+                probability = probabilityAt[t],
+                persistence = t in persistence,
+                mutePersistence = t in mutePersistence,
+                mutePersistenceCooldown = t in cooldown,
+            )
+        }
 }
 
 /** A count with its rate per scored hour: no rate without scored steps. */
