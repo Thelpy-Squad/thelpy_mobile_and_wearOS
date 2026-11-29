@@ -40,7 +40,6 @@ private const val AXIS_TICK_DP = 4f
 private const val AXIS_LABEL_DP = 6f
 private const val THIRD_HOUR_LABEL = 3
 private const val SIGNAL_TICK_ALPHA = 0.6f
-private const val NOT_WORN_ALPHA = 0.35f
 private const val PROBABILITY_MIN = 0.0
 private const val PROBABILITY_MAX = 1.0
 
@@ -197,7 +196,7 @@ private fun DrawScope.drawShading(p: ChartPaint) {
     val top = p.layout.hr.captionY
     val bottom = p.layout.lanes.bottom
     p.data.notWorn.forEach { span ->
-        fillSpan(p, span, top, bottom, p.colors.outline.copy(alpha = NOT_WORN_ALPHA))
+        fillSpan(p, span, top, bottom, p.colors.outline.copy(alpha = NOT_WORN_SHADE_ALPHA))
     }
     p.data.offWrist.forEach { span ->
         fillSpan(p, span, top, bottom, p.colors.surfaceMuted)

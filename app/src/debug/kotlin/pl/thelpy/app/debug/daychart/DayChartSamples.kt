@@ -11,7 +11,7 @@ import kotlin.math.sin
 
 // Synthetic day for previews and screenshots: 2026-03-05, one verdict per 30 s (index i is the step at 30 s × (i + 1)).
 // Built through assembleDayChart, so the signals and the stages come from the real filters, not from hand-made flags.
-// Shows: a night not worn (01:00–05:30), an off-wrist stretch (13:00–13:40), a gap without verdicts (16:00–16:20), two
+// Shows: a night not worn (01:00–03:00), an off-wrist stretch (13:00–13:40), a gap without verdicts (16:00–16:20), two
 // bursts of motion, three signals (two pass persistence, mute and cooldown; one isolated one does not), four surveys
 // (one of them unanswered).
 
@@ -29,7 +29,7 @@ private const val MOTION_SWING = 0.8
 private const val MOTION_SPEED = 23.0
 private const val SAMPLE_STEPS = 2_880
 
-private val NOT_WORN = 120 until 330
+private val NOT_WORN = 120 until 360
 private val OFF_WRIST = 1_560 until 1_640
 private val GAP = 1_920 until 1_960
 private val BURST_NIGHT = 480 until 492

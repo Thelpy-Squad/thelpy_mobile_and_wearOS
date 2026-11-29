@@ -328,7 +328,7 @@ private fun ChartLegend() {
     ) {
         LegendItem(
             stringResource(R.string.debug_day_chart_legend_not_worn),
-            colors.outline.copy(alpha = NOT_WORN_SWATCH_ALPHA),
+            colors.outline.copy(alpha = NOT_WORN_SHADE_ALPHA),
             filled = true,
             round = false,
         )
@@ -340,7 +340,7 @@ private fun ChartLegend() {
         )
         LegendItem(
             stringResource(R.string.debug_day_chart_legend_no_data),
-            colors.background,
+            colors.outline,
             filled = false,
             round = false,
         )
@@ -353,8 +353,6 @@ private fun ChartLegend() {
         )
     }
 }
-
-private const val NOT_WORN_SWATCH_ALPHA = 0.35f
 
 @Composable
 private fun LegendItem(

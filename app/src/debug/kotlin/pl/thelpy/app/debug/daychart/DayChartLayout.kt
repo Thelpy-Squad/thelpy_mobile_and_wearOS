@@ -12,6 +12,9 @@ import kotlin.math.floor
 /** Total height of the chart: four panels with captions, their gaps, and the hour axis. */
 internal val DAY_CHART_HEIGHT: Dp = 440.dp
 
+/** The shade of a not-worn stretch: the outline colour at this alpha, distinct from the off-wrist surfaceMuted. */
+internal const val NOT_WORN_SHADE_ALPHA: Float = 0.6f
+
 internal val CHART_GUTTER: Dp = 40.dp
 internal val CHART_RIGHT_PAD: Dp = 8.dp
 internal val CHART_CAPTION: Dp = 18.dp
