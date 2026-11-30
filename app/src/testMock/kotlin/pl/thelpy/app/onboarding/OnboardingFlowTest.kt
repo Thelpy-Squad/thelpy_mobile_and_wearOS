@@ -102,12 +102,8 @@ internal class OnboardingFlowTest {
             click(hasText("Liczniki momentów na serwerze") and isToggleable())
             click(hasText("Dalej") and hasClickAction())
 
-            // P08: app lock stays on (default).
+            // P08: app lock stays on (default); the last step since P09 was dropped (D-102).
             await(heading("Blokada aplikacji"))
-            click(hasText("Dalej") and hasClickAction())
-
-            await(heading("Pierwszy tydzień"))
-            await(hasText("Przez 7 dni zegarek poznaje Twój spokój."))
             click(hasText("Przejdź do aplikacji") and hasClickAction())
             await(heading("Dziś"))
             // Dziś is the only entry: no way back into the onboarding.
@@ -136,7 +132,6 @@ internal class OnboardingFlowTest {
             await(heading("Zgody"))
             click(hasText("Dalej") and hasClickAction())
             await(heading("Blokada aplikacji"))
-            click(hasText("Dalej") and hasClickAction())
             click(hasText("Przejdź do aplikacji") and hasClickAction())
             await(heading("Dziś"))
         }

@@ -16,8 +16,6 @@ import pl.thelpy.feature.onboarding.applock.AppLockUiState
 import pl.thelpy.feature.onboarding.beforeyoustart.BeforeYouStartScreen
 import pl.thelpy.feature.onboarding.consents.ConsentsScreen
 import pl.thelpy.feature.onboarding.consents.ConsentsUiState
-import pl.thelpy.feature.onboarding.learning.LearningScreen
-import pl.thelpy.feature.onboarding.learning.LearningUiState
 import pl.thelpy.feature.onboarding.link.LinkError
 import pl.thelpy.feature.onboarding.link.LinkScreen
 import pl.thelpy.feature.onboarding.link.LinkUiState
@@ -31,8 +29,8 @@ import pl.thelpy.feature.onboarding.watch.WatchUiState
 import pl.thelpy.feature.onboarding.welcome.WelcomeScreen
 
 /**
- * T-031/T-043 baselines: every state SPEC §5.2 lists for P01–P09 (plus P03 connection error, P05 loading/error, P07
- * blocked notifications, P08 off, P09 without a watch), each in light, dark and font scale 2:
+ * T-031/T-043 baselines: every state SPEC §5.2 lists for P01–P08 (plus P03 connection error, P05 loading/error, P07
+ * blocked notifications, P08 off), each in light, dark and font scale 2:
  * `src/test/screenshots/onboarding_<screen>_<state>_<variant>.png`.
  */
 @RunWith(AndroidJUnit4::class)
@@ -164,18 +162,6 @@ internal class OnboardingScreenshotTest {
             AppLock(AppLockUiState.Content(enabled = true, deviceLockSet = false))
         }
 
-    @Test
-    fun p09Default() =
-        capture("onboarding_p09_learning_default") {
-            LearningScreen(state = LearningUiState.Content(learningDays = 7, watchReady = true), onEvent = {})
-        }
-
-    @Test
-    fun p09NoWatch() =
-        capture("onboarding_p09_learning_no_watch") {
-            LearningScreen(state = LearningUiState.Content(learningDays = 7, watchReady = false), onEvent = {})
-        }
-
     private fun capture(
         name: String,
         content: @Composable () -> Unit,
@@ -232,6 +218,6 @@ internal class OnboardingScreenshotTest {
 
     @Composable
     private fun AppLock(state: AppLockUiState) {
-        AppLockScreen(state = state, onEvent = {}, onOpenSecuritySettings = {}, onBack = {}, onNext = {})
+        AppLockScreen(state = state, onEvent = {}, onOpenSecuritySettings = {}, onBack = {})
     }
 }

@@ -11,7 +11,6 @@ import kotlinx.serialization.Serializable
 import pl.thelpy.feature.onboarding.applock.AppLockScreenRoute
 import pl.thelpy.feature.onboarding.beforeyoustart.BeforeYouStartScreenRoute
 import pl.thelpy.feature.onboarding.consents.ConsentsScreenRoute
-import pl.thelpy.feature.onboarding.learning.LearningScreenRoute
 import pl.thelpy.feature.onboarding.link.LinkScreenRoute
 import pl.thelpy.feature.onboarding.linked.LinkedScreenRoute
 import pl.thelpy.feature.onboarding.qr.QrScanScreenRoute
@@ -23,8 +22,8 @@ import pl.thelpy.feature.onboarding.welcome.WelcomeScreen
 public data object OnboardingGraph
 
 /**
- * Nested graph of the setup after linking, P06–P09. A sibling of [OnboardingGraph] on the root, so `:app` can start
- * here when a session is stored but the onboarding was not completed (the app was closed during P06–P09).
+ * Nested graph of the setup after linking, P06–P08. A sibling of [OnboardingGraph] on the root, so `:app` can start
+ * here when a session is stored but the onboarding was not completed (the app was closed during P06–P08).
  */
 @Serializable
 public data object OnboardingSetupGraph
@@ -61,7 +60,7 @@ public data object WatchRoute
 
 /**
  * P06 Połącz zegarek opened from P29 "Połącz zegarek ponownie" (D-083): the same screen outside the onboarding, for a
- * patient who skipped the watch or paired a new one. Back (or "Gotowe") returns; P07–P09 and `onboardingCompleted` are
+ * patient who skipped the watch or paired a new one. Back (or "Gotowe") returns; P07–P08 and `onboardingCompleted` are
  * untouched.
  */
 @Serializable
@@ -75,13 +74,9 @@ public data object ConsentsRoute
 @Serializable
 public data object AppLockRoute
 
-/** P09 Pierwszy tydzień (T-043). */
-@Serializable
-public data object LearningRoute
-
 /**
- * P01–P09 as two root-level graphs: [OnboardingGraph] (P01–P05) and [OnboardingSetupGraph] (P06–P09). Cross-feature
- * exits are callbacks wired in `:app`: [onOpenHelp] (P02 → P28), [onOpenDataSent] (P07 → P30) and [onFinished] (P09:
+ * P01–P08 as two root-level graphs: [OnboardingGraph] (P01–P05) and [OnboardingSetupGraph] (P06–P08). Cross-feature
+ * exits are callbacks wired in `:app`: [onOpenHelp] (P02 → P28), [onOpenDataSent] (P07 → P30) and [onFinished] (P08:
  * onboarding completed and stored → Dziś; `:app` clears the onboarding back stack).
  */
 public fun NavGraphBuilder.onboardingGraph(
@@ -153,7 +148,7 @@ private fun NavGraphBuilder.linkScreens(
     }
 }
 
-/** P06–P09 (T-043): watch, consents, app lock, learning week; P09 completes the onboarding. */
+/** P06–P08 (T-043): watch, consents, app lock; P08 completes the onboarding (P09 dropped, D-102). */
 private fun NavGraphBuilder.setupScreens(
     navController: NavController,
     onOpenDataSent: () -> Unit,
@@ -172,11 +167,8 @@ private fun NavGraphBuilder.setupScreens(
     composable<AppLockRoute> {
         AppLockScreenRoute(
             onBack = { navController.popBackStack() },
-            onNext = { navController.navigate(LearningRoute) { launchSingleTop = true } },
+            onFinish = onFinished,
         )
-    }
-    composable<LearningRoute> {
-        LearningScreenRoute(onFinish = onFinished)
     }
 }
 

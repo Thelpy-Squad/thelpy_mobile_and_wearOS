@@ -308,15 +308,13 @@ internal class PocFlowsTest {
         await(heading("Połączono z: Marta Wiśniewska"))
         click(hasText("Dalej") and hasClickAction())
 
-        // P06–P09 (T-043) with the defaults: simulated watch connected, consents off, app lock on.
+        // P06–P08 (T-043) with the defaults: simulated watch connected, consents off, app lock on.
         await(heading("Połącz zegarek"))
         await(hasText("Dalej") and hasClickAction())
         click(hasText("Dalej") and hasClickAction())
         await(heading("Zgody"))
         click(hasText("Dalej") and hasClickAction())
         await(heading("Blokada aplikacji"))
-        click(hasText("Dalej") and hasClickAction())
-        await(heading("Pierwszy tydzień"))
         click(hasText("Przejdź do aplikacji") and hasClickAction())
     }
 

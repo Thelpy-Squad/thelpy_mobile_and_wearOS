@@ -22,7 +22,7 @@ import pl.thelpy.feature.moments.survey.SurveyPreviewData
 import pl.thelpy.feature.moments.survey.SurveyScreen
 
 /**
- * Roborazzi baselines for the states of SPEC §5.2: P16 (empty, filled), P17 (list, empty, learning banner), P18
+ * Roborazzi baselines for the states of SPEC §5.2: P16 (empty, filled), P17 (list, empty), P18
  * (described, not described) and P19 (default, plus the patient's own choices).
  */
 @RunWith(AndroidJUnit4::class)
@@ -60,9 +60,6 @@ class MomentsScreenshotTest {
 
     @Test
     fun p17_moments_empty() = list("p17_moments_empty", MomentListPreviewData.empty)
-
-    @Test
-    fun p17_moments_learning() = list("p17_moments_learning", MomentListPreviewData.learning)
 
     @Test
     fun p18_detail_described() = detail("p18_detail_described", MomentDetailPreviewData.described)

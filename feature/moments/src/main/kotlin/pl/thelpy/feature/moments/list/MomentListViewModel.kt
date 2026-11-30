@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -19,27 +18,22 @@ import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.today
 import pl.thelpy.core.data.repository.ConfigRepository
 import pl.thelpy.core.data.repository.MomentRepository
-import pl.thelpy.core.data.repository.SensorRepository
-import pl.thelpy.core.data.repository.SettingsRepository
 import pl.thelpy.core.model.Moment
 import pl.thelpy.core.model.MomentStatus
 import pl.thelpy.core.model.TherapyStatus
 import java.time.Clock
-import java.time.LocalDate
 import javax.inject.Inject
 
 /**
- * P17: the patient's moments (local only), filtered "Do opisu / Wszystkie" and grouped by day, plus the learning
- * banner while the watch has no baseline yet.
+ * P17: the patient's moments (local only), filtered "Do opisu / Wszystkie" and grouped by day. The learning-week banner
+ * was removed (D-102).
  */
 @HiltViewModel
 internal class MomentListViewModel
     @Inject
     constructor(
         momentRepository: MomentRepository,
-        settingsRepository: SettingsRepository,
         private val configRepository: ConfigRepository,
-        sensorRepository: SensorRepository,
         private val clock: Clock,
     ) : ViewModel() {
         /** `null` = not chosen yet: "Do opisu" while something waits to be described, otherwise "Wszystkie". */
@@ -47,19 +41,10 @@ internal class MomentListViewModel
         private val effects = Channel<MomentListEffect>(Channel.BUFFERED)
         val effect: Flow<MomentListEffect> = effects.receiveAsFlow()
 
-        private val learning: Flow<LearningPeriod?> =
-            combine(
-                settingsRepository.settings.map { it.learningStartDate }.distinctUntilChanged(),
-                configRepository.config.map { it?.learningPeriodDays }.distinctUntilChanged(),
-                sensorRepository.latestBaseline.map { it != null }.distinctUntilChanged(),
-            ) { startDate, periodDays, hasBaseline ->
-                learningPeriod(startDate, periodDays ?: DEFAULT_LEARNING_DAYS, hasBaseline, clock.today())
-            }
-
         val uiState: StateFlow<MomentListUiState> =
-            combine(momentRepository.moments, selectedFilter, learning) { moments, selected, learning ->
+            combine(momentRepository.moments, selectedFilter) { moments, selected ->
                 if (moments.isEmpty()) {
-                    MomentListUiState.Empty(learning)
+                    MomentListUiState.Empty
                 } else {
                     val toDescribe = moments.count { it.status == MomentStatus.TO_DESCRIBE }
                     val filter = selected ?: if (toDescribe > 0) MomentFilter.TO_DESCRIBE else MomentFilter.ALL
@@ -73,7 +58,6 @@ internal class MomentListViewModel
                         filter = filter,
                         days = groupByDay(shown),
                         toDescribeCount = toDescribe,
-                        learning = learning,
                         today = clock.today(),
                     )
                 }
@@ -103,23 +87,7 @@ internal class MomentListViewModel
         }
 
         internal companion object {
-            /** SPEC §10.3 when the config is not cached yet. */
-            const val DEFAULT_LEARNING_DAYS: Int = 7
             private const val STOP_TIMEOUT_MS = 5_000L
-
-            /**
-             * Learning while there is no baseline and the period (from [startDate], if sensor collection has started)
-             * has not ended; after the period the banner disappears even if the baseline still waits for data.
-             */
-            fun learningPeriod(
-                startDate: LocalDate?,
-                periodDays: Int,
-                hasBaseline: Boolean,
-                today: LocalDate,
-            ): LearningPeriod? {
-                val periodOver = startDate != null && !today.isBefore(startDate.plusDays(periodDays.toLong()))
-                return if (hasBaseline || periodDays <= 0 || periodOver) null else LearningPeriod(periodDays)
-            }
 
             /** Newest day first, newest moment first within a day (Europe/Warsaw). */
             fun groupByDay(moments: List<Moment>): List<MomentDay> =

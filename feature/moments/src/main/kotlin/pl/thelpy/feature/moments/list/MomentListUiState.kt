@@ -9,9 +9,7 @@ internal sealed interface MomentListUiState {
     data object Loading : MomentListUiState
 
     /** No moments at all. */
-    data class Empty(
-        val learning: LearningPeriod?,
-    ) : MomentListUiState
+    data object Empty : MomentListUiState
 
     /**
      * @param days moments matching [filter], grouped by day (Europe/Warsaw), newest first; may be empty when every
@@ -21,18 +19,12 @@ internal sealed interface MomentListUiState {
         val filter: MomentFilter,
         val days: List<MomentDay>,
         val toDescribeCount: Int,
-        val learning: LearningPeriod?,
         val today: LocalDate,
     ) : MomentListUiState
 }
 
 /** "Do opisu / Wszystkie". */
 internal enum class MomentFilter { TO_DESCRIBE, ALL }
-
-/** The watch is still learning the patient's calm (no baseline yet, SPEC §10.3): moments are manual meanwhile. */
-internal data class LearningPeriod(
-    val days: Int,
-)
 
 internal data class MomentDay(
     val date: LocalDate,
