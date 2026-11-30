@@ -42,11 +42,24 @@ internal class ApiLoggingInterceptor
                     method = method,
                     url = url,
                     tookMs = started.elapsedNow().inWholeMilliseconds,
-                    body = response.peekBody(MAX_PEEK_BYTES).string(),
+                    body = response.loggableBody(),
                 )
             if (response.isSuccessful) Timber.tag(TAG).i(entry) else Timber.tag(TAG).w(entry)
             return response
         }
+
+        /**
+         * The body for the log. A Server-Sent Events stream (`/patient/events`, D-099) is never read here: it does not
+         * end, so peeking at it would block until [MAX_PEEK_BYTES] arrived and the events would never reach the app.
+         */
+        private fun Response.loggableBody(): String =
+            if (body.contentType()?.subtype ==
+                EVENT_STREAM_SUBTYPE
+            ) {
+                STREAM_NOT_LOGGED
+            } else {
+                peekBody(MAX_PEEK_BYTES).string()
+            }
 
         private fun Request.bodyText(): String? =
             body?.let {
@@ -62,6 +75,8 @@ internal class ApiLoggingInterceptor
         internal companion object {
             const val TAG: String = "ThelpyApi"
             private const val MAX_PEEK_BYTES = 64L * 1024
+            private const val EVENT_STREAM_SUBTYPE = "event-stream"
+            const val STREAM_NOT_LOGGED: String = "(event stream: body not logged, events go to the app)"
         }
     }
 
