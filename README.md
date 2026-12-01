@@ -120,7 +120,8 @@ A release build for recording the demo with the real watch, without a backend:
 
 `-Pthelpy.demo=true` turns `mockRelease` into the demo: minified release UI (no debug menu, label "Thelpy", app icon),
 the mock backend (link with `K7M-4QX`), the real Galaxy Watch (applicationId `pl.thelpy.app`), no `FLAG_SECURE` so the
-screen can be recorded, and four weeks of sample ratings, moments and a note on the first start. Both release builds
+screen can be recorded, and four weeks of sample ratings, moments and a note on the first start (only on a phone
+without ratings or moments of its own). Both release builds
 are signed with the debug key, so build phone and watch on the same machine (`./scripts/check-signing.sh`). A demo
 build is never shipped; without the property every build is unchanged. Before recording: Health Sensor developer mode
 on the watch, and turn the app lock off in Profil if the prompt should not appear.

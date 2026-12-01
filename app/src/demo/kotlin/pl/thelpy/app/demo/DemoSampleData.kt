@@ -6,6 +6,7 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.flow.first
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.today
 import pl.thelpy.core.data.repository.MomentRepository
@@ -21,7 +22,8 @@ import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * Demo build only (D-103): local sample data through the repositories, written once per install. Four weeks of daily
+ * Demo build only (D-103): local sample data through the repositories, written once per install and only on a phone
+ * without ratings or moments of its own. Four weeks of daily
  * ratings with feelings (today stays unrated, so "Oceń dzień" can be shown live), moments of the last days (described,
  * taken to the session, and one to describe) and the week's note. Nothing is sent anywhere.
  */
@@ -39,7 +41,14 @@ internal class DemoSampleData
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (prefs.getBoolean(KEY_SEEDED, false)) return
             try {
-                seed(clock.today())
+                // A phone that already has the patient's own data (e.g. the field test) keeps it untouched.
+                val today = clock.today()
+                val ownRatings = ratingRepository.observeRatings(today.minusDays(OWN_DATA_LOOKBACK_DAYS), today).first()
+                if (ownRatings.isNotEmpty() || momentRepository.moments.first().isNotEmpty()) {
+                    prefs.edit().putBoolean(KEY_SEEDED, true).apply()
+                    return
+                }
+                seed(today)
                 prefs.edit().putBoolean(KEY_SEEDED, true).apply()
             } catch (e: CancellationException) {
                 throw e
@@ -90,6 +99,7 @@ internal class DemoSampleData
             const val PREFS = "thelpy_demo"
             const val KEY_SEEDED = "seeded"
             const val DETECTOR_VERSION = "demo-seed"
+            const val OWN_DATA_LOOKBACK_DAYS = 365L
 
             // Section keys and titles of the mock config (SPEC §9.2).
             const val WEEK_KEY = "week"
