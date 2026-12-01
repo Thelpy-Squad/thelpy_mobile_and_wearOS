@@ -7,7 +7,9 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.BufferedSource
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -111,6 +113,43 @@ class ApiLoggingInterceptorTest {
         assertEquals(WARN, failure.priority)
         assertTrue(failure.message, failure.message.startsWith("✕ GET $BASE/patient/config failed after"))
         assertTrue(failure.message, failure.message.endsWith("IOException: connection refused"))
+    }
+
+    /** D-099: the SSE stream never ends; peeking at it blocked every event until the app went to the background. */
+    @Test
+    fun anEventStreamIsNotReadByTheLogger() {
+        val untouched =
+            object : ResponseBody() {
+                override fun contentType() = "text/event-stream".toMediaType()
+
+                override fun contentLength(): Long = -1L
+
+                override fun source(): BufferedSource = throw AssertionError("the logger read the event stream")
+
+                override fun close() = Unit
+            }
+
+        OkHttpClient
+            .Builder()
+            .addInterceptor(ApiLoggingInterceptor())
+            .addInterceptor(
+                Interceptor { chain ->
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("")
+                        .body(untouched)
+                        .build()
+                },
+            ).build()
+            .newCall(Request.Builder().url("$BASE/patient/events").build())
+            .execute()
+
+        val response = entries.last()
+        assertTrue(response.message, response.message.startsWith("← 200 GET $BASE/patient/events"))
+        assertTrue(response.message, response.message.endsWith(ApiLoggingInterceptor.STREAM_NOT_LOGGED))
     }
 
     @Test
