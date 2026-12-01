@@ -8,7 +8,9 @@ import android.content.res.Configuration
 import android.provider.Settings
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -28,16 +30,27 @@ import pl.thelpy.feature.onboarding.R
 import pl.thelpy.feature.onboarding.ui.OnboardingScaffold
 import pl.thelpy.feature.onboarding.ui.announced
 
-/** P08 route: checks whether the phone has a screen lock on every resume and opens the security settings. */
+/**
+ * P08 route: checks whether the phone has a screen lock on every resume and opens the security settings; [onFinish]
+ * leaves the onboarding once the completion flag is stored.
+ */
 @Composable
 internal fun AppLockScreenRoute(
     onBack: () -> Unit,
-    onNext: () -> Unit,
+    onFinish: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AppLockViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val currentOnFinish by rememberUpdatedState(onFinish)
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                AppLockEffect.Finished -> currentOnFinish()
+            }
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.onEvent(AppLockEvent.DeviceLockChecked(context.hasDeviceLock()))
     }
@@ -46,7 +59,6 @@ internal fun AppLockScreenRoute(
         onEvent = viewModel::onEvent,
         onOpenSecuritySettings = context::openSecuritySettings,
         onBack = onBack,
-        onNext = onNext,
         modifier = modifier,
     )
 }
@@ -61,7 +73,6 @@ internal fun AppLockScreen(
     onEvent: (AppLockEvent) -> Unit,
     onOpenSecuritySettings: () -> Unit,
     onBack: () -> Unit,
-    onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val content = state as? AppLockUiState.Content
@@ -71,9 +82,10 @@ internal fun AppLockScreen(
         onBack = onBack,
         bottomBar = {
             ThelpyButton(
-                text = stringResource(R.string.onboarding_action_next),
-                onClick = onNext,
+                text = stringResource(R.string.onboarding_app_lock_finish),
+                onClick = { onEvent(AppLockEvent.Finish) },
                 enabled = content != null,
+                loading = content?.finishing == true,
                 fullWidth = true,
             )
         },
@@ -126,7 +138,6 @@ private fun AppLockScreenPreview() {
             onEvent = {},
             onOpenSecuritySettings = {},
             onBack = {},
-            onNext = {},
         )
     }
 }

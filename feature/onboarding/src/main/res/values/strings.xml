@@ -89,16 +89,5 @@
     <string name="onboarding_app_lock_no_device_lock">Telefon nie ma ustawionej blokady ekranu. Bez niej Thelpy nie poprosi o odblokowanie.</string>
     <string name="onboarding_app_lock_set_device_lock">Ustaw blokadę ekranu</string>
 
-    <!-- P09 Pierwszy tydzień (T-043) -->
-    <string name="onboarding_learning_title">Pierwszy tydzień</string>
-    <plurals name="onboarding_learning_banner">
-        <item quantity="one">Przez %d dzień zegarek poznaje Twój spokój.</item>
-        <item quantity="few">Przez %d dni zegarek poznaje Twój spokój.</item>
-        <item quantity="many">Przez %d dni zegarek poznaje Twój spokój.</item>
-        <item quantity="other">Przez %d dni zegarek poznaje Twój spokój.</item>
-    </plurals>
-    <string name="onboarding_learning_manual">W tym czasie Thelpy nie pyta o momenty. Gdy coś się dzieje, oznacz moment ręcznie przyciskiem „Oznacz moment”.</string>
-    <string name="onboarding_learning_after">Potem Thelpy czasem zapyta, co się działo, gdy ciało było bardziej spięte. Ty decydujesz, czy odpowiesz.</string>
-    <string name="onboarding_learning_no_watch">Tydzień poznawania zacznie się, gdy zegarek prześle pierwsze dane. Zegarek i dane z czujników włączysz w Profilu.</string>
-    <string name="onboarding_learning_go_to_app">Przejdź do aplikacji</string>
+    <string name="onboarding_app_lock_finish">Przejdź do aplikacji</string>
 </resources>

@@ -21,7 +21,6 @@ internal sealed interface TodayUiState {
         val greeting: TodayGreeting,
         val session: TodaySession?,
         val therapyEnded: Boolean,
-        val learning: Boolean,
         val cards: List<TodayCard>,
         val canMarkMoment: Boolean,
         val week: List<TodayWeekDay> = emptyList(),
@@ -58,7 +57,6 @@ internal sealed interface TodayCard {
 
     data class Moments(
         val toDescribe: Int,
-        val learning: Boolean,
     ) : TodayCard
 
     /** Today's homework: [done] of [total] due today. */

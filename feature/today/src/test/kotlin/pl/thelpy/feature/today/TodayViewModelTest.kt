@@ -68,7 +68,7 @@ class TodayViewModelTest {
             assertEquals(
                 listOf(
                     TodayCard.Rating(face = null),
-                    TodayCard.Moments(toDescribe = 0, learning = false),
+                    TodayCard.Moments(toDescribe = 0),
                     TodayCard.Tasks(done = 0, total = 2),
                     TodayCard.Notes(snippet = null),
                 ),
@@ -130,7 +130,7 @@ class TodayViewModelTest {
             assertEquals(
                 listOf(
                     TodayCard.Rating(face = 4),
-                    TodayCard.Moments(toDescribe = 2, learning = false),
+                    TodayCard.Moments(toDescribe = 2),
                     TodayCard.Tasks(done = 1, total = 2),
                     TodayCard.Notes(snippet = "Rozmowa z mamą"),
                 ),
@@ -173,16 +173,13 @@ class TodayViewModelTest {
             assertTrue(content(viewModel()).week.isEmpty())
         }
 
+    /** D-102: the learning week has no notice on Dziś any more; the moments card looks the same during it. */
     @Test
-    fun learningPeriodMarksTheMomentsCard() =
+    fun learningPeriodDoesNotChangeTheMomentsCard() =
         runTest {
-            settings.settingsFlow.value = AppSettings(learningStartDate = today.minusDays(6))
-            val learning = content(viewModel())
-            assertTrue(learning.learning)
-            assertEquals(TodayCard.Moments(toDescribe = 0, learning = true), learning.cards[1])
+            settings.settingsFlow.value = AppSettings(learningStartDate = today.minusDays(1))
 
-            settings.settingsFlow.value = AppSettings(learningStartDate = today.minusDays(7))
-            assertFalse(content(viewModel()).learning)
+            assertEquals(TodayCard.Moments(toDescribe = 0), content(viewModel()).cards[1])
         }
 
     @Test
@@ -196,7 +193,6 @@ class TodayViewModelTest {
             assertTrue(content.therapyEnded)
             assertNull(content.session)
             assertFalse(content.canMarkMoment)
-            assertFalse(content.learning)
             assertEquals(4, content.cards.size)
         }
 

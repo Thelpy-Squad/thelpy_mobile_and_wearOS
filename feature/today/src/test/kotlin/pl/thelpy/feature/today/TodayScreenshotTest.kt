@@ -38,9 +38,6 @@ class TodayScreenshotTest {
     fun rated() = captureAllVariants("today_rated") { Today(TodayPreviewData.rated) }
 
     @Test
-    fun learning() = captureAllVariants("today_learning") { Today(TodayPreviewData.learning) }
-
-    @Test
     fun singleWidget() = captureAllVariants("today_single_widget") { Today(TodayPreviewData.singleWidget) }
 
     @Test

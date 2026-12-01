@@ -20,8 +20,6 @@ import pl.thelpy.feature.onboarding.applock.AppLockUiState
 import pl.thelpy.feature.onboarding.beforeyoustart.BeforeYouStartScreen
 import pl.thelpy.feature.onboarding.consents.ConsentsScreen
 import pl.thelpy.feature.onboarding.consents.ConsentsUiState
-import pl.thelpy.feature.onboarding.learning.LearningScreen
-import pl.thelpy.feature.onboarding.learning.LearningUiState
 import pl.thelpy.feature.onboarding.link.LinkError
 import pl.thelpy.feature.onboarding.link.LinkScreen
 import pl.thelpy.feature.onboarding.link.LinkUiState
@@ -34,7 +32,7 @@ import pl.thelpy.feature.onboarding.watch.WatchScreen
 import pl.thelpy.feature.onboarding.watch.WatchUiState
 import pl.thelpy.feature.onboarding.welcome.WelcomeScreen
 
-/** T-081 for P01–P09: every state at font scale 1 and 2, plus the semantics fixed in the accessibility pass. */
+/** T-081 for P01–P08: every state at font scale 1 and 2, plus the semantics fixed in the accessibility pass. */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w412dp-h3000dp")
 internal class OnboardingAccessibilityTest {
@@ -71,8 +69,6 @@ internal class OnboardingAccessibilityTest {
             "P07 blocked" to { Consent(ConsentsUiState.Content(Consents(), notificationsBlocked = true)) },
             "P08 choose" to { AppLock(AppLockUiState.Content(enabled = true)) },
             "P08 no device lock" to { AppLock(AppLockUiState.Content(enabled = true, deviceLockSet = false)) },
-            "P09" to { Learning(watchReady = true) },
-            "P09 no watch" to { Learning(watchReady = false) },
         )
 
     /** Reduced motion: a loading button draws a static arc, so the rule can idle (D-022). */
@@ -197,11 +193,6 @@ internal class OnboardingAccessibilityTest {
 
     @Composable
     private fun AppLock(state: AppLockUiState) {
-        AppLockScreen(state = state, onEvent = {}, onOpenSecuritySettings = {}, onBack = {}, onNext = {})
-    }
-
-    @Composable
-    private fun Learning(watchReady: Boolean) {
-        LearningScreen(state = LearningUiState.Content(learningDays = 7, watchReady = watchReady), onEvent = {})
+        AppLockScreen(state = state, onEvent = {}, onOpenSecuritySettings = {}, onBack = {})
     }
 }

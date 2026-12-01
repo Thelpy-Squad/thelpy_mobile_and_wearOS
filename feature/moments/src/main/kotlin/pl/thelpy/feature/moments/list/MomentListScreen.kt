@@ -102,8 +102,8 @@ internal fun MomentListRoute(
 }
 
 /**
- * P17 Momenty (SPEC §5.2): filter "Do opisu / Wszystkie", gear → P19, MomentCards grouped by day, the learning banner
- * while the watch learns. Stateless; drawn below the top bar and sub-tabs of the Notes tab (P24).
+ * P17 Momenty (SPEC §5.2): filter "Do opisu / Wszystkie", gear → P19, MomentCards grouped by day. Stateless; drawn
+ * below the top bar and sub-tabs of the Notes tab (P24).
  */
 @Composable
 internal fun MomentListScreen(
@@ -121,7 +121,6 @@ internal fun MomentListScreen(
             is MomentListUiState.Empty -> {
                 MomentList(
                     filter = null,
-                    learning = state.learning,
                     onEvent = onEvent,
                     onOpenSettings = onOpenSettings,
                     modifier = Modifier.weight(1f),
@@ -138,7 +137,6 @@ internal fun MomentListScreen(
             is MomentListUiState.Content -> {
                 MomentList(
                     filter = state.filter,
-                    learning = state.learning,
                     onEvent = onEvent,
                     onOpenSettings = onOpenSettings,
                     modifier = Modifier.weight(1f),
@@ -173,7 +171,6 @@ internal fun MomentListScreen(
 @Composable
 private fun MomentList(
     filter: MomentFilter?,
-    learning: LearningPeriod?,
     onEvent: (MomentListEvent) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -191,14 +188,6 @@ private fun MomentList(
                 onSelectFilter = { onEvent(MomentListEvent.FilterSelected(it)) },
                 onOpenSettings = onOpenSettings,
             )
-        }
-        if (learning != null) {
-            item(key = "learning") {
-                ThelpyBanner(
-                    text = pluralStringResource(R.plurals.moments_learning_banner, learning.days, learning.days),
-                    tone = BannerTone.Learning,
-                )
-            }
         }
         content()
     }
@@ -343,29 +332,10 @@ internal object MomentListPreviewData {
                     ),
                 ),
             toDescribeCount = 1,
-            learning = null,
             today = today,
         )
 
-    val empty: MomentListUiState.Empty = MomentListUiState.Empty(learning = null)
-
-    val learning: MomentListUiState.Content =
-        MomentListUiState.Content(
-            filter = MomentFilter.TO_DESCRIBE,
-            days =
-                listOf(
-                    MomentDay(
-                        today,
-                        list.days
-                            .first()
-                            .moments
-                            .take(1),
-                    ),
-                ),
-            toDescribeCount = 1,
-            learning = LearningPeriod(days = 7),
-            today = today,
-        )
+    val empty: MomentListUiState.Empty = MomentListUiState.Empty
 }
 
 @Preview(name = "light")
@@ -390,20 +360,6 @@ private fun MomentListEmptyPreview() {
     ThelpyTheme {
         MomentListScreen(
             state = MomentListPreviewData.empty,
-            onEvent = {},
-            onOpenSettings = {},
-        )
-    }
-}
-
-@Preview(name = "light")
-@Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Preview(name = "font 2x", fontScale = 2f)
-@Composable
-private fun MomentListLearningPreview() {
-    ThelpyTheme {
-        MomentListScreen(
-            state = MomentListPreviewData.learning,
             onEvent = {},
             onOpenSettings = {},
         )

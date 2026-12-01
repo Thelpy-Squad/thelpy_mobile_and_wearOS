@@ -23,12 +23,6 @@
     <string name="moments_all_described_title">Wszystkie momenty są opisane</string>
     <string name="moments_all_described_body">Opisane momenty znajdziesz w zakładce „Wszystkie”.</string>
     <string name="moments_show_all">Pokaż wszystkie</string>
-    <plurals name="moments_learning_banner">
-        <item quantity="one">Przez %d dzień zegarek poznaje Twój spokój. Do tego czasu oznaczaj momenty ręcznie.</item>
-        <item quantity="few">Przez %d dni zegarek poznaje Twój spokój. Do tego czasu oznaczaj momenty ręcznie.</item>
-        <item quantity="many">Przez %d dni zegarek poznaje Twój spokój. Do tego czasu oznaczaj momenty ręcznie.</item>
-        <item quantity="other">Przez %d dni zegarek poznaje Twój spokój. Do tego czasu oznaczaj momenty ręcznie.</item>
-    </plurals>
 
     <!-- P16 Opis momentu -->
     <string name="moments_describe_no_data">Zegarek nie zapisał danych z tej chwili.</string>

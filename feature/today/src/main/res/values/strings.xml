@@ -49,7 +49,6 @@
         <item quantity="other">%d momentu do opisu</item>
     </plurals>
     <string name="today_moments_none">Nic nie czeka na opis</string>
-    <string name="today_moments_learning">Zegarek poznaje Twój spokój. Momenty możesz oznaczać ręcznie.</string>
     <string name="today_moments_action">Zobacz momenty</string>
     <string name="today_mark_moment">Oznacz moment</string>
     <string name="today_moment_saved">Zapisano moment z %1$s</string>
@@ -69,7 +68,6 @@
     <string name="today_notes_action">Otwórz notatkę</string>
 
     <!-- Banners and other states (SPEC §6). -->
-    <string name="today_learning_banner">Przez 7 dni zegarek poznaje Twój spokój. Do tego czasu oznaczaj momenty ręcznie.</string>
     <string name="today_therapy_ended">Terapia została zakończona. Twoje dane są tylko do odczytu.</string>
     <string name="today_no_widgets">Nic tu jeszcze nie ma</string>
     <string name="today_error">Nie udało się połączyć. Spróbuj ponownie za chwilę.</string>

@@ -46,7 +46,7 @@ two sessions (one note per cycle); *alias* = pseudonym given by the therapist (e
 | `:core:notifications` | Android lib | `pl.thelpy.core.notifications` | Channels, notification builders, reminder scheduler |
 | `:core:testing-jvm` | JVM | `pl.thelpy.core.testing.jvm` | `TestClock` (mutable `Clock`, Europe/Warsaw), synthetic signal builders |
 | `:core:testing` | Android lib | `pl.thelpy.core.testing` | Fakes, `MainDispatcherRule` (JUnit 4), Roborazzi helpers, `@TestInstallIn` replacements, re-exports `:core:testing-jvm` |
-| `:feature:onboarding` | Android lib | `pl.thelpy.feature.onboarding` | P01–P09 |
+| `:feature:onboarding` | Android lib | `pl.thelpy.feature.onboarding` | P01–P08 |
 | `:feature:today` | Android lib | `pl.thelpy.feature.today` | P10, P20 |
 | `:feature:rating` | Android lib | `pl.thelpy.feature.rating` | P11–P14 |
 | `:feature:moments` | Android lib | `pl.thelpy.feature.moments` | P15–P19 |
@@ -213,7 +213,7 @@ Phone frame 412×915 dp. Each "state" below needs a Roborazzi screenshot (mock f
 ### 5.1 Navigation map
 
 ```
-Root ─┬─ Onboarding graph (no session token): P01 → P02 → P03 (↔ P04) → P05 → P06 → P07 → P08 → P09 → Main
+Root ─┬─ Onboarding graph (no session token): P01 → P02 → P03 (↔ P04) → P05 → P06 → P07 → P08 → Main
       └─ Main graph (token present)
            ├─ Bottom tabs (from config): Dziś [always] · Notes [NOTES or MOMENTS enabled] · Terapia [HOMEWORK enabled]
            │     (Wgląd / Ćwiczenia reserved for later widget types INSIGHT / EXERCISES — hidden in MVP)
@@ -242,9 +242,8 @@ Disabling a widget hides UI but never deletes local data. Unknown types are igno
 | P05 | Połączono | "Połączono z: {therapist}", list of enabled widgets with one-line descriptions, "Wszystkie ustawienia zobaczysz w Profilu", "Dalej" | default |
 | P06 | Połącz zegarek | Watch illustration, steps, status | searching, connected (model name), no watch → Text "Pomiń na razie" |
 | P07 | Zgody | ToggleRows: Powiadomienia (requests POST_NOTIFICATIONS), Dane z czujników (processed on phone), Liczniki momentów na serwerze ("tylko liczba i pora dnia, bez treści; terapeuta widzi je w dniu sesji"); link "Co jest wysyłane" (→ P30) | default |
-| P08 | Blokada aplikacji | Choose device lock/biometrics (default on) | choose, set |
-| P09 | Pierwszy tydzień | Learning banner "Przez 7 dni zegarek poznaje Twój spokój", explanation that moments are manual meanwhile, "Przejdź do aplikacji" | default |
-| P10 | Dziś | Top bar large "Dziś" (Help, Profile); display greeting by time of day ("Dzień dobry"/"Dobry wieczór") — no name; SessionCard; WidgetCards for enabled widgets (rating + calendar card with this week's MoodHistory and "Zobacz kalendarz" (D-097), moments to describe, today's tasks, notes); Tonal "Oznacz moment" (if MOMENTS); bottom bar | no rating yet, rated, learning period, single widget, therapy ended (→ P32 banner), dark, fontScale 2 |
+| P08 | Blokada aplikacji | Choose device lock/biometrics (default on), "Przejdź do aplikacji" (last onboarding step, D-102) | choose, set |
+| P10 | Dziś | Top bar large "Dziś" (Help, Profile); display greeting by time of day ("Dzień dobry"/"Dobry wieczór") — no name; SessionCard; WidgetCards for enabled widgets (rating + calendar card with this week's MoodHistory and "Zobacz kalendarz" (D-097), moments to describe, today's tasks, notes); Tonal "Oznacz moment" (if MOMENTS); bottom bar | no rating yet, rated, single widget, therapy ended (→ P32 banner), dark, fontScale 2 |
 | P11 | Ocena — uczucia | Back, StepDots 1/2, headline "Co było dziś obecne?", EmotionGroup (§9.3), "Dalej" (enabled ≥1) | none, 3 selected, wrap layout variant |
 | P12 | Ocena — buźka | StepDots 2/2, selected chips, headline "Jak oceniasz cały dzień?", FaceScale, "Zapisz" | none, selected |
 | P13 | Zapisano | Calm check, "Zapisano ocenę na dziś", MoodHistory week, Tonal "Wróć do Dziś" | default |
@@ -252,7 +251,7 @@ Disabling a widget hides UI but never deletes local data. Unknown types are igno
 | — | Kalendarz (D-097) | Back; month header (arrows, "Marzec 2026"), weekday row pn–nd, month grid of `MoodCalendarDay` (face, visit pill, today ring), legend; selected day in a WidgetCard: visits "Wizyta o 17:00, 50 min", "Ocena dnia: …" + feelings, "Oceń dzień" for today unrated | today rated, rate today, past visit selected, empty, loading |
 | P15 | Powiadomienie o momencie | System notification (§11) | lock screen public, expanded |
 | P16 | Opis momentu (sheet) | Time, TensionChart, field "Co się działo?", EmotionGroup, TakeToSession toggle, "Zapisz", Text "Opiszę później" | empty, filled |
-| P17 | Momenty (tab in Notes) | Filter "Do opisu / Wszystkie", MomentCards grouped by day, gear → P19 | list, empty, learning banner |
+| P17 | Momenty (tab in Notes) | Filter "Do opisu / Wszystkie", MomentCards grouped by day, gear → P19 | list, empty |
 | P18 | Szczegóły momentu | TensionChart with axis, description, feelings, source, TakeToSession, "Edytuj", "Usuń" | described, not described |
 | P19 | Ustawienia momentów | Daily prompt limit 0–5 (default 3), ToggleRow "Tylko zapisuj, nie pytaj", quiet hours (default 22:00–07:00) | default |
 | P20 | Oznaczono moment | P10 with snackbar "Zapisano moment z {HH:mm}" + action "Opisz" | default |
@@ -293,7 +292,6 @@ Tone: second person, warm, short; describe, don't judge; propose, don't command.
 | session_locked | Widok sesji odblokuje się w dniu sesji |
 | session_today | %1$s widzi dziś widok sesji |
 | empty_generic | Nic tu jeszcze nie ma |
-| learning_banner | Przez 7 dni zegarek poznaje Twój spokój. Do tego czasu oznaczaj momenty ręcznie. |
 | not_monitored | Thelpy nie jest monitorowane i nie jest usługą ratunkową. |
 | sent_stays_title | Zostaje na telefonie |
 | sent_stays_body | Notatki, oceny samopoczucia, opisy momentów, dane z zegarka. |

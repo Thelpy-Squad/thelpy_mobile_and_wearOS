@@ -150,13 +150,12 @@ internal class TodayViewModel
             val config = inputs.config
             val today = clock.today()
             val ended = config.therapyStatus == TherapyStatus.ENDED
-            val learning = !ended && WidgetType.MOMENTS in config.widgets && isLearning(inputs.settings, config, today)
             val rating = inputs.weekRatings.firstOrNull { it.date == today }
             val cards =
                 CARD_ORDER.filter { it in config.widgets }.map { widget ->
                     when (widget) {
                         WidgetType.WELLBEING_RATING -> TodayCard.Rating(face = rating?.face)
-                        WidgetType.MOMENTS -> TodayCard.Moments(toDescribe = inputs.toDescribe, learning = learning)
+                        WidgetType.MOMENTS -> TodayCard.Moments(toDescribe = inputs.toDescribe)
                         WidgetType.HOMEWORK -> inputs.tasks
                         else -> TodayCard.Notes(snippet = noteSnippet(inputs.note, config))
                     }
@@ -165,7 +164,6 @@ internal class TodayViewModel
                 greeting = greeting(),
                 session = if (ended) null else session(config, today),
                 therapyEnded = ended,
-                learning = learning,
                 cards = cards,
                 canMarkMoment = !ended && WidgetType.MOMENTS in config.widgets,
                 week = if (WidgetType.WELLBEING_RATING in config.widgets) week(inputs, today) else emptyList(),
@@ -209,15 +207,6 @@ internal class TodayViewModel
                 viewToday = todaySession != null,
                 therapistName = config.therapistName,
             )
-        }
-
-        private fun isLearning(
-            settings: AppSettings,
-            config: PatientConfig,
-            today: LocalDate,
-        ): Boolean {
-            val start = settings.learningStartDate ?: return false
-            return today.isBefore(start.plusDays(config.learningPeriodDays.toLong()))
         }
 
         private fun noteSnippet(

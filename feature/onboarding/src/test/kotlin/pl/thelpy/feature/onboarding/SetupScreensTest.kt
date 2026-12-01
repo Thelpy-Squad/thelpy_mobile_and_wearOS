@@ -24,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.core.model.WatchConnection
+import pl.thelpy.core.testing.fakes.repository.FakeLearningPeriodRepository
 import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
 import pl.thelpy.core.testing.fakes.repository.FakeWatchRepository
 import pl.thelpy.feature.onboarding.applock.AppLockScreenRoute
@@ -162,7 +163,7 @@ internal class SetupScreensTest {
     }
 
     private fun setAppLock() {
-        val viewModel = AppLockViewModel(settings)
-        composeRule.setContent { ThelpyTheme { AppLockScreenRoute(onBack = {}, onNext = {}, viewModel = viewModel) } }
+        val viewModel = AppLockViewModel(settings, FakeLearningPeriodRepository())
+        composeRule.setContent { ThelpyTheme { AppLockScreenRoute(onBack = {}, onFinish = {}, viewModel = viewModel) } }
     }
 }

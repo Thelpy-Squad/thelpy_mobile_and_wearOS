@@ -205,9 +205,6 @@ private fun TodayContent(
         if (content.therapyEnded) {
             ThelpyBanner(text = stringResource(R.string.today_therapy_ended), tone = BannerTone.Neutral)
         }
-        if (content.learning) {
-            ThelpyBanner(text = stringResource(R.string.today_learning_banner), tone = BannerTone.Learning)
-        }
         content.session?.let { session -> TodaySessionCard(session) }
         if (content.cards.isEmpty()) {
             EmptyState(title = stringResource(R.string.today_no_widgets))
@@ -314,7 +311,6 @@ private fun MomentsCard(
         title = stringResource(R.string.today_moments_title),
         state =
             when {
-                card.learning -> WidgetCardState.Learning
                 card.toDescribe > 0 -> WidgetCardState.InProgress
                 else -> WidgetCardState.Empty
             },
@@ -322,10 +318,6 @@ private fun MomentsCard(
             when {
                 card.toDescribe > 0 -> {
                     polishPluralStringResource(R.plurals.today_moments_to_describe, card.toDescribe, card.toDescribe)
-                }
-
-                card.learning -> {
-                    stringResource(R.string.today_moments_learning)
                 }
 
                 else -> {
@@ -450,11 +442,10 @@ internal object TodayPreviewData {
             greeting = TodayGreeting.Day,
             session = session,
             therapyEnded = false,
-            learning = false,
             cards =
                 listOf(
                     TodayCard.Rating(face = null),
-                    TodayCard.Moments(toDescribe = 2, learning = false),
+                    TodayCard.Moments(toDescribe = 2),
                     TodayCard.Tasks(done = 1, total = 3),
                     TodayCard.Notes(snippet = "Trudna rozmowa w pracy, ale udało się powiedzieć, czego potrzebuję."),
                 ),
@@ -469,20 +460,8 @@ internal object TodayPreviewData {
             cards =
                 listOf(
                     TodayCard.Rating(face = 4),
-                    TodayCard.Moments(toDescribe = 0, learning = false),
+                    TodayCard.Moments(toDescribe = 0),
                     TodayCard.Tasks(done = 3, total = 3),
-                    TodayCard.Notes(snippet = null),
-                ),
-        )
-
-    val learning: TodayUiState.Content =
-        noRating.copy(
-            learning = true,
-            cards =
-                listOf(
-                    TodayCard.Rating(face = null),
-                    TodayCard.Moments(toDescribe = 0, learning = true),
-                    TodayCard.Tasks(done = 0, total = 2),
                     TodayCard.Notes(snippet = null),
                 ),
         )
@@ -502,7 +481,7 @@ internal object TodayPreviewData {
             cards =
                 listOf(
                     TodayCard.Rating(face = 3),
-                    TodayCard.Moments(toDescribe = 1, learning = false),
+                    TodayCard.Moments(toDescribe = 1),
                     TodayCard.Tasks(done = 0, total = 0),
                     TodayCard.Notes(snippet = "Co chcę zabrać ze sobą z terapii."),
                 ),

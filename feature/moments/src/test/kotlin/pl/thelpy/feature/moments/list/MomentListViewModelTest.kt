@@ -4,11 +4,8 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
-import pl.thelpy.core.model.AppSettings
-import pl.thelpy.core.model.Baseline
 import pl.thelpy.core.model.Feelings
 import pl.thelpy.core.model.Moment
 import pl.thelpy.core.model.MomentSource
@@ -17,8 +14,6 @@ import pl.thelpy.core.model.TherapyStatus
 import pl.thelpy.core.testing.MainDispatcherRule
 import pl.thelpy.core.testing.fakes.repository.FakeConfigRepository
 import pl.thelpy.core.testing.fakes.repository.FakeMomentRepository
-import pl.thelpy.core.testing.fakes.repository.FakeSensorRepository
-import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
 import pl.thelpy.core.testing.fakes.repository.TestData
 import pl.thelpy.core.testing.jvm.TestClock
 import java.time.Instant
@@ -46,16 +41,14 @@ class MomentListViewModelTest {
     private val mondayLater = moment("m-3", "2026-03-02T07:40:00Z", MomentStatus.TO_DESCRIBE)
 
     private val moments = FakeMomentRepository(clock)
-    private val settings = FakeSettingsRepository()
     private val config = FakeConfigRepository(TestData.config)
-    private val sensors = FakeSensorRepository().apply { baselineFlow.value = baseline() }
 
-    private fun viewModel() = MomentListViewModel(moments, settings, config, sensors, clock)
+    private fun viewModel() = MomentListViewModel(moments, config, clock)
 
     @Test
     fun noMoments_isEmpty() =
         runTest(mainDispatcherRule.testDispatcher) {
-            viewModel().uiState.test { assertEquals(MomentListUiState.Empty(learning = null), awaitState()) }
+            viewModel().uiState.test { assertEquals(MomentListUiState.Empty, awaitState()) }
         }
 
     @Test
@@ -148,46 +141,6 @@ class MomentListViewModelTest {
             }
         }
 
-    @Test
-    fun noBaseline_showsTheLearningBanner_withTheConfiguredPeriod() =
-        runTest(mainDispatcherRule.testDispatcher) {
-            sensors.baselineFlow.value = null
-            config.configFlow.value = TestData.config.copy(learningPeriodDays = 10)
-            settings.settingsFlow.value = AppSettings(learningStartDate = today.minusDays(2))
-            viewModel().uiState.test {
-                assertEquals(MomentListUiState.Empty(LearningPeriod(days = 10)), awaitState())
-                sensors.baselineFlow.value = baseline()
-                assertEquals(MomentListUiState.Empty(learning = null), awaitItem())
-            }
-        }
-
-    @Test
-    fun learningPeriod_rules() {
-        val learning = MomentListViewModel.Companion::learningPeriod
-        // Not started yet (no sensor data): moments are manual, banner shown.
-        assertEquals(LearningPeriod(7), learning(null, 7, false, today))
-        // Last day of the period.
-        assertEquals(LearningPeriod(7), learning(today.minusDays(6), 7, false, today))
-        // Period over: no banner even without a baseline.
-        assertNull(learning(today.minusDays(7), 7, false, today))
-        // Baseline ready or no learning period configured.
-        assertNull(learning(today, 7, true, today))
-        assertNull(learning(null, 0, false, today))
-    }
-
-    @Test
-    fun noConfigYet_usesTheDefaultPeriod() =
-        runTest(mainDispatcherRule.testDispatcher) {
-            sensors.baselineFlow.value = null
-            config.configFlow.value = null
-            viewModel().uiState.test {
-                assertEquals(
-                    MomentListUiState.Empty(LearningPeriod(MomentListViewModel.DEFAULT_LEARNING_DAYS)),
-                    awaitState(),
-                )
-            }
-        }
-
     private fun moment(
         id: String,
         startedAt: String,
@@ -196,8 +149,6 @@ class MomentListViewModelTest {
         feelings: Set<String> = emptySet(),
         takeToSession: Boolean = false,
     ) = Moment(id, Instant.parse(startedAt), MomentSource.WATCH, status, description, feelings, takeToSession, null)
-
-    private fun baseline() = Baseline(Instant.parse("2026-02-28T00:00:00Z"), 40.0, 5.0, 70.0, 4.0, 7)
 
     private suspend fun ReceiveTurbine<MomentListUiState>.awaitState(): MomentListUiState {
         var state = awaitItem()

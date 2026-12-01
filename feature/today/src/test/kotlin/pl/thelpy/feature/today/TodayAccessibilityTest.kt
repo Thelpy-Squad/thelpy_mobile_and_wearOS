@@ -25,7 +25,6 @@ class TodayAccessibilityTest {
         mapOf(
             "no rating" to TodayPreviewData.noRating,
             "rated" to TodayPreviewData.rated,
-            "learning" to TodayPreviewData.learning,
             "single widget" to TodayPreviewData.singleWidget,
             "session day" to TodayPreviewData.sessionDay,
             "therapy ended" to TodayPreviewData.therapyEnded,
