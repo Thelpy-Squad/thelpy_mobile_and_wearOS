@@ -15,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import pl.thelpy.core.database.model.IbiSampleEntity
+import pl.thelpy.core.database.model.ModelVerdictEntity
 import pl.thelpy.core.database.model.PhoneBatterySampleEntity
 import pl.thelpy.core.database.model.RawWatchFileEntity
 import pl.thelpy.core.database.model.SurveyResponseEntity
@@ -40,7 +41,7 @@ class MigrationTest {
 
     @Test
     fun theCurrentVersionHasAnExportedSchemaAndEveryStepHasAMigration() {
-        assertEquals(3, ThelpyDatabase.VERSION)
+        assertEquals(5, ThelpyDatabase.VERSION)
         assertEquals(true, schemaFile(ThelpyDatabase.VERSION).isFile)
         assertEquals(
             (1 until ThelpyDatabase.VERSION).map { it to it + 1 },
@@ -124,6 +125,179 @@ class MigrationTest {
                 val file = RawWatchFileEntity("file-1", t0, t0, "node-1", 42, "/data/raw/file-1.csv.gz")
                 migrated.rawWatchFileDao().insert(file)
                 assertEquals(listOf(file), migrated.rawWatchFileDao().all())
+            } finally {
+                migrated.close()
+            }
+        }
+
+    @Test
+    fun version3To4_keepsTheArousalTablesAndAddsModelVerdicts() =
+        runTest {
+            createAtVersion(3) { db ->
+                db.execSQL(
+                    "INSERT INTO survey_response (id, trigger, scheduled_at, prompted_at) VALUES (?, ?, ?, ?)",
+                    arrayOf<Any>("random-2026-03-02-0", "RANDOM", t0.toEpochMilli(), t0.toEpochMilli()),
+                )
+                db.execSQL(
+                    "INSERT INTO raw_watch_file (file_id, window_start, received_at, source_node, bytes, path) " +
+                        "VALUES (?, ?, ?, 'node-1', 42, '/data/raw/file-1.csv.gz')",
+                    arrayOf<Any>("file-1", t0.toEpochMilli(), t0.toEpochMilli()),
+                )
+            }
+
+            val migrated =
+                Room
+                    .databaseBuilder(context, ThelpyDatabase::class.java, NAME)
+                    .addMigrations(*ThelpyMigrations.ALL)
+                    .build()
+            try {
+                assertEquals(
+                    SurveyResponseEntity(
+                        id = "random-2026-03-02-0",
+                        trigger = SurveyTrigger.RANDOM,
+                        momentId = null,
+                        scheduledAt = t0,
+                        promptedAt = t0,
+                        answeredAt = null,
+                        updatedAt = null,
+                        arousal = null,
+                        valence = null,
+                    ),
+                    migrated.surveyResponseDao().get("random-2026-03-02-0"),
+                )
+                assertEquals(
+                    listOf(RawWatchFileEntity("file-1", t0, t0, "node-1", 42, "/data/raw/file-1.csv.gz")),
+                    migrated.rawWatchFileDao().all(),
+                )
+
+                val worn =
+                    ModelVerdictEntity(
+                        t = t0,
+                        probability = 0.5321468723,
+                        fired = true,
+                        worn = true,
+                        onWrist = true,
+                        imputed = 3,
+                        motion = 0.0123,
+                        modelId = "app_field",
+                        modelVersion = "step7-2026-11-25",
+                        computeMs = 14,
+                        receivedAt = t0.plusSeconds(5),
+                        hrBpm = null,
+                    )
+                val notWorn =
+                    worn.copy(
+                        t = t0.plusSeconds(30),
+                        probability = null,
+                        fired = false,
+                        worn = false,
+                        onWrist = false,
+                        imputed = 0,
+                        motion = null,
+                        computeMs = null,
+                        receivedAt = t0.plusSeconds(35),
+                    )
+                val verdicts = migrated.modelVerdictDao()
+                verdicts.insertAll(listOf(worn, notWorn))
+                assertEquals(listOf(worn, notWorn), verdicts.between(t0, t0.plusSeconds(60)))
+
+                // The same window again, with other values: the first one is kept.
+                verdicts.insertAll(listOf(worn.copy(probability = 0.1, fired = false, receivedAt = t0.plusSeconds(99))))
+                assertEquals(listOf(worn, notWorn), verdicts.between(t0, t0.plusSeconds(60)))
+            } finally {
+                migrated.close()
+            }
+        }
+
+    @Test
+    fun version4To5_keepsTheVerdictsWithNoHeartRateAndStoresANewOne() =
+        runTest {
+            createAtVersion(4) { db ->
+                db.execSQL(
+                    "INSERT INTO survey_response (id, trigger, scheduled_at, prompted_at) VALUES (?, ?, ?, ?)",
+                    arrayOf<Any>("random-2026-03-02-0", "RANDOM", t0.toEpochMilli(), t0.toEpochMilli()),
+                )
+                db.execSQL(
+                    "INSERT INTO model_verdict (t, probability, fired, worn, on_wrist, imputed, motion, model_id, " +
+                        "model_version, compute_ms, received_at) VALUES (?, ?, 1, 1, 1, 3, 0.0123, 'app_field', " +
+                        "'step7-2026-11-25', 14, ?)",
+                    arrayOf<Any>(t0.toEpochMilli(), 0.5321468723, t0.plusSeconds(5).toEpochMilli()),
+                )
+                db.execSQL(
+                    "INSERT INTO model_verdict (t, probability, fired, worn, on_wrist, imputed, motion, model_id, " +
+                        "model_version, compute_ms, received_at) VALUES (?, NULL, 0, 0, 0, 41, NULL, 'app_field', " +
+                        "'step7-2026-11-25', NULL, ?)",
+                    arrayOf<Any>(t0.plusSeconds(30).toEpochMilli(), t0.plusSeconds(35).toEpochMilli()),
+                )
+            }
+
+            val migrated =
+                Room
+                    .databaseBuilder(context, ThelpyDatabase::class.java, NAME)
+                    .addMigrations(ThelpyMigrations.MIGRATION_4_5)
+                    .build()
+            try {
+                assertEquals(
+                    SurveyResponseEntity(
+                        id = "random-2026-03-02-0",
+                        trigger = SurveyTrigger.RANDOM,
+                        momentId = null,
+                        scheduledAt = t0,
+                        promptedAt = t0,
+                        answeredAt = null,
+                        updatedAt = null,
+                        arousal = null,
+                        valence = null,
+                    ),
+                    migrated.surveyResponseDao().get("random-2026-03-02-0"),
+                )
+                val worn =
+                    ModelVerdictEntity(
+                        t = t0,
+                        probability = 0.5321468723,
+                        fired = true,
+                        worn = true,
+                        onWrist = true,
+                        imputed = 3,
+                        motion = 0.0123,
+                        modelId = "app_field",
+                        modelVersion = "step7-2026-11-25",
+                        computeMs = 14,
+                        receivedAt = t0.plusSeconds(5),
+                        hrBpm = null,
+                    )
+                val notWorn =
+                    worn.copy(
+                        t = t0.plusSeconds(30),
+                        probability = null,
+                        fired = false,
+                        worn = false,
+                        onWrist = false,
+                        imputed = 41,
+                        motion = null,
+                        computeMs = null,
+                        receivedAt = t0.plusSeconds(35),
+                    )
+                val verdicts = migrated.modelVerdictDao()
+                assertEquals(listOf(worn, notWorn), verdicts.between(t0, t0.plusSeconds(60)))
+
+                val withHeartRate =
+                    ModelVerdictEntity(
+                        t = t0.plusSeconds(60),
+                        probability = 0.4,
+                        fired = false,
+                        worn = true,
+                        onWrist = true,
+                        imputed = 0,
+                        motion = null,
+                        modelId = "app_field",
+                        modelVersion = "step7-2026-11-25",
+                        computeMs = 12,
+                        receivedAt = t0.plusSeconds(65),
+                        hrBpm = 71.5,
+                    )
+                verdicts.insertAll(listOf(withHeartRate))
+                assertEquals(withHeartRate, verdicts.latest())
             } finally {
                 migrated.close()
             }

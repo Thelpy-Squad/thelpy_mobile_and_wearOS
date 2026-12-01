@@ -44,9 +44,7 @@ class MergedManifestTest {
     fun onlyAllowedPermissionsAreRequested() {
         val requested = manifest.children("uses-permission").map { it.android("name") }.toSet()
         val allowed = ALLOWED_PERMISSIONS + "${BuildConfig.APPLICATION_ID}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-        // Arousal test (feat/arousal-test): the wake lock of the Android sensors, debug builds only.
-        val debugOnly = if (BuildConfig.DEBUG) setOf(WAKE_LOCK) else emptySet()
-        assertEquals(emptySet<String>(), requested - allowed - debugOnly)
+        assertEquals(emptySet<String>(), requested - allowed)
     }
 
     @Test
@@ -161,6 +159,8 @@ class MergedManifestTest {
          */
         val ALLOWED_PERMISSIONS =
             setOf(
+                // The on-watch model's Android sensors with the screen off (D-104).
+                WAKE_LOCK,
                 FOREGROUND_SERVICE,
                 FOREGROUND_SERVICE_HEALTH,
                 RECEIVE_BOOT_COMPLETED,

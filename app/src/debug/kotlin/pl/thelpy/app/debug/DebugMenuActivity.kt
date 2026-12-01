@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import dagger.hilt.android.AndroidEntryPoint
+import pl.thelpy.app.debug.daychart.DayChartRoute
+import pl.thelpy.app.debug.daychart.DayChartViewModel
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 
 /**
@@ -15,13 +17,19 @@ import pl.thelpy.core.designsystem.theme.ThelpyTheme
 @AndroidEntryPoint
 internal class DebugMenuActivity : ComponentActivity() {
     private val viewModel: DebugMenuViewModel by viewModels()
+    private val dayChartViewModel: DayChartViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
             ThelpyTheme {
-                DebugNavHost(menu = { onOpenCatalog -> DebugMenuRoute(viewModel, onOpenCatalog) })
+                DebugNavHost(
+                    menu = { onOpenCatalog, onOpenDayChart ->
+                        DebugMenuRoute(viewModel, onOpenCatalog, onOpenDayChart = onOpenDayChart)
+                    },
+                    dayChart = { onBack -> DayChartRoute(dayChartViewModel, onBack) },
+                )
             }
         }
     }

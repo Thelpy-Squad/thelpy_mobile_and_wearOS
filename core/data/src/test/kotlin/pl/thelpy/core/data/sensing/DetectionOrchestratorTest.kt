@@ -21,6 +21,7 @@ import androidx.work.workDataOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -57,6 +58,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.util.Optional
 
 /**
  * T-063 rate limiting with a [pl.thelpy.core.testing.jvm.TestClock] (Monday 2026-03-02, Europe/Warsaw), the real
@@ -476,11 +478,92 @@ class DetectionOrchestratorTest : DataTest() {
                 Configuration.Builder().setExecutor(SynchronousExecutor()).build(),
             )
             val workManager = WorkManager.getInstance(app)
-            WorkManagerDetectionRequester(workManager, PendingDetections()).requestDetection(at(9, 58), at(10, 0))
+            WorkManagerDetectionRequester(workManager, PendingDetections(), Optional.empty())
+                .requestDetection(at(9, 58), at(10, 0))
 
             val work = workManager.getWorkInfosForUniqueWork(WorkNames.DETECTION).get().single()
             assertTrue(WorkNames.TAG in work.tags)
             assertEquals(NetworkType.NOT_REQUIRED, work.constraints.requiredNetworkType)
+        }
+
+    @Test
+    fun detectionRequester_withTheModelDetector_enqueuesNothing() =
+        runTest {
+            // D-104: with the real watch the on-watch model makes the moments; the threshold detector stays idle.
+            WorkManagerTestInitHelper.initializeTestWorkManager(
+                app,
+                Configuration.Builder().setExecutor(SynchronousExecutor()).build(),
+            )
+            val workManager = WorkManager.getInstance(app)
+            val pending = PendingDetections()
+            WorkManagerDetectionRequester(workManager, pending, Optional.of(MomentDetector.MODEL))
+                .requestDetection(at(9, 58), at(10, 0))
+
+            assertTrue(workManager.getWorkInfosForUniqueWork(WorkNames.DETECTION).get().isEmpty())
+            assertEquals(0, pending.size)
+        }
+
+    @Test
+    fun modelAlert_becomesAWatchMomentNamedAfterTheModelAndAsks() =
+        runTest {
+            clock.setTo(at(14, 33))
+
+            assertTrue(orchestrator.onModelAlert(at(14, 32), MODEL))
+
+            val moment = moments.moments.first().single()
+            assertEquals(MomentSource.WATCH, moment.source)
+            assertEquals(at(14, 32), moment.startedAt)
+            assertEquals("model:$MODEL", moment.detectorVersion)
+            assertEquals(1, shown().size)
+        }
+
+    @Test
+    fun modelAlert_duringTheLearningPeriod_stillBecomesAMoment() =
+        runTest {
+            // The model brings its own baseline: no 7-day learning period (D-104).
+            learning.stateFlow.value = LearningPeriod.InProgress(monday.minusDays(2), monday.plusDays(5))
+            clock.setTo(at(11, 1))
+
+            assertTrue(orchestrator.onModelAlert(at(11, 0), MODEL))
+            assertEquals(1, moments.moments.first().size)
+        }
+
+    @Test
+    fun modelAlert_keepsTheMomentRules_cooldownAndQuietHours() =
+        runTest {
+            clock.setTo(at(14, 11))
+            assertTrue(orchestrator.onModelAlert(at(14, 0), MODEL))
+            // Ten minutes later: inside the 30 min cooldown, no second moment.
+            assertFalse(orchestrator.onModelAlert(at(14, 10), MODEL))
+            assertEquals(1, moments.moments.first().size)
+
+            // 23:30 is in the config's quiet hours (22:00–07:00): stored, not asked.
+            clock.setTo(at(23, 31))
+            assertTrue(orchestrator.onModelAlert(at(23, 30), MODEL))
+            assertEquals(2, moments.moments.first().size)
+            assertEquals(1, shown().size)
+        }
+
+    @Test
+    fun modelAlert_twiceForTheSameTime_storesOneMoment() =
+        runTest {
+            clock.setTo(at(15, 1))
+
+            assertTrue(orchestrator.onModelAlert(at(15, 0), MODEL))
+            assertFalse(orchestrator.onModelAlert(at(15, 0), MODEL))
+
+            assertEquals(1, moments.moments.first().size)
+            assertEquals(1, shown().size)
+        }
+
+    @Test
+    fun modelAlert_withoutTheSensorDataConsent_storesNothing() =
+        runTest {
+            settings.update { it.copy(consents = it.consents.copy(sensorData = false)) }
+            clock.setTo(at(15, 1))
+
+            assertFalse(orchestrator.onModelAlert(at(15, 0), MODEL))
+            assertTrue(moments.moments.first().isEmpty())
         }
 
     private fun worker(inputUntil: Instant?): DetectionWorker {
@@ -522,6 +605,8 @@ class DetectionOrchestratorTest : DataTest() {
     }
 
     private companion object {
+        /** The on-watch model as the ingest names it (`<id>@<version>`). */
+        const val MODEL = "app_field@step7-2026-11-25"
         val DETECTION_DELAY: Duration = Duration.ofMinutes(3)
         val BASELINE =
             BaselineEntity(

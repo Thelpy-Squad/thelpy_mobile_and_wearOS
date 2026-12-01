@@ -7,6 +7,8 @@ import android.view.Window
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalView
 import java.util.WeakHashMap
 
@@ -20,6 +22,7 @@ import java.util.WeakHashMap
  */
 @Composable
 public fun SecureScreen() {
+    if (!LocalSecureScreens.current) return
     val view = LocalView.current
     DisposableEffect(view) {
         val window = view.context.findActivity()?.window
@@ -27,6 +30,14 @@ public fun SecureScreen() {
         onDispose { window?.let(SecureWindows::release) }
     }
 }
+
+/**
+ * Whether [SecureScreen] sets `FLAG_SECURE`: always `true`, except in the demo build (D-103), which provides `false`
+ * so the ZPI Day demo can be screen-recorded. Never `false` in a build that is shipped. A CompositionLocal on purpose:
+ * one app-wide switch read by every private screen, instead of a parameter through all routes of every feature.
+ */
+@Suppress("CompositionLocalAllowlist")
+public val LocalSecureScreens: ProvidableCompositionLocal<Boolean> = staticCompositionLocalOf { true }
 
 /** Reference count of [SecureScreen]s per window. Main thread only (composition effects). */
 internal object SecureWindows {

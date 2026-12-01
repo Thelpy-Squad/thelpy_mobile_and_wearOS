@@ -15,7 +15,9 @@ import kotlinx.coroutines.CancellationException
 import pl.thelpy.core.data.sensing.DetectionOrchestrator
 import pl.thelpy.core.data.sensing.DetectionRange
 import pl.thelpy.core.data.sensing.DetectionRequester
+import pl.thelpy.core.data.sensing.MomentDetector
 import java.time.Instant
+import java.util.Optional
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -167,11 +169,14 @@ internal class WorkManagerDetectionRequester
     constructor(
         private val workManager: WorkManager,
         private val pending: PendingDetections,
+        private val detector: Optional<MomentDetector>,
     ) : DetectionRequester {
         override suspend fun requestDetection(
             from: Instant,
             until: Instant,
         ) {
+            // With the real watch the on-watch model creates the moments (D-104); the threshold detector stays idle.
+            if (detector.orElse(MomentDetector.THRESHOLD) == MomentDetector.MODEL) return
             val range = DetectionRange(minOf(from, until), until)
             val ticket = pending.add(range)
             workManager.enqueueUniqueWork(

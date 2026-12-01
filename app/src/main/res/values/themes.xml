@@ -8,6 +8,9 @@
     <!-- Launch theme of MainActivity (core-splashscreen); replaced by Theme.Thelpy in installSplashScreen(). -->
     <style name="Theme.Thelpy.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/thelpy_background</item>
+        <!-- The launcher leaf on the splash (no default Android icon, demo audit 2026-12). -->
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/ic_launcher_background</item>
         <item name="postSplashScreenTheme">@style/Theme.Thelpy</item>
     </style>
 </resources>

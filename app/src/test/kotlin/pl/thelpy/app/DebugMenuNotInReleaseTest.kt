@@ -64,6 +64,14 @@ class DebugMenuNotInReleaseTest {
                 "DebugClock",
                 "DebugClockModule",
                 "DebugSampleData",
+                "ModelSurveyListener",
+                "ModelPromptEvaluator",
+                "DebugModelModule",
+                "DataStoreModelSettingsStore",
+                "DayChartViewModel",
+                "DayChartScreen",
+                "DayChartRoute",
+                "DayChartData",
             )
     }
 }

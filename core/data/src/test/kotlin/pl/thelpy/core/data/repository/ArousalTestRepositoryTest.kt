@@ -18,12 +18,14 @@ import pl.thelpy.core.database.model.RawWatchFileEntity
 import pl.thelpy.core.model.AppSettings
 import pl.thelpy.core.model.BatterySample
 import pl.thelpy.core.model.Consents
+import pl.thelpy.core.model.ModelVerdict
 import pl.thelpy.core.model.MomentSource
 import pl.thelpy.core.model.MomentStatus
 import pl.thelpy.core.model.RawWatchFileTotals
 import pl.thelpy.core.model.SurveyResponse
 import pl.thelpy.core.model.SurveyTrigger
 import pl.thelpy.core.testing.fakes.repository.FakeSettingsRepository
+import pl.thelpy.core.testing.jvm.TestClock
 import java.io.File
 import java.time.Duration
 import java.time.Instant
@@ -32,7 +34,8 @@ import java.time.Instant
 class ArousalTestRepositoryTest : DataTest() {
     private val start = Instant.parse("2026-03-02T13:00:00Z")
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val repo by lazy { LocalArousalTestRepository(context, db, true, clock, io) }
+    private val settings = FakeSettingsRepository(AppSettings(consents = Consents(sensorData = true)))
+    private val repo by lazy { LocalArousalTestRepository(context, db, settings, true, clock, io) }
 
     /** The store the eraser uses: the same files directory and index, with the consent on. */
     private fun rawStore() =
@@ -40,7 +43,7 @@ class ArousalTestRepositoryTest : DataTest() {
             context = context,
             database = db,
             isEnabled = true,
-            settingsRepository = FakeSettingsRepository(AppSettings(consents = Consents(sensorData = true))),
+            settingsRepository = settings,
             phoneBatteryLog = PhoneBatteryLog(context, repo, io),
             clock = clock,
             ioDispatcher = io,
@@ -201,7 +204,7 @@ class ArousalTestRepositoryTest : DataTest() {
     @Test
     fun disabled_writesNothing() =
         runTest {
-            val off = LocalArousalTestRepository(context, db, false, clock, io)
+            val off = LocalArousalTestRepository(context, db, settings, false, clock, io)
             moment("m-off", MomentSource.WATCH)
             off.onAlertPrompted("m-off", start)
             off.onRandomPrompted("random-off", start)
@@ -248,10 +251,13 @@ class ArousalTestRepositoryTest : DataTest() {
             moment("m-erase", MomentSource.WATCH)
             repo.onAlertPrompted("m-erase", start)
             repo.recordBattery(60, charging = true)
+            clock.setTo(start)
+            repo.storeVerdicts(listOf(verdict(0)))
             db.clearAllTables()
 
             assertTrue(repo.allResponses().isEmpty())
             assertTrue(repo.batteryBetween(Instant.EPOCH, start.plusSeconds(1)).isEmpty())
+            assertTrue(repo.verdictsBetween(Instant.EPOCH, start.plusSeconds(1)).isEmpty())
         }
 
     @Test
@@ -351,5 +357,288 @@ class ArousalTestRepositoryTest : DataTest() {
 
             assertEquals(listOf("w0", "w2"), repo.observeLatestRawFiles(2).first().map { it.fileId })
             assertEquals(listOf("w0", "w2", "w1"), repo.observeLatestRawFiles(10).first().map { it.fileId })
+        }
+
+    /**
+     * A watch verdict for the window ending at `start + seconds`; [probability] `null` = not worn, [onWrist] = the
+     * watch was on the wrist.
+     */
+    private fun verdict(
+        seconds: Long,
+        probability: Double? = 0.4,
+        onWrist: Boolean = true,
+        hrBpm: Double? = null,
+    ): ModelVerdict =
+        ModelVerdict(
+            t = start.plusSeconds(seconds),
+            probability = probability,
+            fired = probability != null && probability >= 0.5,
+            worn = probability != null,
+            onWrist = onWrist,
+            imputed = 2,
+            motion = 0.01,
+            modelId = "app_field",
+            modelVersion = "step7-2026-11-25",
+            computeMs = 14,
+            receivedAt = start,
+            hrBpm = hrBpm,
+        )
+
+    @Test
+    fun storeVerdicts_returnsEveryWindow_andStoresItWithThePhonesReceiveTime() =
+        runTest {
+            clock.setTo(start)
+            val stored = repo.storeVerdicts(listOf(verdict(0, hrBpm = 71.5), verdict(30, probability = null)))
+
+            assertEquals(listOf(start, start.plusSeconds(30)), stored.handled)
+            assertEquals(listOf(start, start.plusSeconds(30)), stored.inserted)
+            val received = clock.instant()
+            assertEquals(
+                listOf(
+                    verdict(0, hrBpm = 71.5),
+                    verdict(30, probability = null),
+                ).map { it.copy(receivedAt = received) },
+                repo.verdictsBetween(start, start.plusSeconds(60)),
+            )
+        }
+
+    @Test
+    fun storeVerdicts_keepsOnWristOfEachWindow() =
+        runTest {
+            clock.setTo(start)
+            repo.storeVerdicts(listOf(verdict(0, onWrist = true), verdict(30, onWrist = false)))
+
+            assertEquals(listOf(true, false), repo.verdictsBetween(start, start.plusSeconds(60)).map { it.onWrist })
+        }
+
+    @Test
+    fun storeVerdicts_aResentWindowKeepsItsFirstValues_andIsStillHandled() =
+        runTest {
+            clock.setTo(start)
+            repo.storeVerdicts(listOf(verdict(0, probability = 0.2)))
+            clock.advanceBy(Duration.ofMinutes(1))
+
+            val resent = repo.storeVerdicts(listOf(verdict(0, probability = 0.9)))
+            assertEquals(listOf(start), resent.handled)
+            assertEquals(emptyList<Instant>(), resent.inserted)
+            assertEquals(listOf(start), repo.storeVerdicts(listOf(verdict(0, 0.1), verdict(0, 0.8))).handled)
+            assertEquals(listOf(0.2), repo.verdictsBetween(start, start.plusSeconds(1)).map { it.probability })
+        }
+
+    @Test
+    fun storeVerdicts_insertsOnlyTheWindowsNotStoredBefore() =
+        runTest {
+            clock.setTo(start)
+            repo.storeVerdicts(listOf(verdict(0)))
+
+            val result = repo.storeVerdicts(listOf(verdict(0), verdict(30)))
+
+            assertEquals(listOf(start, start.plusSeconds(30)), result.handled)
+            assertEquals(listOf(start.plusSeconds(30)), result.inserted)
+        }
+
+    @Test
+    fun storeVerdicts_aWindowMoreThanFiveMinutesAheadOfThePhoneIsHandledButNotStored() =
+        runTest {
+            // Exactly five minutes ahead is still stored; the next window is not.
+            clock.setTo(start.minusSeconds(300))
+            val result = repo.storeVerdicts(listOf(verdict(0), verdict(30)))
+
+            assertEquals(listOf(start, start.plusSeconds(30)), result.handled)
+            assertEquals(listOf(start), result.inserted)
+            assertEquals(listOf(start), repo.verdictsBetween(Instant.EPOCH, start.plusSeconds(60)).map { it.t })
+        }
+
+    @Test
+    fun storeVerdicts_rightAfterADeleteAll_isRefusedAndStoresNothing() =
+        runTest {
+            clock.setTo(start)
+            ModelVerdictEraser(repo).erase()
+
+            val result = repo.storeVerdicts(listOf(verdict(0)))
+
+            assertEquals(VerdictStoreResult(emptyList(), emptyList(), refused = true), result)
+            assertTrue(repo.verdictsBetween(Instant.EPOCH, start.plusSeconds(1)).isEmpty())
+        }
+
+    @Test
+    fun storeVerdicts_afterTheQuietPeriodOfADeleteAll_isStoredAgain() =
+        runTest {
+            clock.setTo(start)
+            ModelVerdictEraser(repo).erase()
+            clock.advanceBy(RawWatchFileStore.ERASE_QUIET_PERIOD.plusSeconds(1))
+
+            val result = repo.storeVerdicts(listOf(verdict(0)))
+
+            assertEquals(listOf(start), result.inserted)
+            assertEquals(listOf(start), repo.verdictsBetween(Instant.EPOCH, start.plusSeconds(1)).map { it.t })
+        }
+
+    @Test
+    fun storeVerdicts_withoutTheSensorDataConsent_isHandledButNotStored() =
+        runTest {
+            clock.setTo(start)
+            val withoutConsent =
+                LocalArousalTestRepository(context, db, FakeSettingsRepository(AppSettings()), true, clock, io)
+
+            val result = withoutConsent.storeVerdicts(listOf(verdict(0)))
+
+            assertEquals(listOf(start), result.handled)
+            assertEquals(emptyList<Instant>(), result.inserted)
+            assertTrue(repo.verdictsBetween(start, start.plusSeconds(1)).isEmpty())
+        }
+
+    @Test
+    fun storeVerdicts_withTheDebugClockADayBehind_storesAVerdictOfTheRealTime() =
+        runTest {
+            // The debug menu moved the app clock a day back; the phone's real time is still `start`.
+            clock.setTo(start.minus(Duration.ofDays(1)))
+            val realTime =
+                LocalArousalTestRepository(context, db, settings, true, clock, io, systemClock = TestClock(start))
+
+            val result = realTime.storeVerdicts(listOf(verdict(0)))
+
+            assertEquals(listOf(start), result.handled)
+            assertEquals(listOf(start), result.inserted)
+            assertEquals(listOf(start), realTime.verdictsBetween(start, start.plusSeconds(1)).map { it.t })
+        }
+
+    @Test
+    fun storeVerdicts_withTheTestOff_storesThem_theModelRunsInEveryBuild() =
+        runTest {
+            clock.setTo(start)
+            val off = LocalArousalTestRepository(context, db, settings, false, clock, io)
+
+            val result = off.storeVerdicts(listOf(verdict(0)))
+
+            assertEquals(listOf(start), result.inserted)
+            assertEquals(listOf(start), repo.verdictsBetween(start, start.plusSeconds(1)).map { it.t })
+        }
+
+    @Test
+    fun deleteDataBefore_withTheTestOff_stillDeletesOldVerdicts() =
+        runTest {
+            clock.setTo(start)
+            val off = LocalArousalTestRepository(context, db, settings, false, clock, io)
+            off.storeVerdicts(listOf(verdict(0), verdict(60)))
+
+            assertEquals(1, off.deleteDataBefore(start.plusSeconds(30)))
+            assertEquals(
+                listOf(start.plusSeconds(60)),
+                repo.verdictsBetween(Instant.EPOCH, start.plusSeconds(61)).map { it.t },
+            )
+        }
+
+    @Test
+    fun verdictsBetween_fromIsInclusive_untilIsExclusive_andOldestFirst() =
+        runTest {
+            clock.setTo(start)
+            repo.storeVerdicts(listOf(verdict(60), verdict(0), verdict(30), verdict(90)))
+
+            assertEquals(
+                listOf(start, start.plusSeconds(30), start.plusSeconds(60)),
+                repo.verdictsBetween(start, start.plusSeconds(90)).map { it.t },
+            )
+        }
+
+    @Test
+    fun observeVerdicts_emitAfterAStore() =
+        runTest {
+            clock.setTo(start)
+            repo.observeVerdictsFrom(start.plusSeconds(30)).test {
+                assertEquals(emptyList<ModelVerdict>(), awaitItem())
+                repo.storeVerdicts(listOf(verdict(60), verdict(0), verdict(30)))
+                assertEquals(listOf(start.plusSeconds(30), start.plusSeconds(60)), awaitItem().map { it.t })
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            repo.observeLatestVerdict().test {
+                assertEquals(verdict(60).t, awaitItem()?.t)
+                repo.storeVerdicts(listOf(verdict(90)))
+                assertEquals(start.plusSeconds(90), awaitItem()?.t)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(start.plusSeconds(90), repo.latestVerdict()?.t)
+        }
+
+    @Test
+    fun onModelPrompted_insertsOneRowPerVerdict_scheduledAtItsTime() =
+        runTest {
+            assertTrue(repo.onModelPrompted(start))
+            val prompted = clock.instant()
+            clock.advanceBy(Duration.ofMinutes(1))
+            assertFalse(repo.onModelPrompted(start))
+
+            assertEquals(
+                SurveyResponse(
+                    id = modelRowId(start),
+                    trigger = SurveyTrigger.MODEL,
+                    momentId = null,
+                    scheduledAt = start,
+                    promptedAt = prompted,
+                    answeredAt = null,
+                    updatedAt = null,
+                    arousal = null,
+                    valence = null,
+                ),
+                repo.observeResponse(modelRowId(start)).first(),
+            )
+            assertEquals(1, repo.allResponses().size)
+        }
+
+    @Test
+    fun onModelPrompted_withTheTestOff_isFalseAndWritesNoRow() =
+        runTest {
+            val off = LocalArousalTestRepository(context, db, settings, false, clock, io)
+
+            assertFalse(off.onModelPrompted(start))
+            assertTrue(repo.allResponses().isEmpty())
+        }
+
+    @Test
+    fun onModelPrompted_inTheQuietPeriodOfADeleteAll_isFalseAndWritesNoRow() =
+        runTest {
+            // A decision that started before the delete-all reaches the insert: no row, so no prompt follows.
+            clock.setTo(start)
+            ModelVerdictEraser(repo).erase()
+
+            assertFalse(repo.onModelPrompted(start))
+            assertNull(repo.lastPromptedAt())
+            assertTrue(repo.allResponses().isEmpty())
+
+            clock.advanceBy(RawWatchFileStore.ERASE_QUIET_PERIOD.plusSeconds(1))
+            assertTrue(repo.onModelPrompted(start))
+        }
+
+    @Test
+    fun lastPromptedAt_isTheLatestPromptOfAnyTrigger_andNullWithoutAPrompt() =
+        runTest {
+            assertNull(repo.lastPromptedAt())
+            // An answer without a notification is not a prompt.
+            moment("m-unprompted", MomentSource.MANUAL)
+            repo.answerForMoment("m-unprompted", arousal = 1, valence = 2)
+            assertNull(repo.lastPromptedAt())
+
+            clock.setTo(start.plusSeconds(600))
+            repo.onRandomPrompted("random-late", start)
+            val latest = clock.instant()
+            // Prompts written after the RANDOM one, but at earlier times, do not move the maximum back.
+            clock.setTo(start.plusSeconds(300))
+            repo.onModelPrompted(start.plusSeconds(120))
+            repo.onAlertPrompted("m-alert", start)
+
+            assertEquals(latest, repo.lastPromptedAt())
+        }
+
+    @Test
+    fun modelPromptsBetween_countsModelPromptsByTheirVerdictTime_untilExclusive() =
+        runTest {
+            repo.onModelPrompted(start)
+            repo.onModelPrompted(start.plusSeconds(60))
+            repo.onModelPrompted(start.plusSeconds(90))
+            repo.onRandomPrompted("random-other", start.plusSeconds(30))
+            repo.onAlertPrompted("m-other", start.plusSeconds(30))
+
+            assertEquals(2, repo.modelPromptsBetween(start, start.plusSeconds(90)))
         }
 }

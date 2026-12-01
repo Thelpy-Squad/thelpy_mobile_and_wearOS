@@ -39,6 +39,9 @@ internal class SimSignalsTest {
                 stats.ibis += it.ibiMs
                 stats.maxIbisPerPoint = maxOf(stats.maxIbisPerPoint, it.ibiMs.size)
                 assertEquals(it.ibiMs.size, it.ibiStatus.size)
+                // Arousal test (spec §2.7): a valid heart rate, so the sim watch counts as on the wrist.
+                assertEquals(1, it.hrStatus)
+                assertTrue("bpm ${it.bpm}", (it.bpm ?: 0) in MIN_SIM_BPM..MAX_SIM_BPM)
             }
             stats.eda += readings.filterIsInstance<EdaReading>().map { it.value }
             stats.motion += MotionReducer.reduce(readings.filterIsInstance<AccelReading>()).map { it.variance }
@@ -159,3 +162,7 @@ internal class SimSignalsTest {
         assertTrue(after.all { !it.ts.isBefore(origin.plus(Duration.ofHours(1))) })
     }
 }
+
+/** Plausible heart rates of the simulated IBIs (300–2000 ms, so 30–200 bpm). */
+private const val MIN_SIM_BPM = 30
+private const val MAX_SIM_BPM = 200

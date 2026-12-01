@@ -27,7 +27,9 @@ If SPEC and PLAN disagree, SPEC wins and you log the conflict in DECISIONS.md.
   No Google Play Services dependencies, with one exception: `play-services-wearable` (Wearable Data Layer)
   in `:core:sensors` and `:wear`, needed to exchange data between watch and phone (its transitive `play-services-base`,
   `-basement` and `-tasks` are allowed with it).
-- **No AI/ML in the app.** Stress detection uses explicit thresholds (see SPEC §10).
+- **No AI/ML in the app**, with one exception: the team's on-watch arousal model (`:wear` `ArousalRunner`, bundled
+  asset, SPEC §10.4, D-104) makes the automatic moments with the real watch. No other model, no ML library, no
+  remote inference; the simulated watch keeps the explicit thresholds of SPEC §10.3.
 - **No real personal data** anywhere (fixtures, tests, screenshots). Use the fixture persona P-27.
 - **No secrets in the repo.** Base URLs come from Gradle properties; never commit tokens or keys.
 - **Polish UI only** (all user-facing text in `strings.xml`, gender-neutral wording, see SPEC §6).
@@ -46,7 +48,8 @@ If SPEC and PLAN disagree, SPEC wins and you log the conflict in DECISIONS.md.
   with `tools:node="remove"`, guarded by its `MergedManifestTest`). The watch never shows stress information.
   No sensor values in release logs (debug: counts and timings only). Watch outbox retention is 24 h; the user can
   stop collection and delete the watch data at any time. The phone rules above are unchanged: raw sensor data
-  never leaves the phone. The watch does no analysis: all of it happens on the phone in `:core:sensing`.
+  never leaves the phone. The watch does no analysis except the arousal model's verdicts (D-104); everything else happens on the phone in
+  `:core:sensing`. Verdicts stay on the phone like raw sensor data.
 - **`:wear` is ours** (M9, built in this repo). **Do not touch `:core:sensing` algorithm internals** beyond what
   PLAN tasks specify; they are owned by the team (CODEOWNERS). Interfaces and test harnesses are yours.
 
@@ -66,6 +69,7 @@ If SPEC and PLAN disagree, SPEC wins and you log the conflict in DECISIONS.md.
 ./gradlew :wear:assembleSamsungDebug   # real trackers; needs wear/libs/samsung-health-sensor-api-1.4.1.aar
 ./gradlew :wear:assembleSimRelease     # minified watch release (R8); unsigned unless thelpy.signing.* is set
 ./scripts/check-signing.sh            # phone and watch debug APKs share one signing cert? MATCH / DIFFERENT
+./gradlew :app:installMockRelease -Pthelpy.demo=true   # demo build for recording (real watch, no FLAG_SECURE, D-103)
 ```
 
 The Samsung Health Sensor SDK `.aar` is never committed (`wear/libs/*.aar` is gitignored); without it the `samsung`

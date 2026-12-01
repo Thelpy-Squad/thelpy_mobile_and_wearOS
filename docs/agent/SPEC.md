@@ -553,6 +553,22 @@ interface StressDetector {
 implementation; golden tests in `:core:sensing/src/test/resources/golden/<name>.csv` (+ `<name>.expected.json`)
 must pass for any implementation. Agent creates the golden-test runner and 2 synthetic vectors.
 
+### 10.4 On-watch arousal model (D-104)
+
+With the real watch, automatic moments come from the team's arousal model, not from §10.3's detector:
+
+1. **Watch (`:wear`, every build):** `ArousalRunner` scores the raw readings every 30 s with the bundled
+   `assets/arousal/app_field.json` (logistic regression, person baseline) and sends verdicts
+   (`t`, probability, fired, worn, on-wrist, motion) on `/thelpy/arousal/verdicts`; the phone acks the handled times on `/thelpy/ack/arousal-verdicts`.
+   Nothing else is analysed on the watch; the watch shows no stress information.
+2. **Phone (`:app` `ModelVerdictIngest`, every build):** stores the verdicts (sensor-data consent; local only, 30 days),
+   acks them, then runs the model's filters (activity mute 10 min, persistence 3 of 4, rising edge, cooldown 30 min)
+   over the last 24 h of on-wrist verdicts. The newest kept alert within 5 min of now becomes a WATCH moment through
+   `ModelMoments` (`detectorVersion = model:<id>@<version>`) with step 5's rules, except the learning period: the
+   model brings its own baseline.
+3. The §10.3 detector stays for the simulated watch (mock flavor): `:app` binds `MomentDetector.MODEL` only in
+   `src/realWatch`.
+
 ---
 
 ## 11. Background work and notifications

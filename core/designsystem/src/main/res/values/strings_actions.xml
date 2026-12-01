@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Design system: actions and navigation (T-013). Polish, gender-neutral (SPEC §6). -->
 <resources>
+    <string name="ds_brand_name" translatable="false">Thelpy</string>
     <string name="ds_button_loading">Trwa ładowanie</string>
     <string name="ds_help_button">Pomoc</string>
     <string name="ds_top_bar_back">Wróć</string>

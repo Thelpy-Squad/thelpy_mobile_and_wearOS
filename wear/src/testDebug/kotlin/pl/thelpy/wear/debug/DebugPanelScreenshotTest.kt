@@ -23,7 +23,10 @@ import pl.thelpy.wear.ui.StatusUiState
 import pl.thelpy.wear.ui.captureWear
 import pl.thelpy.wear.ui.theme.ThelpyWearTheme
 
-/** W-011, debug builds: the debug panel at the end of the status list (samples/min, dropped, interval chips). */
+/**
+ * W-011, debug builds: the debug panel at the end of the status list (samples/min, dropped, sent verdicts, interval
+ * chips).
+ */
 internal abstract class DebugPanelScreenshots {
     private val state =
         StatusUiState.Content(
@@ -39,13 +42,14 @@ internal abstract class DebugPanelScreenshots {
                     droppedBatches = 2,
                     droppedMarks = 0,
                     sendIntervalMinutes = 1,
+                    sentVerdicts = 128,
                 ),
         )
 
     private val panel: DebugItems = { info, onSet -> debugPanelItems(info, onSet) }
 
-    /** The interval label: after the header, one line per tracker and the two dropped counters. */
-    private val intervalLabelIndex = DEBUG_HEADER + 1 + TrackerKind.entries.size + 2
+    /** The interval label: after the header, one line per tracker, the two dropped counters and the sent verdicts. */
+    private val intervalLabelIndex = DEBUG_HEADER + 1 + TrackerKind.entries.size + 3
 
     @Test
     fun theRates() {

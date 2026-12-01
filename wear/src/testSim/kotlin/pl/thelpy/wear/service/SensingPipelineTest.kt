@@ -35,6 +35,8 @@ import pl.thelpy.wear.outbox.batchEndingAt
 import pl.thelpy.wear.raw.BatteryLevelSource
 import pl.thelpy.wear.raw.RAW_HEADER
 import pl.thelpy.wear.raw.RawRecorder
+import pl.thelpy.wear.sensing.RawReadingListener
+import pl.thelpy.wear.sensing.SensorReading
 import pl.thelpy.wear.sensing.SimTrackers
 import pl.thelpy.wear.ui.InMemoryPreferences
 import java.io.File
@@ -69,6 +71,7 @@ internal class SensingPipelineTest {
         sendDelay: Duration = Duration.ZERO,
         rawEnabled: Boolean = false,
         rawFolder: File? = null,
+        listeners: Set<RawReadingListener> = emptySet(),
     ): Run {
         val clock = TestClock()
         val database =
@@ -117,6 +120,7 @@ internal class SensingPipelineTest {
                             Dispatchers.Unconfined,
                         ),
                     rawEnabled = rawEnabled,
+                    rawListeners = listeners,
                 )
             val job = backgroundScope.launch { pipeline.run() }
             runCurrent()
@@ -267,6 +271,56 @@ internal class SensingPipelineTest {
 
             assertEquals(3, run.storedAfterStop.size)
             assertEquals(emptyList<List<String>>(), run.rawFiles)
+        }
+
+    /** The on-watch model's hook: every collected reading reaches the listeners (D-104). */
+    @Test
+    fun withTheArousalFlagOnEveryReadingReachesTheRawListeners() =
+        runTest {
+            val heard = mutableListOf<SensorReading>()
+
+            val run =
+                collect(Duration.ofMinutes(2), rawEnabled = true, listeners = setOf(RawReadingListener { heard += it }))
+
+            // 25 Hz accelerometer, 1 Hz heart rate and EDA for two minutes; the batches are unaffected.
+            assertTrue("heard ${heard.size}", heard.size > 2 * 60 * 25)
+            assertTrue(run.storedAfterStop.isNotEmpty())
+        }
+
+    @Test
+    fun aThrowingListenerNeverStopsTheCollection() =
+        runTest {
+            val heard = mutableListOf<SensorReading>()
+            val failing = RawReadingListener { error("listener failed") }
+
+            val run =
+                collect(
+                    Duration.ofMinutes(2).plusSeconds(30),
+                    rawEnabled = true,
+                    listeners = setOf(failing, RawReadingListener { heard += it }),
+                )
+
+            // Every reading still reaches the other listener, and the batches and raw files are unaffected.
+            assertTrue("heard ${heard.size}", heard.size > 2 * 60 * 25)
+            assertEquals(3, run.storedAfterStop.size)
+            assertEquals(3, run.rawFiles.size)
+        }
+
+    /** D-104: the model runs in every build, so it hears the readings without the field test too; no raw files then. */
+    @Test
+    fun withTheArousalFlagOffTheModelStillHearsEveryReading() =
+        runTest {
+            val heard = mutableListOf<SensorReading>()
+
+            val run =
+                collect(
+                    Duration.ofMinutes(2),
+                    rawEnabled = false,
+                    listeners = setOf(RawReadingListener { heard += it }),
+                )
+
+            assertTrue("heard ${heard.size}", heard.size > 2 * 60 * 25)
+            assertEquals(emptyList<Any>(), run.rawFiles)
         }
 
     private companion object {

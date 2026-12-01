@@ -26,13 +26,15 @@ internal class AckListenerService : WearableListenerService() {
 
 /**
  * An ack on [WatchPaths.ACK] deletes exactly the acked batch; an ack on [WatchPaths.ACK_RAW] deletes exactly the acked
- * raw file (arousal test). Anything else is ignored.
+ * raw file (arousal test). Another path goes to the [AckRoute] with that exact path (debug: the model's verdict acks;
+ * release binds none). Anything else is ignored.
  */
 internal class AckHandler
     @Inject
     constructor(
         private val outbox: BatchOutbox,
         private val rawOutbox: RawOutbox,
+        private val routes: Set<@JvmSuppressWildcards AckRoute> = emptySet(),
     ) {
         /** `true` when [payload] acked a pending batch or raw file (now deleted). */
         suspend fun onMessage(
@@ -42,7 +44,7 @@ internal class AckHandler
             when (path) {
                 WatchPaths.ACK -> acknowledgeBatch(payload)
                 WatchPaths.ACK_RAW -> acknowledgeRawFile(payload)
-                else -> false
+                else -> routes.firstOrNull { it.path == path }?.onAck(payload) == true
             }
 
         private suspend fun acknowledgeBatch(payload: ByteArray): Boolean =

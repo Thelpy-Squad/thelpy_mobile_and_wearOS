@@ -116,6 +116,8 @@ val releaseTests =
         "pl.thelpy.wear.ReleaseBindingsTest",
         "pl.thelpy.wear.NoLoggingInReleaseSourcesTest",
         "pl.thelpy.wear.link.WireContractTest",
+        // The on-watch model runs in release too (D-104); its debug log does not.
+        "pl.thelpy.wear.ReleaseArousalTest",
     )
 tasks.withType<Test>().named { it.endsWith("ReleaseUnitTest") }.configureEach {
     val expectedClasses = releaseTests.toList()

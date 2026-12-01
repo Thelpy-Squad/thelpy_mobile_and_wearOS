@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import pl.thelpy.core.model.MomentMarkEvent
 import pl.thelpy.core.model.SensorBatch
 import pl.thelpy.core.model.WatchConnection
+import pl.thelpy.core.model.WatchPaths
 import java.io.InputStream
 import java.time.Instant
 import java.util.UUID
@@ -57,4 +58,22 @@ public interface RawFileSink {
         sourceNode: String,
         input: InputStream,
     ): Boolean
+}
+
+/**
+ * Arousal field test (debug builds only): handles the watch's model verdict messages ([WatchPaths.AROUSAL_VERDICTS]).
+ * Declared here so the listener needs no dependency on `:app`; implemented and bound only in `:app/src/debug`
+ * (`@BindsOptionalOf` in this module: release binds nothing and the path is ignored).
+ */
+public interface ArousalVerdictReceiver {
+    /**
+     * Handles one message from the watch node [sourceNodeId]. Calls [ack] at most once with the ack payload once the
+     * verdicts are stored; [ack] sends it to [sourceNodeId] on [WatchPaths.ACK_AROUSAL_VERDICTS] and returns `false`
+     * when the Data Layer rejected it. Garbage payloads are ignored without an ack.
+     */
+    public suspend fun onVerdicts(
+        sourceNodeId: String,
+        payload: ByteArray,
+        ack: suspend (ByteArray) -> Boolean,
+    )
 }
