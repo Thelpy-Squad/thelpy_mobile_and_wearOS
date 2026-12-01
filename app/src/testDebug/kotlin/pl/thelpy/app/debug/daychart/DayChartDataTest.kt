@@ -329,8 +329,8 @@ class DayChartDataTest {
     fun theThresholdEqualsTheAppFieldModelThreshold() {
         val file =
             listOf(
-                File("../wear/src/debug/assets/arousal/app_field.json"),
-                File("wear/src/debug/assets/arousal/app_field.json"),
+                File("../wear/src/main/assets/arousal/app_field.json"),
+                File("wear/src/main/assets/arousal/app_field.json"),
             ).first { it.isFile }
 
         val declared = Regex(""""threshold"\s*:\s*([0-9.]+)""").find(file.readText())?.groupValues?.get(1)

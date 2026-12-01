@@ -30,7 +30,7 @@ internal const val ZOOM_WINDOW_MS: Long = 2 * 3_600_000L
 internal const val FULL_DAY_BUCKET_MS: Long = 5 * 60_000L
 
 /**
- * The app_field model's threshold (wear/src/debug/assets/arousal/app_field.json "threshold"); a test keeps them equal.
+ * The app_field model's threshold (wear/src/main/assets/arousal/app_field.json "threshold"); a test keeps them equal.
  */
 internal const val MODEL_THRESHOLD: Double = 0.51
 
