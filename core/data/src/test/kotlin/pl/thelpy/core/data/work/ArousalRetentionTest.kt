@@ -147,7 +147,7 @@ class ArousalRetentionTest : DataTest() {
         }
 
     @Test
-    fun arousalTestOff_sevenDaysForWatchData_andTheArousalTablesAreUntouched() =
+    fun arousalTestOff_sevenDaysForWatchData_theFieldTestTablesAreUntouched_verdictsKeepThirtyDays() =
         runTest {
             clock.setTo(now)
             val oldRaw = file("retention-off-old.csv.gz")
@@ -161,7 +161,11 @@ class ArousalRetentionTest : DataTest() {
             assertTrue(db.sensorSampleDao().ibiBetween(Instant.EPOCH, now).isEmpty())
             assertEquals(2, db.phoneBatterySampleDao().between(Instant.EPOCH, now).size)
             assertEquals(2, db.rawWatchFileDao().count())
-            assertEquals(2, db.modelVerdictDao().between(Instant.EPOCH, now).size)
+            // The model's verdicts exist in every build (D-104): their 30 days apply with the test off too.
+            assertEquals(
+                listOf(now.minus(Duration.ofDays(10))),
+                db.modelVerdictDao().between(Instant.EPOCH, now).map { it.t },
+            )
             val oldRow = rawFile("old", now.minus(Duration.ofDays(31)), oldRaw)
             assertEquals(listOf(oldRow), db.rawWatchFileDao().before(now.minus(Duration.ofDays(30))))
         }

@@ -39,8 +39,8 @@ import javax.inject.Singleton
 /**
  * Arousal field test (branch `feat/arousal-test`): survey answers and prompts, the watch model's verdicts, the phone
  * battery log and the retention of raw watch files. Local only (SPEC §7.1). Writes do nothing while [enabled] is
- * `false`, so with the flag off the app behaves as before, except the model verdicts, stored in every build (D-104). Rows are created from the injected `Clock`; sliders take
- * 0–100, anything else is rejected.
+ * `false`, so with the flag off the app behaves as before, except the model verdicts, stored in every build (D-104).
+ * Rows are created from the injected `Clock`; sliders take 0–100, anything else is rejected.
  */
 @Suppress("TooManyFunctions") // One method per use of the test: prompts, answers, battery, files, retention.
 public interface ArousalTestRepository {
@@ -116,8 +116,8 @@ public interface ArousalTestRepository {
     /**
      * Stores watch model verdicts, insert-or-ignore by `t` (a resent verdict keeps its first values). The result says
      * which `t`s are handled for the watch's ack and which of them were stored now ([VerdictStoreResult]). Stored in
-     * every build, the test on or off (D-104). A verdict more than 5 min ahead of the phone's real time (not the debug clock
-     * offset) is handled but not stored. An unreadable consent or a database failure throws: nothing is acked and
+     * every build, the test on or off (D-104). A verdict more than 5 min ahead of the phone's real time (not the debug
+     * clock offset) is handled but not stored. An unreadable consent or a database failure throws: nothing is acked and
      * the watch resends.
      */
     public suspend fun storeVerdicts(verdicts: List<ModelVerdict>): VerdictStoreResult

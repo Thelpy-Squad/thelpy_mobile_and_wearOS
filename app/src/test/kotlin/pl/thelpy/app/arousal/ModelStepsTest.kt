@@ -2,6 +2,10 @@ package pl.thelpy.app.arousal
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import pl.thelpy.core.common.WARSAW_ZONE
+import pl.thelpy.core.model.ModelVerdict
+import java.time.Instant
+import java.time.LocalDateTime
 
 /**
  * The on-wrist restriction of the filter input (spec §2.7): an off-wrist verdict is a gap for every filter stage and
@@ -69,4 +73,35 @@ class ModelStepsTest {
 
         assertEquals(1, ModelFilters.stages(verdicts.onWristSteps()).scored)
     }
+
+    /** A verdict as the watch sends it: a probability only when worn, on the wrist unless [onWrist] says otherwise. */
+    private fun modelVerdict(
+        t: Instant,
+        fired: Boolean = false,
+        worn: Boolean = true,
+        onWrist: Boolean = true,
+        motion: Double? = null,
+    ): ModelVerdict =
+        ModelVerdict(
+            t = t,
+            probability = if (worn) 0.5 else null,
+            fired = fired,
+            worn = worn,
+            onWrist = onWrist,
+            imputed = 0,
+            motion = motion,
+            modelId = "app_field",
+            modelVersion = "step7-2026-11-25",
+            computeMs = 10,
+            receivedAt = t,
+        )
+
+    /** The instant of a Warsaw wall-clock time. */
+    private fun warsaw(
+        year: Int,
+        month: Int,
+        day: Int,
+        hour: Int,
+        minute: Int,
+    ): Instant = LocalDateTime.of(year, month, day, hour, minute).atZone(WARSAW_ZONE).toInstant()
 }

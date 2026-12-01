@@ -16,7 +16,8 @@ import java.time.Instant
 /**
  * In-memory [ArousalTestRepository] that records what the app asked it to write: the ALERT, RANDOM and MODEL prompts,
  * the answers, the battery readings and the model verdicts. Writes do nothing while [enabled] is `false`, as in the
- * real repository, except the model verdicts (D-104). The battery throttle is not applied here (the real one is tested on its own).
+ * real repository, except the model verdicts (D-104). The battery throttle is not applied here (the real one is
+ * tested on its own).
  */
 @Suppress("TooManyFunctions") // Fake of every repository method.
 public class FakeArousalTestRepository(

@@ -148,8 +148,6 @@ internal class DetectionOrchestrator
             detectorVersion: String,
         ): Boolean {
             val settings = settingsRepository.settings.first()
-            // Verdicts are stored only with the sensor-data consent; a withdrawn consent stops the moments too.
-            if (!settings.consents.sensorData) return false
             val candidate =
                 MomentCandidate(
                     startedAt = alertAt,
@@ -157,7 +155,12 @@ internal class DetectionOrchestrator
                     confidence = 1.0,
                     detectorVersion = "$MODEL_DETECTOR_PREFIX$detectorVersion",
                 )
-            if (momentDao.get(MomentDetection.momentId(candidate)) != null) return false
+            // Verdicts are stored only with the sensor-data consent; a withdrawn consent stops the moments too.
+            if (!settings.consents.sensorData ||
+                momentDao.get(MomentDetection.momentId(candidate)) != null
+            ) {
+                return false
+            }
             val config = configRepository.config.first()
             val prompt = MomentPromptSettings.resolve(settings, config?.momentDefaults)
             return handle(candidate, settings, config, prompt) !is DetectionOutcome.SkippedCooldown

@@ -35,8 +35,9 @@ import pl.thelpy.core.designsystem.theme.ThelpyTheme
 /**
  * Top bar of SPEC §4 C02 on the screen background (no elevation). Help ([HelpButton]) and Profile are shown on every
  * screen after onboarding; the crisis help screen itself hides them. [large] puts the title in `headline` below the
- * action row, with the Thelpy logo and name top left (tab roots: "Dziś", "Terapia"); otherwise the title sits between back and actions — or also below them
- * from font scale 1.5, so it never gets squeezed. The title is a heading and wraps instead of clipping.
+ * action row, with the Thelpy logo and name top left (tab roots: "Dziś", "Terapia"); otherwise the title sits between
+ * back and actions — or also below them from font scale 1.5, so it never gets squeezed. The title is a heading and
+ * wraps instead of clipping.
  */
 @Composable
 public fun ThelpyTopBar(

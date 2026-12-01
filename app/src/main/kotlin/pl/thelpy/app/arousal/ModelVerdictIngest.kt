@@ -37,10 +37,10 @@ internal fun interface StoredVerdictsListener {
  * The phone's handler of the on-watch model's verdict messages (D-104), in every build. It decodes, stores and acks the
  * handled times, then decides on [scope] and returns, so the listener waits only for the store and the ack: the newest
  * fresh on-wrist verdict that the filters keep as an alert (mute, persistence, rising edge, cooldown) becomes a moment
- * through [ModelMoments], then the [listeners] run. Garbage is ignored without an ack; a failed store leaves the message
- * unacked, so the watch resends it; a refused store (delete-all in progress) is never acked. A failed decision never
- * undoes the store or the ack. Logs carry counts and outcomes only, never a probability or a sensor value (and release
- * builds plant no log tree).
+ * through [ModelMoments], then the [listeners] run. Garbage is ignored without an ack; a failed store leaves the
+ * message unacked, so the watch resends it; a refused store (delete-all in progress) is never acked. A failed decision
+ * never undoes the store or the ack. Logs carry counts and outcomes only, never a probability or a sensor value (and
+ * release builds plant no log tree).
  */
 @Singleton
 @Suppress("LongParameterList") // The store, the moments, the hooks, two clocks and the scope.
@@ -93,6 +93,12 @@ internal class ModelVerdictIngest
 
         /** Whether the newest alert among the fresh on-wrist verdicts [inserted] became a moment. */
         private suspend fun decideMoment(inserted: List<Instant>): Boolean {
+            val latest = latestAlert(inserted)
+            return latest != null && modelMoments.onModelAlert(latest.t, "${latest.modelId}@${latest.modelVersion}")
+        }
+
+        /** The newest fresh on-wrist verdict among [inserted] that every filter keeps as an alert, if any. */
+        private suspend fun latestAlert(inserted: List<Instant>): ModelVerdict? {
             // Freshness is judged on the phone's real time: a late or backlog verdict never asks.
             val now = systemClock.instant()
             val times = inserted.toSet()
@@ -101,15 +107,14 @@ internal class ModelVerdictIngest
                     .verdictsBetween(inserted.min(), inserted.max().plusMillis(1))
                     .filter { it.t in times && it.onWrist && Duration.between(it.t, now).abs() <= FRESHNESS }
                     .sortedBy { it.t }
-            if (candidates.isEmpty()) return false
+            if (candidates.isEmpty()) return null
             val history =
                 arousalTest.verdictsBetween(
                     candidates.first().t.minus(LOOKBACK),
                     candidates.last().t.plusMillis(1),
                 )
             val alerts = ModelFilters.alerts(history.onWristSteps(), ALL_FILTERS).toSet()
-            val latest = candidates.lastOrNull { it.t.toEpochMilli() in alerts } ?: return false
-            return modelMoments.onModelAlert(latest.t, "${latest.modelId}@${latest.modelVersion}")
+            return candidates.lastOrNull { it.t.toEpochMilli() in alerts }
         }
 
         companion object {

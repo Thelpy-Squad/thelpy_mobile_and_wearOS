@@ -2,9 +2,9 @@ package pl.thelpy.app.arousal
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import pl.thelpy.app.debug.model.ModelFilters.COOLDOWN_MS
-import pl.thelpy.app.debug.model.ModelFilters.MUTE_MS
-import pl.thelpy.app.debug.model.ModelFilters.STEP_MS
+import pl.thelpy.app.arousal.ModelFilters.COOLDOWN_MS
+import pl.thelpy.app.arousal.ModelFilters.MUTE_MS
+import pl.thelpy.app.arousal.ModelFilters.STEP_MS
 
 class ModelFiltersTest {
     /** A verdict at [tMs]; the probability is set the way the watch reports it (none when not worn). */
