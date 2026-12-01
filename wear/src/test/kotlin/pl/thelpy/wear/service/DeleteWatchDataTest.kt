@@ -130,6 +130,21 @@ internal class DeleteWatchDataTest {
             assertEquals(emptyList<String>(), db.rawOutbox.pending().map { it.fileId })
         }
 
+    /** Arousal test hook: every eraser runs, after the main data is gone (release binds none). */
+    @Test
+    fun deleteAllAlsoRunsEveryEraserAfterTheMainData() =
+        runTest {
+            val link = link()
+            val builder = BatchBuilder(clock, deviceIds, ids)
+            db.outbox.enqueue(batchEndingAt(clock.instant(), id = 100))
+            val pendingWhenErased = mutableListOf<Int>()
+            val erasers = List(2) { WatchDataEraser { pendingWhenErased += db.outbox.pendingBatches().size } }
+
+            DefaultDeleteWatchData(builder, rawRecorder, link, deviceIds, erasers.toSet())()
+
+            assertEquals(listOf(0, 0), pendingWhenErased)
+        }
+
     @Test
     fun collectionGoesOnAfterwardsWithOnlyNewSamplesAndANewDeviceId() =
         runTest {

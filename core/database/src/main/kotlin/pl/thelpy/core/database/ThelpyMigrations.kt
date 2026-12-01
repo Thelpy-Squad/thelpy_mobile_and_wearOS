@@ -57,6 +57,34 @@ public object ThelpyMigrations {
             }
         }
 
+    /**
+     * 3 → 4: the watch model verdicts of the arousal field test (debug builds only). Empty on upgrade; the rows are
+     * written only when the test is on. The table is exactly the one Room generates (`schemas/…/4.json`).
+     */
+    internal val MIGRATION_3_4: Migration =
+        object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `model_verdict` (`t` INTEGER NOT NULL, `probability` REAL, " +
+                        "`fired` INTEGER NOT NULL, `worn` INTEGER NOT NULL, `on_wrist` INTEGER NOT NULL, " +
+                        "`imputed` INTEGER NOT NULL, `motion` REAL, `model_id` TEXT NOT NULL, " +
+                        "`model_version` TEXT NOT NULL, " +
+                        "`compute_ms` INTEGER, `received_at` INTEGER NOT NULL, PRIMARY KEY(`t`))",
+                )
+            }
+        }
+
+    /**
+     * 4 → 5: the heart rate of each model verdict, nullable with no default. Existing rows get null: verdicts before
+     * this build carry no heart rate.
+     */
+    internal val MIGRATION_4_5: Migration =
+        object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `model_verdict` ADD COLUMN `hr_bpm` REAL")
+            }
+        }
+
     /** Every migration, oldest first. */
-    public val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    public val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }

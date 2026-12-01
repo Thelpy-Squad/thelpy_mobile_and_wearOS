@@ -6,10 +6,12 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
+import pl.thelpy.core.database.model.ModelVerdictEntity
 import pl.thelpy.core.database.model.PhoneBatterySampleEntity
 import pl.thelpy.core.database.model.RawWatchFileEntity
 import pl.thelpy.core.database.model.RawWatchFileTotalsRow
 import pl.thelpy.core.database.model.SurveyResponseEntity
+import pl.thelpy.core.model.SurveyTrigger
 import java.time.Instant
 
 /** Survey rows of the arousal field test. Ordered by the planned or prompted time, then by id. */
@@ -60,6 +62,24 @@ public abstract class SurveyResponseDao {
         insertIfAbsent(row)
         saveAnswer(row.id, arousal, valence, now)
     }
+
+    /** The latest prompt time of any row (any trigger), `null` when no row was prompted. */
+    @Query("SELECT MAX(prompted_at) FROM survey_response")
+    public abstract suspend fun latestPromptedAt(): Instant?
+
+    /**
+     * Prompted rows of [trigger] whose scheduled time is in `[from, until)`. Counts prompts, so an unprompted row (an
+     * answer without a notification) is not counted.
+     */
+    @Query(
+        "SELECT COUNT(*) FROM survey_response WHERE trigger = :trigger AND prompted_at IS NOT NULL " +
+            "AND scheduled_at >= :from AND scheduled_at < :until",
+    )
+    public abstract suspend fun countPrompted(
+        trigger: SurveyTrigger,
+        from: Instant,
+        until: Instant,
+    ): Int
 }
 
 /** Phone battery readings of the arousal field test. */
@@ -137,4 +157,37 @@ public abstract class RawWatchFileDao {
         deleteBefore(cutoff)
         return rows
     }
+}
+
+/** Verdicts of the watch model, keyed by their window end `t` (oldest first in every read). */
+@Dao
+public interface ModelVerdictDao {
+    /**
+     * Stores [rows] unless their `t` is stored already: the first verdict of a window keeps its values, a resend is
+     * ignored. Returns one id per row, -1 for the ones ignored.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    public suspend fun insertAll(rows: List<ModelVerdictEntity>): List<Long>
+
+    /** Rows with `t >= from`; emits again on every insert or delete (debug menu). */
+    @Query("SELECT * FROM model_verdict WHERE t >= :from ORDER BY t")
+    public fun observeFrom(from: Instant): Flow<List<ModelVerdictEntity>>
+
+    /** The newest row (by `t`); emits again on every insert or delete (debug menu). */
+    @Query("SELECT * FROM model_verdict ORDER BY t DESC LIMIT 1")
+    public fun observeLatest(): Flow<ModelVerdictEntity?>
+
+    @Query("SELECT * FROM model_verdict ORDER BY t DESC LIMIT 1")
+    public suspend fun latest(): ModelVerdictEntity?
+
+    /** Rows with `from <= t < until`. */
+    @Query("SELECT * FROM model_verdict WHERE t >= :from AND t < :until ORDER BY t")
+    public suspend fun between(
+        from: Instant,
+        until: Instant,
+    ): List<ModelVerdictEntity>
+
+    /** Retention (30 days): deletes the rows with `t < cutoff`. Returns the number of rows deleted. */
+    @Query("DELETE FROM model_verdict WHERE t < :cutoff")
+    public suspend fun deleteBefore(cutoff: Instant): Int
 }

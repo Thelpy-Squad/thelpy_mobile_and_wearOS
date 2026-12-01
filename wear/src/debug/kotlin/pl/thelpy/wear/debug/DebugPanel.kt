@@ -23,7 +23,8 @@ import pl.thelpy.wear.ui.theme.WearSpacing
 
 /**
  * Debug builds only: the debug items at the end of the status list (W-011): samples per minute of each tracker, the
- * dropped counters and the send-interval override chips 1 / 5 / 15 min ("Interwał wysyłki (debug)").
+ * dropped counters, the count of model verdicts sent (arousal test; a count only, never a score or a result) and the
+ * send-interval override chips 1 / 5 / 15 min ("Interwał wysyłki (debug)").
  */
 internal fun ScalingLazyListScope.debugPanelItems(
     info: DebugInfo,
@@ -42,6 +43,9 @@ internal fun ScalingLazyListScope.debugPanelItems(
     }
     item(key = "debug_dropped_marks") {
         DebugLine(stringResource(R.string.debug_dropped_marks, info.droppedMarks))
+    }
+    item(key = "debug_sent_verdicts") {
+        DebugLine(stringResource(R.string.debug_sent_verdicts, info.sentVerdicts))
     }
     item(key = "debug_interval_label") {
         DebugLine(stringResource(R.string.debug_send_interval))

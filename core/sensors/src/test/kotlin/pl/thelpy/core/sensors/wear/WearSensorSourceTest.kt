@@ -15,6 +15,7 @@ import pl.thelpy.core.model.RawFileAck
 import pl.thelpy.core.model.SensorBatch
 import pl.thelpy.core.model.WatchConnection
 import pl.thelpy.core.model.WatchPaths
+import pl.thelpy.core.sensors.ArousalVerdictReceiver
 import pl.thelpy.core.sensors.RawFileSink
 import pl.thelpy.core.sensors.SensorBatchSink
 import java.io.ByteArrayInputStream
@@ -110,12 +111,37 @@ class WearSensorSourceTest {
         }
     }
 
+    /** Arousal test: records each verdict message and, when [ackBytes] is set, acks it (the ack's result is kept). */
+    private class FakeVerdictReceiver : ArousalVerdictReceiver {
+        data class Received(
+            val sourceNodeId: String,
+            val payload: String,
+        )
+
+        val received = mutableListOf<Received>()
+        val ackResults = mutableListOf<Boolean>()
+        var ackBytes: ByteArray? = null
+        var failure: Exception? = null
+
+        override suspend fun onVerdicts(
+            sourceNodeId: String,
+            payload: ByteArray,
+            ack: suspend (ByteArray) -> Boolean,
+        ) {
+            received += Received(sourceNodeId, payload.decodeToString())
+            failure?.let { throw it }
+            ackBytes?.let { ackResults += ack(it) }
+        }
+    }
+
     private val sink = FakeSink()
     private val rawSink = FakeRawSink()
     private val messenger = FakeMessenger()
 
-    private fun TestScope.source(nodes: WatchNodes = FakeNodes()): WearSensorSource =
-        WearSensorSource(sink, rawSink, messenger, nodes, backgroundScope)
+    private fun TestScope.source(
+        nodes: WatchNodes = FakeNodes(),
+        verdictReceiver: ArousalVerdictReceiver? = null,
+    ): WearSensorSource = WearSensorSource(sink, rawSink, messenger, nodes, backgroundScope, verdictReceiver)
 
     private val batchId = UUID.fromString("5f0c2a8e-4d1b-4b7a-9a52-2f7f3c1e9b10")
     private val batch =
@@ -134,6 +160,9 @@ class WearSensorSourceTest {
     private val rawWindowStart = Instant.parse("2026-03-02T08:00:00Z")
     private val rawPath = "${WatchPaths.RAW_FILE_PREFIX}$rawFileId/${rawWindowStart.toEpochMilli()}"
     private val rawAckPayload = """{"fileId":"$rawFileId"}"""
+
+    private val verdictText = """{"v":1,"verdicts":[]}"""
+    private val verdictAckText = """{"v":1,"t":[1764331230000]}"""
 
     @Test
     fun storedBatchIsAcknowledgedToTheSendingNode() =
@@ -368,5 +397,96 @@ class WearSensorSourceTest {
 
             assertEquals(emptyList<UUID>(), rawSink.calls)
             assertEquals(emptyList<FakeMessenger.Sent>(), messenger.sent)
+        }
+
+    @Test
+    fun verdictMessageIsForwardedWithItsNodeAndExactPayload() =
+        runTest {
+            val receiver = FakeVerdictReceiver()
+            val source = source(verdictReceiver = receiver)
+
+            assertEquals(
+                MessageOutcome.FORWARDED,
+                source.onMessage("node-a", WatchPaths.AROUSAL_VERDICTS, verdictText.encodeToByteArray()),
+            )
+
+            assertEquals(listOf(FakeVerdictReceiver.Received("node-a", verdictText)), receiver.received)
+            assertEquals(emptyList<FakeMessenger.Sent>(), messenger.sent)
+            assertEquals(emptyList<UUID>(), sink.ingestCalls)
+        }
+
+    @Test
+    fun verdictAckGoesToTheSourceNodeOnTheVerdictAckPathAndReturnsTrue() =
+        runTest {
+            val receiver = FakeVerdictReceiver().apply { ackBytes = verdictAckText.encodeToByteArray() }
+            val source = source(verdictReceiver = receiver)
+
+            source.onMessage("node-a", WatchPaths.AROUSAL_VERDICTS, verdictText.encodeToByteArray())
+
+            assertEquals(listOf(true), receiver.ackResults)
+            assertEquals(
+                listOf(FakeMessenger.Sent("node-a", WatchPaths.ACK_AROUSAL_VERDICTS, verdictAckText)),
+                messenger.sent,
+            )
+        }
+
+    @Test
+    fun failedVerdictAckReturnsFalseAndDoesNotCrash() =
+        runTest {
+            val receiver = FakeVerdictReceiver().apply { ackBytes = verdictAckText.encodeToByteArray() }
+            val source = source(verdictReceiver = receiver)
+            messenger.fails = true
+
+            assertEquals(
+                MessageOutcome.FORWARDED,
+                source.onMessage("node-a", WatchPaths.AROUSAL_VERDICTS, verdictText.encodeToByteArray()),
+            )
+
+            assertEquals(listOf(false), receiver.ackResults)
+            assertEquals(emptyList<FakeMessenger.Sent>(), messenger.sent)
+        }
+
+    @Test
+    fun verdictMessageIsIgnoredWithoutAReceiver() =
+        runTest {
+            val source = source()
+
+            assertEquals(
+                MessageOutcome.IGNORED,
+                source.onMessage("node-a", WatchPaths.AROUSAL_VERDICTS, verdictText.encodeToByteArray()),
+            )
+
+            assertEquals(emptyList<UUID>(), sink.ingestCalls)
+            assertEquals(emptyList<FakeMessenger.Sent>(), messenger.sent)
+        }
+
+    @Test
+    fun throwingVerdictReceiverIsNotStoredAndDoesNotCrash() =
+        runTest {
+            val receiver = FakeVerdictReceiver().apply { failure = IllegalStateException("database closed") }
+            val source = source(verdictReceiver = receiver)
+
+            assertEquals(
+                MessageOutcome.NOT_STORED,
+                source.onMessage("node-a", WatchPaths.AROUSAL_VERDICTS, verdictText.encodeToByteArray()),
+            )
+
+            assertEquals(1, receiver.received.size)
+            assertEquals(emptyList<FakeMessenger.Sent>(), messenger.sent)
+        }
+
+    @Test
+    fun otherPathsDoNotReachTheVerdictReceiver() =
+        runTest {
+            val receiver = FakeVerdictReceiver().apply { ackBytes = verdictAckText.encodeToByteArray() }
+            val source = source(verdictReceiver = receiver)
+
+            assertEquals(
+                MessageOutcome.STORED_AND_ACKED,
+                source.onMessage("node-a", WatchPaths.SENSOR_BATCH, batchPayload),
+            )
+
+            assertEquals(emptyList<FakeVerdictReceiver.Received>(), receiver.received)
+            assertEquals(listOf(FakeMessenger.Sent("node-a", WatchPaths.ACK, ackPayload)), messenger.sent)
         }
 }

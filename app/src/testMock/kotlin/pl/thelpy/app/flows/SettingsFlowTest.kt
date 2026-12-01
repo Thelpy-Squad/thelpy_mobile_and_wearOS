@@ -51,6 +51,7 @@ import pl.thelpy.core.data.repository.SessionState
 import pl.thelpy.core.data.repository.SettingsRepository
 import pl.thelpy.core.data.repository.TaskRepository
 import pl.thelpy.core.database.ThelpyDatabase
+import pl.thelpy.core.database.model.ModelVerdictEntity
 import pl.thelpy.core.database.model.PhoneBatterySampleEntity
 import pl.thelpy.core.database.model.RawWatchFileEntity
 import pl.thelpy.core.database.model.SurveyResponseEntity
@@ -275,6 +276,24 @@ internal class SettingsFlowTest {
                     sourceNode = "node-1",
                     bytes = rawWatchFile.length(),
                     path = rawWatchFile.absolutePath,
+                ),
+            )
+            database.modelVerdictDao().insertAll(
+                listOf(
+                    ModelVerdictEntity(
+                        t = clock.instant(),
+                        probability = 0.5,
+                        fired = true,
+                        worn = true,
+                        onWrist = true,
+                        imputed = 0,
+                        motion = 0.01,
+                        modelId = "app_field",
+                        modelVersion = "test",
+                        computeMs = 10,
+                        receivedAt = clock.instant(),
+                        hrBpm = null,
+                    ),
                 ),
             )
         }

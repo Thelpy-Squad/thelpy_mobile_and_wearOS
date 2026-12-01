@@ -90,14 +90,17 @@ public class ThelpyNotifier
 
         /**
          * Arousal field test: "Jak się teraz czujesz?" on the reminders channel, opening the survey
-         * (`thelpy://survey/<id>`). One fixed id, so a new prompt replaces an unanswered one.
+         * (`thelpy://survey/<id>`). One fixed id per [slot], so a new prompt replaces the unanswered one of its slot.
          */
-        public fun showSurveyPrompt(surveyId: String) {
-            post(SURVEY_NOTIFICATION_ID, surveyPrompt(surveyId))
+        public fun showSurveyPrompt(
+            surveyId: String,
+            slot: SurveyPromptSlot = SurveyPromptSlot.RANDOM,
+        ) {
+            post(surveyNotificationId(slot), surveyPrompt(surveyId, slot))
         }
 
-        public fun cancelSurveyPrompt() {
-            manager.cancel(SURVEY_NOTIFICATION_ID)
+        public fun cancelSurveyPrompt(slot: SurveyPromptSlot = SurveyPromptSlot.RANDOM) {
+            manager.cancel(surveyNotificationId(slot))
         }
 
         /**
@@ -124,11 +127,14 @@ public class ThelpyNotifier
                 .setContentIntent(deepLink(RATING_DEEP_LINK, RATING_NOTIFICATION_ID))
                 .build()
 
-        internal fun surveyPrompt(surveyId: String): Notification =
+        internal fun surveyPrompt(
+            surveyId: String,
+            slot: SurveyPromptSlot = SurveyPromptSlot.RANDOM,
+        ): Notification =
             reminderBuilder()
                 .setContentTitle(context.getString(R.string.notifications_survey_title))
                 .setContentText(context.getString(R.string.notifications_survey_text))
-                .setContentIntent(deepLink("$SURVEY_DEEP_LINK/${Uri.encode(surveyId)}", SURVEY_NOTIFICATION_ID))
+                .setContentIntent(deepLink("$SURVEY_DEEP_LINK/${Uri.encode(surveyId)}", surveyNotificationId(slot)))
                 .build()
 
         internal fun taskReminder(
@@ -242,11 +248,22 @@ public class ThelpyNotifier
             internal const val SURVEY_DEEP_LINK = "thelpy://survey"
             internal const val RATING_NOTIFICATION_ID = 1_000
 
-            /** Between the rating reminder (1_000) and the task range (2_000 …), so it never collides with either. */
+            /**
+             * Between the rating reminder (1_000) and the task range (2_000 …), so it never collides with either. The
+             * MODEL slot takes the id after it, still below the task range.
+             */
             internal const val SURVEY_NOTIFICATION_ID = 1_500
+            internal const val MODEL_SURVEY_NOTIFICATION_ID = 1_501
             private const val TASK_NOTIFICATION_BASE = 2_000
             private const val MOMENT_NOTIFICATION_BASE = 2_000_000
             private const val NOTIFICATION_RANGE = 1_000_000
+
+            /** The notification id of a survey slot; the same id is the request code of that slot's deep link. */
+            internal fun surveyNotificationId(slot: SurveyPromptSlot): Int =
+                when (slot) {
+                    SurveyPromptSlot.RANDOM -> SURVEY_NOTIFICATION_ID
+                    SurveyPromptSlot.MODEL -> MODEL_SURVEY_NOTIFICATION_ID
+                }
 
             /** Stable per task, so a new reminder replaces the previous one and "Zrobione" can cancel it. */
             internal fun taskNotificationId(taskId: String): Int =

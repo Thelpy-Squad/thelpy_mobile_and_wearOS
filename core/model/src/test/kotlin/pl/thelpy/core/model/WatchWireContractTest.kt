@@ -73,6 +73,12 @@ class WatchWireContractTest {
         assertEquals("thelpy_watch", WatchPaths.CAP_WATCH)
     }
 
+    @Test
+    fun arousalVerdictPathsAreTheContractValues() {
+        assertEquals("/thelpy/arousal/verdicts", WatchPaths.AROUSAL_VERDICTS)
+        assertEquals("/thelpy/ack/arousal-verdicts", WatchPaths.ACK_AROUSAL_VERDICTS)
+    }
+
     private fun <T> decode(
         serializer: KSerializer<T>,
         name: String,

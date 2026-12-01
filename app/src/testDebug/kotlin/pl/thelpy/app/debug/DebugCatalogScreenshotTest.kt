@@ -2,7 +2,12 @@ package pl.thelpy.app.debug
 
 import android.app.Application
 import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -50,6 +55,23 @@ internal class DebugCatalogScreenshotTest {
     fun debugMenu() {
         capture("debug_menu", heightDp = MENU_HEIGHT_DP) {
             DebugMenuScreen(state = sampleDebugMenuState(), onEvent = {}, onOpenCatalog = {})
+        }
+    }
+
+    /** The "Model" section alone, with the Polish plurals of its counts; the menu baselines show it in place. */
+    @Test
+    @Config(qualifiers = "pl")
+    fun debugMenuModel() {
+        capture("debug_menu_model", heightDp = MODEL_HEIGHT_DP) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(ThelpyTheme.colors.background)
+                        .padding(ThelpyTheme.spacing.screenHorizontal),
+            ) {
+                ModelSection(sampleModelSection(), onEvent = {}, onOpenDayChart = {})
+            }
         }
     }
 
@@ -118,8 +140,11 @@ internal class DebugCatalogScreenshotTest {
     private companion object {
         const val PHONE_HEIGHT_DP = 915
 
-        /** The whole mock-flavor menu in one image (with the "Dane z zegarka" section, about 250 dp more). */
-        const val MENU_HEIGHT_DP = 1600
+        /** The whole mock-flavor menu in one image (with the "Dane z zegarka" and "Model" sections). */
+        const val MENU_HEIGHT_DP = 2600
+
+        /** The Model section alone: switches, counts, newest verdict and the signal list. */
+        const val MODEL_HEIGHT_DP = 1100
 
         /** Tall enough for the whole list, so one image documents every entry. */
         const val CATALOG_HEIGHT_DP = 2400

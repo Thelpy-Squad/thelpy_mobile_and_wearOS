@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import pl.thelpy.app.debug.model.modelVerdict
 import pl.thelpy.core.data.repository.RawSensorSamples
 import pl.thelpy.core.model.BatterySample
 import pl.thelpy.core.model.IbiSample
@@ -74,10 +75,34 @@ internal class SensorCsvExporterZipTest {
                     "survey_responses.csv",
                     "phone_battery.csv",
                     "raw_files.csv",
+                    "model_verdicts.csv",
                     rawEntry(),
                 ),
                 entries().map { it.name },
             )
+        }
+
+    @Test
+    fun modelVerdictsAreWrittenWithTheirFlags() =
+        runTest {
+            seedAll()
+            val step = clock.instant().minusSeconds(900).truncatedTo(ChronoUnit.MINUTES)
+            arousalTest.verdicts.value =
+                mapOf(
+                    step to modelVerdict(step, fired = true).copy(hrBpm = 72.4),
+                    step.plusSeconds(30) to modelVerdict(step.plusSeconds(30), onWrist = false),
+                )
+            exporter().export()
+
+            assertEquals(ArousalCsv.MODEL_VERDICTS_HEADER, firstLine("model_verdicts.csv"))
+            val written = rows("model_verdicts.csv")
+            assertEquals(2, written.size)
+            assertEquals(step.toString(), written[0][0])
+            assertEquals("true", written[0][2]) // fired
+            assertEquals("true", written[0][4]) // on_wrist
+            assertEquals("false", written[1][4]) // off the wrist, still written
+            assertEquals("72.4", written[0].last()) // hr_bpm
+            assertEquals("", written[1].last()) // no heart rate
         }
 
     @Test

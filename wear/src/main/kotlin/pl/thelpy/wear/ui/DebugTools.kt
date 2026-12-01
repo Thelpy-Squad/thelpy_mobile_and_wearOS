@@ -33,4 +33,6 @@ internal data class DebugInfo(
     val droppedMarks: Long,
     /** The send interval in use (the override, or 5 min). */
     val sendIntervalMinutes: Long,
+    /** Arousal field test (D-099): model verdicts the Data Layer accepted for the phone. A count only. */
+    val sentVerdicts: Long = 0,
 )

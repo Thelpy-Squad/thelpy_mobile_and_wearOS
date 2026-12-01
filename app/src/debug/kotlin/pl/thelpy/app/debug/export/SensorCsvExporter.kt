@@ -58,7 +58,8 @@ internal data class SensorCsvExport(
  * first. Raw samples are read in [RAW_CHUNK] slices so a week of beats never sits in memory at once.
  *
  * Arousal test on (`BuildConfig.AROUSAL_TEST`): the same tables go into one zip `thelpy-arousal-<stamp>.zip` with the
- * survey rows, moments, battery samples, the raw watch files and a manifest (format: `ArousalCsv`, the format document
+ * survey rows, moments, battery samples, the raw watch files, the watch model's verdicts (`model_verdicts.csv`) and a
+ * manifest (format: `ArousalCsv`, the format document
  * `uni-ml-project/docs/test-export-format.md`). Raw samples are kept 30 days on this branch, so the history is 31 days.
  */
 internal class SensorCsvExporter
@@ -127,22 +128,13 @@ internal class SensorCsvExporter
             val survey = arousalTest.allResponses()
             val battery = arousalTest.batteryBetween(Instant.EPOCH, until)
             val rawFiles = arousalTest.rawFilesBetween(Instant.EPOCH, until)
+            val verdicts = arousalTest.verdictsBetween(Instant.EPOCH, until)
             // A raw file is listed even when it is gone from disk; only the files that exist get an entry.
             val onDisk = rawFiles.filter { File(it.path).isFile }.map { it.fileId }.toSet()
             val rawFrom = now.minus(RAW_HISTORY_TEST)
             val counts =
                 ZipOutputStream(BufferedOutputStream(zipFile.outputStream())).use { zip ->
-                    zip.csvEntry("manifest.csv") { out ->
-                        val manifest =
-                            ExportManifest(
-                                exportedAt = now,
-                                appVersion = BuildConfig.VERSION_NAME,
-                                branchFlag = arousalTest.enabled,
-                                installAt = installAt(),
-                                rawRetentionDays = RAW_RETENTION_DAYS,
-                            )
-                        ArousalCsv.writeManifest(manifest, out)
-                    }
+                    zip.manifestEntry(now, arousalTest.enabled, installAt(), RAW_RETENTION_DAYS)
                     zip.csvEntry("sensor_windows.csv") { SensorWindowCsv.write(windows, it) }
                     val raw = Kind.entries.associateWith { zip.rawEntry(it, from = rawFrom, until = until) }
                     zip.csvEntry("moments.csv") { ArousalCsv.writeMoments(moments, it) }
@@ -155,6 +147,7 @@ internal class SensorCsvExporter
                             out = out,
                         )
                     }
+                    zip.csvEntry("model_verdicts.csv") { ArousalCsv.writeModelVerdicts(verdicts, it) }
                     rawFiles.filter { it.fileId in onDisk }.forEach {
                         zip.storedEntry(rawEntryName(it), File(it.path))
                     }
@@ -167,7 +160,8 @@ internal class SensorCsvExporter
                     moments.isEmpty() &&
                     survey.isEmpty() &&
                     battery.isEmpty() &&
-                    rawFiles.isEmpty()
+                    rawFiles.isEmpty() &&
+                    verdicts.isEmpty()
             return if (empty) {
                 zipFile.delete()
                 null
@@ -328,3 +322,18 @@ internal class SensorCsvExporter
                 DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
         }
     }
+
+/** `manifest.csv`: when this export was written, by which build, and the retention it was written under. */
+private fun ZipOutputStream.manifestEntry(
+    exportedAt: Instant,
+    branchFlag: Boolean,
+    installAt: Instant?,
+    retentionDays: Int,
+) {
+    putNextEntry(ZipEntry("manifest.csv"))
+    val writer = OutputStreamWriter(this, Charsets.UTF_8)
+    val manifest = ExportManifest(exportedAt, BuildConfig.VERSION_NAME, branchFlag, installAt, retentionDays)
+    ArousalCsv.writeManifest(manifest, writer)
+    writer.flush()
+    closeEntry()
+}

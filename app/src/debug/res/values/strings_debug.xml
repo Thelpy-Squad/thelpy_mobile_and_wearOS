@@ -30,6 +30,43 @@
         <item quantity="many">%1$s · %2$d plików · %3$s · %4$s</item>
         <item quantity="other">%1$s · %2$d pliku · %3$s · %4$s</item>
     </plurals>
+    <string name="debug_menu_model">Model</string>
+    <string name="debug_menu_model_caption">Werdykty modelu z zegarka, co 30 s. Przełączniki decydują tylko o tym, kiedy pojawia się powiadomienie modelu; liczby poniżej zawsze pokazują wszystkie etapy.</string>
+    <string name="debug_menu_model_notifications">Powiadomienia modelu</string>
+    <string name="debug_menu_model_notifications_caption">Ankieta „Jak się teraz czujesz?”, gdy najnowszy werdykt jest sygnałem po włączonych filtrach. Obowiązują godziny ciszy, dzienny limit i 30 min odstępu od każdej ankiety.</string>
+    <string name="debug_menu_model_mute">Wyciszenie po ruchu</string>
+    <string name="debug_menu_model_mute_caption">Bez sygnału przez 10 min po intensywnym ruchu.</string>
+    <string name="debug_menu_model_persistence">Trwałość 3 z 4</string>
+    <string name="debug_menu_model_persistence_caption">Sygnał tylko wtedy, gdy 3 z 4 ostatnich kroków przekroczyły próg.</string>
+    <string name="debug_menu_model_cooldown">Przerwa 30 min</string>
+    <string name="debug_menu_model_cooldown_caption">Kolejny sygnał najwcześniej 30 min po poprzednim.</string>
+    <string name="debug_menu_model_loading">Wczytywanie werdyktów…</string>
+    <string name="debug_menu_model_empty">Dziś nie ma jeszcze werdyktów z zegarka.</string>
+    <plurals name="debug_menu_model_today">
+        <item quantity="one">Dzisiaj: %d werdykt</item>
+        <item quantity="few">Dzisiaj: %d werdykty</item>
+        <item quantity="many">Dzisiaj: %d werdyktów</item>
+        <item quantity="other">Dzisiaj: %d werdyktu</item>
+    </plurals>
+    <string name="debug_menu_model_last">Ostatni werdykt: %1$s · p = %2$s</string>
+    <string name="debug_menu_model_last_not_worn">Ostatni werdykt: %1$s · zegarek nienoszony</string>
+    <string name="debug_menu_model_last_off_wrist">Ostatni werdykt: %1$s · p = %2$s · poza nadgarstkiem</string>
+    <string name="debug_menu_model_last_off_wrist_no_p">Ostatni werdykt: %1$s · poza nadgarstkiem</string>
+    <string name="debug_menu_model_off_wrist">Poza nadgarstkiem: %1$d (%2$s h, nieliczone)</string>
+    <string name="debug_menu_model_none">Brak werdyktów z zegarka</string>
+    <string name="debug_menu_model_scored">Ocenione kroki na nadgarstku: %1$d (%2$s h)</string>
+    <string name="debug_menu_model_fired">Kroki powyżej progu: %1$d · %2$s</string>
+    <string name="debug_menu_model_raw">Sygnały surowe: %1$d · %2$s</string>
+    <string name="debug_menu_model_after_persistence">Po trwałości: %1$d · %2$s</string>
+    <string name="debug_menu_model_after_mute">Po trwałości i wyciszeniu: %1$d · %2$s</string>
+    <string name="debug_menu_model_after_cooldown">Po trwałości, wyciszeniu i przerwie: %1$d · %2$s</string>
+    <string name="debug_menu_model_per_hour">%s/h</string>
+    <string name="debug_menu_model_no_rate">—</string>
+    <string name="debug_menu_model_signals">Ostatnie sygnały surowe (dzisiaj)</string>
+    <string name="debug_menu_model_signals_empty">Dziś bez sygnałów.</string>
+    <string name="debug_menu_model_signal">%1$s · p = %2$s · trwałość: %3$s · + wyciszenie: %4$s · + przerwa: %5$s</string>
+    <string name="debug_menu_model_yes">tak</string>
+    <string name="debug_menu_model_no">nie</string>
     <string name="debug_menu_clock">Zegar aplikacji</string>
     <string name="debug_menu_clock_system">Czas systemowy</string>
     <string name="debug_menu_clock_overridden">Czas nadpisany w menu debugowania</string>
@@ -86,4 +123,49 @@
     <string name="debug_menu_confirm_play_title">Odtworzyć scenariusz symulatora?</string>
     <string name="debug_menu_confirm_play_text">Udawane dane z czujników trafią do bazy, a jeśli nie ma punktu odniesienia, zostanie z nich ustalony.</string>
     <string name="debug_menu_confirm_play_action">Odtwórz</string>
+    <string name="debug_day_chart_entry_title">Wykres dnia</string>
+    <string name="debug_day_chart_entry_caption">Tętno, ruch, prawdopodobieństwo, sygnały i ankiety dnia na jednej osi czasu.</string>
+    <string name="debug_day_chart_title">Wykres dnia</string>
+    <string name="debug_day_chart_previous_day">Poprzedni dzień</string>
+    <string name="debug_day_chart_next_day">Następny dzień</string>
+    <string name="debug_day_chart_date_today">%1$s · dzisiaj</string>
+    <string name="debug_day_chart_mode_full_day">Cały dzień</string>
+    <string name="debug_day_chart_mode_zoom">2 godziny</string>
+    <string name="debug_day_chart_earlier_hour_label">‹ 1 h</string>
+    <string name="debug_day_chart_earlier_hour">Wcześniej o godzinę</string>
+    <string name="debug_day_chart_later_hour_label">1 h ›</string>
+    <string name="debug_day_chart_later_hour">Później o godzinę</string>
+    <string name="debug_day_chart_window">%1$s–%2$s</string>
+    <string name="debug_day_chart_panel_hr">Tętno (bpm)</string>
+    <string name="debug_day_chart_panel_hr_none">Brak tętna w tym zakresie</string>
+    <string name="debug_day_chart_panel_motion">Ruch</string>
+    <string name="debug_day_chart_panel_probability">Prawdopodobieństwo · próg %1$s</string>
+    <string name="debug_day_chart_panel_signals">Sygnały surowe i ankiety</string>
+    <string name="debug_day_chart_canvas">Wykres dnia %1$s. Werdykty: %2$d, z tętnem: %3$d, sygnały: %4$d, ankiety: %5$d.</string>
+    <string name="debug_day_chart_legend_not_worn">Nienoszony</string>
+    <string name="debug_day_chart_legend_off_wrist">Poza nadgarstkiem</string>
+    <string name="debug_day_chart_legend_no_data">Puste miejsce: brak danych</string>
+    <string name="debug_day_chart_legend_signal">Sygnał surowy (pełny: przeszedł wszystkie filtry)</string>
+    <string name="debug_day_chart_legend_survey">Ankieta (pusta: bez odpowiedzi)</string>
+    <string name="debug_day_chart_summary">Werdykty: %1$d · z tętnem: %2$d · sygnały: %3$d · ankiety: %4$d</string>
+    <string name="debug_day_chart_empty">Brak danych z tego dnia.</string>
+    <string name="debug_day_chart_hint">Dotknij znacznika, aby zobaczyć szczegóły. Dotknij wykresu, aby powiększyć to miejsce.</string>
+    <string name="debug_day_chart_loading">Wczytywanie danych dnia…</string>
+    <string name="debug_day_chart_error">Nie udało się wczytać danych tego dnia.</string>
+    <string name="debug_day_chart_signal_title">Sygnał surowy</string>
+    <string name="debug_day_chart_time">Godzina: %1$s</string>
+    <string name="debug_day_chart_signal_probability">p = %1$s</string>
+    <string name="debug_day_chart_signal_persistence">Trwałość 3 z 4: %1$s</string>
+    <string name="debug_day_chart_signal_mute">+ wyciszenie po ruchu: %1$s</string>
+    <string name="debug_day_chart_signal_cooldown">+ przerwa 30 min: %1$s</string>
+    <string name="debug_day_chart_survey_title">Ankieta</string>
+    <string name="debug_day_chart_survey_trigger">Wyzwalacz: %1$s</string>
+    <string name="debug_day_chart_trigger_random">losowa</string>
+    <string name="debug_day_chart_trigger_alert">alert detektora aplikacji</string>
+    <string name="debug_day_chart_trigger_manual">oznaczony moment</string>
+    <string name="debug_day_chart_trigger_model">model</string>
+    <string name="debug_day_chart_survey_arousal">Pobudzenie: %1$s</string>
+    <string name="debug_day_chart_survey_valence">Nastrój: %1$s</string>
+    <string name="debug_day_chart_survey_answered">Odpowiedź: %1$s</string>
+    <string name="debug_day_chart_survey_unanswered">Bez odpowiedzi</string>
 </resources>

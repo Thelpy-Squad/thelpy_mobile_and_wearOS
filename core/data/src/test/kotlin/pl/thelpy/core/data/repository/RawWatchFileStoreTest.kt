@@ -43,7 +43,7 @@ class RawWatchFileStoreTest : DataTest() {
     }
 
     private fun store(enabled: Boolean = true): RawWatchFileStore {
-        val arousalTest = LocalArousalTestRepository(context, db, true, clock, io)
+        val arousalTest = LocalArousalTestRepository(context, db, settings, true, clock, io)
         return RawWatchFileStore(
             context = context,
             database = db,
