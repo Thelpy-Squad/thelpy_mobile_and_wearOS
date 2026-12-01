@@ -25,6 +25,32 @@ import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
 
+/**
+ * The on-watch model's entry into the moments (D-104): the phone's verdict ingest calls [onModelAlert] for the newest
+ * alert that passed the model's filters (mute, persistence, rising edge, cooldown). The alert becomes a WATCH moment
+ * under the same rules as before (30 min apart, daily prompt limit, quiet hours, "only record", widget and therapy
+ * state, notification consent); no learning period. Local only.
+ */
+public interface ModelMoments {
+    /**
+     * Stores the model's alert at [alertAt] as a WATCH moment and asks the patient when the rules allow; returns
+     * whether a moment was stored. [detectorVersion] names the model (`<id>@<version>`) on the moment.
+     */
+    public suspend fun onModelAlert(
+        alertAt: Instant,
+        detectorVersion: String,
+    ): Boolean
+}
+
+/** Which detector turns sensor data into automatic moments (D-104); bound by `:app` per watch source. */
+public enum class MomentDetector {
+    /** The threshold detector over HRV windows (SPEC §10.3): the simulated watch of the mock flavor. */
+    THRESHOLD,
+
+    /** The on-watch arousal model ([ModelMoments]): every build with the real watch. */
+    MODEL,
+}
+
 /** What happened to one detected episode. */
 internal sealed interface DetectionOutcome {
     /** Stored and the patient was asked (P15 notification). */
@@ -95,7 +121,7 @@ internal class DetectionOrchestrator
         private val notifier: ThelpyNotifier,
         private val arousalTest: ArousalTestRepository,
         private val clock: Clock,
-    ) {
+    ) : ModelMoments {
         private val momentDao: MomentDao = database.momentDao()
 
         /**
@@ -115,6 +141,26 @@ internal class DetectionOrchestrator
             val config = configRepository.config.first()
             val prompt = MomentPromptSettings.resolve(settings, config?.momentDefaults)
             return candidates.map { candidate -> handle(candidate, settings, config, prompt) }
+        }
+
+        override suspend fun onModelAlert(
+            alertAt: Instant,
+            detectorVersion: String,
+        ): Boolean {
+            val settings = settingsRepository.settings.first()
+            // Verdicts are stored only with the sensor-data consent; a withdrawn consent stops the moments too.
+            if (!settings.consents.sensorData) return false
+            val candidate =
+                MomentCandidate(
+                    startedAt = alertAt,
+                    endedAt = alertAt,
+                    confidence = 1.0,
+                    detectorVersion = "$MODEL_DETECTOR_PREFIX$detectorVersion",
+                )
+            if (momentDao.get(MomentDetection.momentId(candidate)) != null) return false
+            val config = configRepository.config.first()
+            val prompt = MomentPromptSettings.resolve(settings, config?.momentDefaults)
+            return handle(candidate, settings, config, prompt) !is DetectionOutcome.SkippedCooldown
         }
 
         private suspend fun handle(
@@ -172,6 +218,9 @@ internal class DetectionOrchestrator
         }
 
         companion object {
+            /** Prefix of [Moment.detectorVersion] for the moments of the on-watch model (D-104). */
+            const val MODEL_DETECTOR_PREFIX: String = "model:"
+
             /** SPEC §10.3: no second moment within 30 min of another one. */
             val COOLDOWN: Duration = Duration.ofMinutes(30)
 

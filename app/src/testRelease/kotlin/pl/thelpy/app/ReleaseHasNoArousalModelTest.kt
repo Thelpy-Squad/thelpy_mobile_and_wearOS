@@ -6,8 +6,8 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Arousal field test (spec §5.8): the watch model's verdict ingest, filters, MODEL prompt decision and the model
- * section of the debug menu are compiled only into debug builds. Checks the compiled release variant
+ * Arousal field test (spec §5.8): the MODEL survey decision and the model section of the debug menu are compiled only
+ * into debug builds; the verdict ingest and the filters that make moments are in every build (D-104). Checks the compiled release variant
  * (`releaseCheckTests`, through `checkReleaseBuild`): no class or `FileKt` facade declared in those sources is on its
  * classpath. The names are read from the sources, so a new file in them is covered at once; a positive control keeps
  * the scan honest. The day chart ("Wykres dnia", `daychart/`) is covered the same way.
@@ -23,6 +23,12 @@ class ReleaseHasNoArousalModelTest {
                 Class.forName(name, false, javaClass.classLoader)
             }
         }
+    }
+
+    @Test
+    fun theModelsIngestIsCompiledIntoRelease() {
+        // D-104: the on-watch model makes moments in release too; positive control for the scan above.
+        RELEASE_MODEL.forEach { name -> Class.forName(name, false, javaClass.classLoader) }
     }
 
     /** `package.Name` of every type and `FileKt` facade declared in the model sources and the model section's files. */
@@ -46,16 +52,20 @@ class ReleaseHasNoArousalModelTest {
         val PACKAGE = Regex("""package ([\w.]+)""")
         val DECLARATION = Regex("""^(?:[a-z]+ )*(?:class|interface|object) (\w+)""")
 
+        /** The moment path of the model, in every build (D-104). */
+        val RELEASE_MODEL =
+            listOf(
+                "pl.thelpy.app.arousal.ModelVerdictIngest",
+                "pl.thelpy.app.arousal.ModelFilters",
+                "pl.thelpy.app.arousal.VerdictCodec",
+            )
+
         /** Named by hand as well, so the scan cannot quietly find nothing and pass. */
         val EXPECTED =
             listOf(
-                "pl.thelpy.app.debug.model.DebugVerdictIngest",
+                "pl.thelpy.app.debug.model.ModelSurveyListener",
                 "pl.thelpy.app.debug.model.ModelPromptEvaluator",
-                "pl.thelpy.app.debug.model.ModelFilters",
-                "pl.thelpy.app.debug.model.VerdictCodec",
-                "pl.thelpy.app.debug.model.ModelScope",
                 "pl.thelpy.app.debug.model.DebugModelModule",
-                "pl.thelpy.app.debug.model.DebugModelScopeModule",
                 "pl.thelpy.app.debug.ModelDayStats",
                 "pl.thelpy.app.debug.ModelDayStatsKt",
                 "pl.thelpy.app.debug.DebugMenuSectionsKt",

@@ -1,4 +1,4 @@
-package pl.thelpy.app.debug.model
+package pl.thelpy.app.arousal
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray

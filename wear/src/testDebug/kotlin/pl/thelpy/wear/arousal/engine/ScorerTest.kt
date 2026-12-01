@@ -91,6 +91,6 @@ internal class ScorerTest {
         )
 
     private companion object {
-        const val ASSET = "src/debug/assets/arousal/app_field.json"
+        const val ASSET = "src/main/assets/arousal/app_field.json"
     }
 }

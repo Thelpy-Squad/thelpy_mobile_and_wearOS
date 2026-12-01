@@ -1,12 +1,15 @@
 package pl.thelpy.app
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 /**
- * Arousal field test (spec §5.8), checked in every variant of the gate: the model's verdict ingest and the MODEL
- * survey prompts exist only in `:app`'s `debug` source set. Scans every production source set of every module, as
+ * Arousal field test (spec §5.8), checked in every variant of the gate: the MODEL survey prompts exist only in
+ * `:app`'s `debug` source set. The model's verdict ingest, which makes moments, is in every build and bound once, in
+ * `app/src/main` (D-104). Scans every production source set of every module, as
  * `DebugExportReleaseGuardTest` does. The test helpers `:core:testing` and `:core:testing-jvm` are exempt: they are
  * test dependencies only, and their fakes implement the interfaces. `ReleaseHasNoDebugMenuTest` checks the compiled
  * release.
@@ -37,29 +40,32 @@ class ModelVerdictReleaseGuardTest {
     }
 
     @Test
-    fun verdictReceiverIsReferencedOnlyInCoreSensors() {
+    fun verdictReceiverIsReferencedOnlyInCoreSensorsAndTheIngest() {
         val offenders =
             productionFiles()
-                .filterNot { it.relativePath().startsWith(CORE_SENSORS_MAIN) }
+                .filterNot { it.relativePath().startsWith(CORE_SENSORS_MAIN) || it.relativePath() == INGEST }
                 .filter { it.readText().contains(RECEIVER) }
                 .map { it.relativePath() }
 
-        assertTrue("ArousalVerdictReceiver outside core/sensors/src/main: $offenders", offenders.isEmpty())
+        assertTrue(
+            "ArousalVerdictReceiver outside core/sensors/src/main and the ingest: $offenders",
+            offenders.isEmpty(),
+        )
     }
 
     @Test
-    fun noProductionSourceSetBindsTheVerdictReceiver() {
+    fun theIngestIsTheOnlyBindingOfTheVerdictReceiver() {
         val bindings =
             productionFiles()
                 .filter { file -> BINDS_RECEIVER.containsMatchIn(file.readText()) }
                 .map { it.relativePath() }
 
-        assertTrue("production source binds ArousalVerdictReceiver: $bindings", bindings.isEmpty())
+        assertEquals(listOf(INGEST), bindings)
     }
 
     @Test
-    fun debugSourceSetDeclaresAndBindsTheIngest() {
-        // Positive control: if the ingest moves, the guards above must move with it.
+    fun debugSourceSetAddsTheSurveyWithoutBindingTheReceiver() {
+        // The debug build adds the MODEL survey as a listener of the ingest; a second receiver would clash with it.
         val debugText =
             File(appDir, "src/debug")
                 .walkTopDown()
@@ -67,10 +73,10 @@ class ModelVerdictReleaseGuardTest {
                 .joinToString("\n") { it.readText() }
 
         assertTrue(
-            "src/debug does not declare class DebugVerdictIngest",
-            debugText.contains("class DebugVerdictIngest"),
+            "src/debug does not declare class ModelSurveyListener",
+            debugText.contains("class ModelSurveyListener"),
         )
-        assertTrue("src/debug does not bind ArousalVerdictReceiver", BINDS_RECEIVER.containsMatchIn(debugText))
+        assertFalse("src/debug binds ArousalVerdictReceiver", BINDS_RECEIVER.containsMatchIn(debugText))
     }
 
     @Test
@@ -151,6 +157,9 @@ class ModelVerdictReleaseGuardTest {
         val MODEL_PROMPT_MARKERS = listOf("onModelPrompted(", "SurveyTrigger.MODEL")
         const val MIN_PRODUCTION_FILES = 100
         const val RECEIVER = "ArousalVerdictReceiver"
+
+        /** The model's verdict ingest, in every build (D-104). */
+        const val INGEST = "app/src/main/kotlin/pl/thelpy/app/arousal/ModelVerdictIngest.kt"
 
         /** The day chart's string resources (`debug_day_chart_*`): declared in src/debug/res only. */
         const val DAY_CHART_RESOURCES = "debug_day_chart"

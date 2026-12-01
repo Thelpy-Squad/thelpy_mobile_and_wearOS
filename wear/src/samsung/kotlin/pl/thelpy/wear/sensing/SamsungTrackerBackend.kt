@@ -11,7 +11,6 @@ import com.samsung.android.service.health.tracking.data.HealthTrackerType
 import com.samsung.android.service.health.tracking.data.PpgType
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.suspendCancellableCoroutine
-import pl.thelpy.core.common.ArousalTestEnabled
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlin.coroutines.resume
@@ -19,7 +18,7 @@ import kotlin.coroutines.resume
 /**
  * [TrackerBackend] over the Samsung Health Sensor SDK 1.4.1 (W-010): `HealthTrackingService` + `ConnectionListener`,
  * the capability list (`getTrackingCapability()`), and one `HealthTracker` per kind (HEART_RATE_CONTINUOUS,
- * EDA_CONTINUOUS, ACCELEROMETER_CONTINUOUS; arousal test: PPG_CONTINUOUS, green only, when [arousalTest]) whose
+ * EDA_CONTINUOUS, ACCELEROMETER_CONTINUOUS; PPG_CONTINUOUS, green only, for the on-watch model, D-104) whose
  * `TrackerEventListener` is set and unset. Data points go through [SamsungDataPoints]. `SDK_POLICY_ERROR` (the Health
  * Sensor Service is not in developer mode) becomes [TrackerProblem.DEVELOPER_MODE]. Called on the main thread
  * ([ManagedTrackers]' backend context). Verified only by compilation on the JVM: WEAR_DEVICE_CHECKS has the on-watch
@@ -33,7 +32,6 @@ internal class SamsungTrackerBackend
     @Inject
     constructor(
         @ApplicationContext context: Context,
-        @ArousalTestEnabled private val arousalTest: Boolean,
     ) : TrackerBackend {
         private val appContext = context.applicationContext
         private var service: HealthTrackingService? = null
@@ -150,7 +148,7 @@ internal class SamsungTrackerBackend
             return TrackerKind.entries
                 .filter { kind ->
                     val type = kind.sdkType()
-                    type != null && type in types && (kind != TrackerKind.PPG || arousalTest)
+                    type != null && type in types
                 }.toSet()
         }
     }

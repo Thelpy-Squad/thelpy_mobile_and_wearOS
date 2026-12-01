@@ -32,11 +32,11 @@ import javax.inject.Inject
  * closed before "Usuń dane z zegarka" is never stored after it ([BatchOutbox.store]). Every reading is counted per
  * tracker for the debug status ([SampleCounter]; a no-op in release builds).
  *
- * Arousal test ([ArousalTestEnabled] only): every reading also goes to the [RawRecorder], and the same minute closes
- * and stops happen there. A recorder failure (disk full) drops that minute and never stops this pipeline. The arousal
- * test's readings are not batch samples: they skip the builder and the link (the batch would ignore them anyway).
- * Each reading then goes to every [RawReadingListener] (debug: the on-watch model, which only enqueues it); release
- * binds none. A listener that throws loses that reading and never stops the collection.
+ * Every reading goes to every [RawReadingListener] (the on-watch model, which only enqueues it, D-104); a listener that
+ * throws loses that reading and never stops the collection. Arousal field test ([ArousalTestEnabled], debug builds):
+ * every reading also goes to the [RawRecorder], and the same minute closes and stops happen there. A recorder failure
+ * (disk full) drops that minute and never stops this pipeline. The model's extra readings (IMU, scalar, PPG) are not
+ * batch samples: they skip the builder and the link (the batch would ignore them anyway).
  */
 @Suppress("LongParameterList") // The collection's collaborators, injected; one class per wiring concern.
 internal class SensingPipeline
@@ -60,10 +60,8 @@ internal class SensingPipeline
                     trackers.readings().collect { reading ->
                         counter.count(reading.kind)
                         if (!reading.isArousalOnly() && outbox.store { builder.add(reading) }) link.requestFlush()
-                        if (rawEnabled) {
-                            recordRaw { rawRecorder.add(reading) }
-                            rawListeners.forEach { notifyListener(it, reading) }
-                        }
+                        if (rawEnabled) recordRaw { rawRecorder.add(reading) }
+                        rawListeners.forEach { notifyListener(it, reading) }
                     }
                     safety.cancel()
                 }
@@ -84,7 +82,7 @@ internal class SensingPipeline
             }
         }
 
-        /** A failing listener (a debug hook) loses this reading; collection never stops for it. */
+        /** A failing listener (the model) loses this reading; collection never stops for it. */
         @Suppress("TooGenericExceptionCaught", "SwallowedException")
         private fun notifyListener(
             listener: RawReadingListener,

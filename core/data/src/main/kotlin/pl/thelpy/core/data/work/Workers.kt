@@ -94,6 +94,8 @@ internal class RetentionWorker
                 arousalTest.deleteDataBefore(now.minus(AROUSAL_TEST_RAW_DATA_RETENTION))
             } else {
                 sensorRepository.deleteRawDataBefore(now.minus(RAW_DATA_RETENTION))
+                // The model's verdicts are kept 30 days in every build (D-104).
+                arousalTest.deleteDataBefore(now.minus(AROUSAL_TEST_RAW_DATA_RETENTION))
             }
             return Result.success()
         }

@@ -3,14 +3,13 @@
 package pl.thelpy.wear.arousal
 
 import android.util.Log
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
 import javax.inject.Inject
 
-/** Arousal field test (debug builds only): one log line. Messages carry counts and timings, never values. */
-internal fun interface ArousalLog {
-    fun debug(message: String)
-}
-
-/** Logcat, under [TAG]. */
+/** Debug builds: the model's diagnostics in Logcat, under [TAG]. Messages carry counts and timings, never values. */
 internal class AndroidArousalLog
     @Inject
     constructor() : ArousalLog {
@@ -22,3 +21,10 @@ internal class AndroidArousalLog
             const val TAG: String = "ThelpyArousal"
         }
     }
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal interface ArousalLogModule {
+    @Binds
+    fun log(log: AndroidArousalLog): ArousalLog
+}

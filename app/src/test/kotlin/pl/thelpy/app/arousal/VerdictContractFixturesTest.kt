@@ -1,4 +1,4 @@
-package pl.thelpy.app.debug.model
+package pl.thelpy.app.arousal
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

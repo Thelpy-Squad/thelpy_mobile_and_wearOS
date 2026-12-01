@@ -80,7 +80,7 @@ internal class RecordingArousalLog : ArousalLog {
 }
 
 /** The model file of the debug assets, read from the module directory (unit tests run there). */
-internal fun appFieldModelJson(): String = File("src/debug/assets/arousal/app_field.json").readText()
+internal fun appFieldModelJson(): String = File("src/main/assets/arousal/app_field.json").readText()
 
 /** Counts how often the runner reads the model. */
 internal class CountingModelSource(

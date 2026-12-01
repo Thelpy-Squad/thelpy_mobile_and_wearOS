@@ -1,6 +1,7 @@
 package pl.thelpy.core.designsystem.component
 
 import android.content.res.Configuration
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -21,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -32,7 +35,7 @@ import pl.thelpy.core.designsystem.theme.ThelpyTheme
 /**
  * Top bar of SPEC §4 C02 on the screen background (no elevation). Help ([HelpButton]) and Profile are shown on every
  * screen after onboarding; the crisis help screen itself hides them. [large] puts the title in `headline` below the
- * action row (tab roots: "Dziś", "Terapia"); otherwise the title sits between back and actions — or also below them
+ * action row, with the Thelpy logo and name top left (tab roots: "Dziś", "Terapia"); otherwise the title sits between back and actions — or also below them
  * from font scale 1.5, so it never gets squeezed. The title is a heading and wraps instead of clipping.
  */
 @Composable
@@ -65,7 +68,9 @@ public fun ThelpyTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) BackButton(onClick = onBack)
-            if (stacked) {
+            if (large && onBack == null) {
+                BrandMark(modifier = Modifier.weight(1f).padding(start = spacing.l))
+            } else if (stacked) {
                 Spacer(Modifier.weight(1f))
             } else {
                 TopBarTitle(
@@ -92,6 +97,27 @@ public fun ThelpyTopBar(
                 modifier = Modifier.padding(horizontal = spacing.l, vertical = spacing.s),
             )
         }
+    }
+}
+
+/** The Thelpy logo with the app name, top left of a tab root's top bar. The logo is decorative; the name is read. */
+@Composable
+private fun BrandMark(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(ThelpyTheme.spacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ds_thelpy_logo),
+            contentDescription = null,
+            modifier = Modifier.size(ThelpyTheme.sizes.buttonHeightSmall),
+        )
+        Text(
+            text = stringResource(R.string.ds_brand_name),
+            style = ThelpyTheme.typography.title,
+            color = ThelpyTheme.colors.textPrimary,
+        )
     }
 }
 

@@ -8,9 +8,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
-import pl.thelpy.wear.arousal.AndroidArousalLog
 import pl.thelpy.wear.arousal.ArousalDirectory
-import pl.thelpy.wear.arousal.ArousalLog
 import pl.thelpy.wear.arousal.ArousalModelSource
 import pl.thelpy.wear.arousal.ArousalRunner
 import pl.thelpy.wear.arousal.AssetArousalModelSource
@@ -23,10 +21,7 @@ import pl.thelpy.wear.service.WatchDataEraser
 import java.io.File
 import javax.inject.Singleton
 
-/**
- * Debug builds only (arousal field test, D-099): the on-watch model's files in `filesDir/arousal-model/`. Release has
- * no such module, so the main hooks (`ArousalHooksModule`) stay empty there.
- */
+/** The on-watch model's files in `filesDir/arousal-model/` (D-104: the model runs in every build). */
 @Module
 @InstallIn(SingletonComponent::class)
 internal object ArousalModelModule {
@@ -40,8 +35,8 @@ internal object ArousalModelModule {
 }
 
 /**
- * Debug builds only: the model runner hears every reading and is erased by "Usuń dane z zegarka"; the verdict outbox
- * takes the verdicts and its ack route the phone's acks.
+ * The model runner hears every reading and is erased by "Usuń dane z zegarka"; the verdict outbox takes the verdicts
+ * and its ack route the phone's acks (D-104). The model's log is bound per build type (`ArousalLogModule`).
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -63,7 +58,4 @@ internal interface ArousalModelBindings {
 
     @Binds
     fun modelSource(source: AssetArousalModelSource): ArousalModelSource
-
-    @Binds
-    fun log(log: AndroidArousalLog): ArousalLog
 }

@@ -9,9 +9,8 @@ import pl.thelpy.wear.sensing.RawReadingListener
 import pl.thelpy.wear.service.WatchDataEraser
 
 /**
- * Arousal field test (D-099): the three hooks of the debug-only on-watch model, declared as possibly empty sets. Only
- * the debug source set contributes to them (`ArousalModelModule`); release builds bind nothing, so the sets are empty
- * there (checked by `ReleaseArousalTest`) and main code behaves exactly as without the hooks.
+ * The three hooks of the on-watch model (D-104), declared as multibindings: `ArousalModelModule` contributes the
+ * runner, its eraser and the verdict ack route in every build (checked by `ReleaseArousalTest`).
  */
 @Module
 @InstallIn(SingletonComponent::class)

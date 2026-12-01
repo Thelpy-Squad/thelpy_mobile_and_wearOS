@@ -2,6 +2,7 @@ package pl.thelpy.app.watch
 
 import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import pl.thelpy.app.debug.DebugSensorControls
 import pl.thelpy.app.debug.SensorSimulationState
+import pl.thelpy.core.data.sensing.MomentDetector
 import pl.thelpy.core.sensors.SensorDataSource
 import pl.thelpy.core.sensors.wear.WearSensorSource
 import pl.thelpy.core.sensors.wear.WearSensorSourceEntryPoint
@@ -46,6 +48,17 @@ internal interface WearModule {
 
     @Binds
     fun debugSensorControls(impl: NoOpDebugSensorControls): DebugSensorControls
+}
+
+/**
+ * With the real watch the on-watch arousal model creates the moments and the threshold detector stays idle (D-104).
+ * The simulator (`src/mockSimWatch`) binds nothing and keeps the threshold detector.
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+internal object WearDetectorModule {
+    @Provides
+    fun momentDetector(): MomentDetector = MomentDetector.MODEL
 }
 
 /** Lets `WearSensorListenerService` (in `:core:sensors`, not a Hilt entry point) get the source. */

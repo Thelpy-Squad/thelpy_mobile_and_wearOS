@@ -13,6 +13,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import pl.thelpy.app.arousal.FilterSwitches
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton

@@ -229,7 +229,7 @@ def write_part1() -> None:
 # ---------------------------------------------------------------------------------------------------------------------
 # Part 2: synthetic raw scenarios through the real replay code (RawStore, raw_features, pdev, model_spec)
 # ---------------------------------------------------------------------------------------------------------------------
-MODEL_PATH = Path("/home/orion/Work/thelpy/arousal-wt/engine/wear/src/debug/assets/arousal/app_field.json")
+MODEL_PATH = Path("/home/orion/Work/thelpy/arousal-wt/engine/wear/src/main/assets/arousal/app_field.json")
 WARSAW = "Europe/Warsaw"
 MINUTE_MS = 60_000
 STEP_MS = 30_000

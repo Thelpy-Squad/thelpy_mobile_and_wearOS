@@ -273,7 +273,7 @@ internal class SensingPipelineTest {
             assertEquals(emptyList<List<String>>(), run.rawFiles)
         }
 
-    /** Arousal test hook: every collected reading reaches the listeners, only with the flag on. */
+    /** The on-watch model's hook: every collected reading reaches the listeners (D-104). */
     @Test
     fun withTheArousalFlagOnEveryReadingReachesTheRawListeners() =
         runTest {
@@ -306,14 +306,21 @@ internal class SensingPipelineTest {
             assertEquals(3, run.rawFiles.size)
         }
 
+    /** D-104: the model runs in every build, so it hears the readings without the field test too; no raw files then. */
     @Test
-    fun withTheArousalFlagOffNoListenerIsCalled() =
+    fun withTheArousalFlagOffTheModelStillHearsEveryReading() =
         runTest {
             val heard = mutableListOf<SensorReading>()
 
-            collect(Duration.ofMinutes(2), rawEnabled = false, listeners = setOf(RawReadingListener { heard += it }))
+            val run =
+                collect(
+                    Duration.ofMinutes(2),
+                    rawEnabled = false,
+                    listeners = setOf(RawReadingListener { heard += it }),
+                )
 
-            assertEquals(emptyList<SensorReading>(), heard)
+            assertTrue("heard ${heard.size}", heard.size > 2 * 60 * 25)
+            assertEquals(emptyList<Any>(), run.rawFiles)
         }
 
     private companion object {

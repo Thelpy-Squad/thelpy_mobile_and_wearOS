@@ -33,7 +33,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import pl.thelpy.app.R
-import pl.thelpy.app.debug.model.ModelFilters
+import pl.thelpy.app.arousal.ModelFilters
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.designsystem.theme.ThelpyColors
 import pl.thelpy.core.designsystem.theme.ThelpyTheme

@@ -1,4 +1,4 @@
-package pl.thelpy.app.debug.model
+package pl.thelpy.app.arousal
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -9,8 +9,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
-// Phone side of the arousal field test's verdict messages (spec §1.1; golden examples in contracts/wear). Debug only:
-// the verdicts are read here and stored in the debug build, never sent anywhere. The wire keys are the watch's short
+// Phone side of the on-watch model's verdict messages (spec §1.1; golden examples in contracts/wear), in every build
+// (D-104): the verdicts are read here and stored on the phone, never sent anywhere. The wire keys are the watch's short
 // names, so the data classes below use them as property names.
 
 /** One verdict as it travels on the wire (spec §1.1). Field names are the wire keys. */

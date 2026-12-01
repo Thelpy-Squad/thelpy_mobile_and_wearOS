@@ -2,8 +2,8 @@
 
 package pl.thelpy.app.debug.daychart
 
+import pl.thelpy.app.arousal.ModelFilters
 import pl.thelpy.app.debug.ModelSignal
-import pl.thelpy.app.debug.model.ModelFilters
 import pl.thelpy.app.debug.modelSignals
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.model.ModelVerdict

@@ -39,7 +39,7 @@ import javax.inject.Singleton
 /**
  * Arousal field test (branch `feat/arousal-test`): survey answers and prompts, the watch model's verdicts, the phone
  * battery log and the retention of raw watch files. Local only (SPEC §7.1). Writes do nothing while [enabled] is
- * `false`, so with the flag off the app behaves as before. Rows are created from the injected `Clock`; sliders take
+ * `false`, so with the flag off the app behaves as before, except the model verdicts, stored in every build (D-104). Rows are created from the injected `Clock`; sliders take
  * 0–100, anything else is rejected.
  */
 @Suppress("TooManyFunctions") // One method per use of the test: prompts, answers, battery, files, retention.
@@ -115,8 +115,8 @@ public interface ArousalTestRepository {
 
     /**
      * Stores watch model verdicts, insert-or-ignore by `t` (a resent verdict keeps its first values). The result says
-     * which `t`s are handled for the watch's ack and which of them were stored now ([VerdictStoreResult]). Empty when
-     * the test is off (no ack). A verdict more than 5 min ahead of the phone's real time (not the debug clock
+     * which `t`s are handled for the watch's ack and which of them were stored now ([VerdictStoreResult]). Stored in
+     * every build, the test on or off (D-104). A verdict more than 5 min ahead of the phone's real time (not the debug clock
      * offset) is handled but not stored. An unreadable consent or a database failure throws: nothing is acked and
      * the watch resends.
      */
@@ -320,16 +320,15 @@ internal class LocalArousalTestRepository
         override fun observeLatestRawFiles(limit: Int): Flow<List<RawWatchFile>> =
             rawFiles.observeLatestReceived(limit).map { files -> files.map { it.toModel() } }
 
-        override suspend fun storeVerdicts(verdicts: List<ModelVerdict>): VerdictStoreResult {
-            if (!enabled) return VerdictStoreResult.NONE
-            return storeLock.withLock {
+        // The on-watch model runs in every build (D-104): its verdicts are stored without the field-test flag.
+        override suspend fun storeVerdicts(verdicts: List<ModelVerdict>): VerdictStoreResult =
+            storeLock.withLock {
                 when {
                     refusedAfterErase() -> VerdictStoreResult(emptyList(), emptyList(), refused = true)
                     verdicts.isEmpty() -> VerdictStoreResult.NONE
                     else -> insertVerdicts(verdicts)
                 }
             }
-        }
 
         /** Stores the verdicts that the consent and the clock allow; the others are handled, without a row. */
         private suspend fun insertVerdicts(verdicts: List<ModelVerdict>): VerdictStoreResult {
@@ -414,7 +413,8 @@ internal class LocalArousalTestRepository
         ): Int = surveys.countPrompted(SurveyTrigger.MODEL, from, until)
 
         override suspend fun deleteDataBefore(cutoff: Instant): Int {
-            if (!enabled) return 0
+            // The model's verdicts exist in every build (D-104); the rest only with the field test.
+            if (!enabled) return modelVerdicts.deleteBefore(cutoff)
             val files = rawFiles.takeBefore(cutoff)
             withContext(ioDispatcher) { files.forEach { File(it.path).delete() } }
             return batteries.deleteBefore(cutoff) +

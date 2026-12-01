@@ -1,6 +1,6 @@
-package pl.thelpy.app.debug.model
+package pl.thelpy.app.arousal
 
-// Alert filters of the model (arousal test, debug only): a port of replay/filters.py (ActivityMute, Persistence,
+// Alert filters of the on-watch model (every build, D-104): a port of replay/filters.py (ActivityMute, Persistence,
 // events_from_fire, Cooldown) with the default configs of replay/config.py. Pure functions over the watch's verdicts:
 // nothing here reads a sensor value or a file. The Python code is the reference; ModelFiltersGoldenTest keeps the two
 // equal, so change them together.
@@ -14,7 +14,7 @@ internal data class FilterStep(
     val motion: Double?,
 )
 
-/** Which optional filters are on (the debug menu switches). */
+/** Which optional filters are on (all for the moments; the debug menu switches for the field test's survey). */
 internal data class FilterSwitches(
     val mute: Boolean,
     val persistence: Boolean,

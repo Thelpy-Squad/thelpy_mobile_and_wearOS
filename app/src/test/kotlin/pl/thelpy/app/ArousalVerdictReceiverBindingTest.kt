@@ -4,7 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
-import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -15,9 +15,8 @@ import java.util.Optional
 import javax.inject.Inject
 
 /**
- * Arousal field test (spec §5.8): the watch's verdict receiver is bound only by debug builds. Runs in every variant:
- * the debug variants inject a present receiver, release and `remoteReleaseCheck` an empty one. The flag that decides it
- * is `BuildConfig.AROUSAL_TEST`, so the test checks the build it runs in.
+ * D-104: the on-watch model makes moments in every build, so the watch's verdict receiver is bound in every variant,
+ * debug, release and `remoteReleaseCheck` alike. Runs in every variant, so it checks the build it runs in.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -35,7 +34,7 @@ class ArousalVerdictReceiverBindingTest {
     }
 
     @Test
-    fun receiverIsPresentExactlyWhenTheArousalTestIsOn() {
-        assertEquals(BuildConfig.AROUSAL_TEST, receiver.isPresent)
+    fun receiverIsPresentInEveryBuild() {
+        assertTrue(receiver.isPresent)
     }
 }

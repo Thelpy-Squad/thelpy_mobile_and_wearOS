@@ -219,6 +219,6 @@ internal class ModelSpecTest {
     private fun hrExcess(): JsonObject = asset().getValue("hr_excess").jsonObject
 
     private companion object {
-        const val ASSET = "src/debug/assets/arousal/app_field.json"
+        const val ASSET = "src/main/assets/arousal/app_field.json"
     }
 }

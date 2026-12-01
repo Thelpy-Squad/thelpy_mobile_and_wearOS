@@ -504,13 +504,29 @@ class ArousalTestRepositoryTest : DataTest() {
         }
 
     @Test
-    fun storeVerdicts_withTheTestOff_isNoneAndStoresNothing() =
+    fun storeVerdicts_withTheTestOff_storesThem_theModelRunsInEveryBuild() =
         runTest {
             clock.setTo(start)
             val off = LocalArousalTestRepository(context, db, settings, false, clock, io)
 
-            assertEquals(VerdictStoreResult.NONE, off.storeVerdicts(listOf(verdict(0))))
-            assertTrue(repo.verdictsBetween(start, start.plusSeconds(1)).isEmpty())
+            val result = off.storeVerdicts(listOf(verdict(0)))
+
+            assertEquals(listOf(start), result.inserted)
+            assertEquals(listOf(start), repo.verdictsBetween(start, start.plusSeconds(1)).map { it.t })
+        }
+
+    @Test
+    fun deleteDataBefore_withTheTestOff_stillDeletesOldVerdicts() =
+        runTest {
+            clock.setTo(start)
+            val off = LocalArousalTestRepository(context, db, settings, false, clock, io)
+            off.storeVerdicts(listOf(verdict(0), verdict(60)))
+
+            assertEquals(1, off.deleteDataBefore(start.plusSeconds(30)))
+            assertEquals(
+                listOf(start.plusSeconds(60)),
+                repo.verdictsBetween(Instant.EPOCH, start.plusSeconds(61)).map { it.t },
+            )
         }
 
     @Test

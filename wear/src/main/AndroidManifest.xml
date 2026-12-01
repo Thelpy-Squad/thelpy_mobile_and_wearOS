@@ -15,6 +15,9 @@
          the samsung flavor adds the sensor permissions (src/samsung/AndroidManifest.xml). VIBRATE: the haptic
          confirmation of "Oznacz moment". -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- The on-watch model (D-104): a partial wake lock keeps the CPU awake for the Android sensor readings while the
+         screen is off (AndroidSensorBackend). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />

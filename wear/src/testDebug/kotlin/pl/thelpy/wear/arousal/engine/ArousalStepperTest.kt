@@ -56,7 +56,7 @@ internal class ArousalStepperTest {
     }
 
     private companion object {
-        const val ASSET = "src/debug/assets/arousal/app_field.json"
+        const val ASSET = "src/main/assets/arousal/app_field.json"
         const val T_STEP = 1_796_112_000_000L
         const val MIN_PRIOR = 5
         const val REFRESH_MS = 3_600_000L

@@ -3,6 +3,7 @@ package pl.thelpy.wear
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
 import pl.thelpy.wear.MergedManifestXml.COMPONENT_TAGS
@@ -38,11 +39,11 @@ class ReleaseManifestTest {
         assertFalse(requested.toString(), "android.permission.INTERNET" in requested)
     }
 
-    /** The arousal test's wake lock is declared in src/debug only (AndroidSensorBackend). */
+    /** The on-watch model needs the Android sensors with the screen off (AndroidSensorBackend, D-104). */
     @Test
-    fun noWakeLockPermission() {
+    fun wakeLockIsRequestedForTheModel() {
         val requested = manifest.children("uses-permission").map { it.android("name") }
-        assertFalse(requested.toString(), "android.permission.WAKE_LOCK" in requested)
+        assertTrue(requested.toString(), "android.permission.WAKE_LOCK" in requested)
     }
 
     @Test

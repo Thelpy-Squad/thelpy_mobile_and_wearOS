@@ -213,7 +213,7 @@ class EngineParityTest {
     }
 
     private companion object {
-        const val ASSET = "src/debug/assets/arousal/app_field.json"
+        const val ASSET = "src/main/assets/arousal/app_field.json"
         const val FEATURE_TOLERANCE = 1e-6
         const val MOTION_TOLERANCE = 1e-12
         const val PROB_TOLERANCE = 1e-6

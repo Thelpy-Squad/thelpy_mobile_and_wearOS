@@ -13,7 +13,7 @@ import java.io.File
 class StepBenchmarkTest {
     @Test
     fun printsTheStepTime() {
-        val spec = ModelSpec.parse(File("src/debug/assets/arousal/app_field.json").readText())
+        val spec = ModelSpec.parse(File("src/main/assets/arousal/app_field.json").readText())
         val scenario = GoldenScenario.loadAll().first { it.name == "walk" }
         val target = scenario.steps.last().tMs
         val timings = LongArray(MEASURED)
