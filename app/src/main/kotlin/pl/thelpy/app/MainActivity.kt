@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
@@ -13,12 +14,15 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import pl.thelpy.app.demo.DemoData
 import pl.thelpy.app.lock.AppLockEffect
 import pl.thelpy.app.lock.AppLockEvent
 import pl.thelpy.app.lock.AppLockViewModel
 import pl.thelpy.app.lock.AuthResult
 import pl.thelpy.app.lock.DeviceAuthenticator
 import pl.thelpy.core.data.sync.LiveUpdates
+import pl.thelpy.core.designsystem.component.LocalSecureScreens
+import java.util.Optional
 import javax.inject.Inject
 
 /**
@@ -38,6 +42,10 @@ internal class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var liveUpdates: LiveUpdates
+
+    /** Sample data, bound only in the demo build (D-103). */
+    @Inject
+    lateinit var demoData: Optional<DemoData>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before super.onCreate: swaps Theme.Thelpy.Starting for Theme.Thelpy (background token color).
@@ -61,10 +69,14 @@ internal class MainActivity : FragmentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { liveUpdates.listen() }
         }
+        demoData.ifPresent { demo -> lifecycleScope.launch { demo.seedOnce() } }
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val lockState by lockViewModel.uiState.collectAsStateWithLifecycle()
-            ThelpyApp(uiState = uiState, lockState = lockState, onLockEvent = lockViewModel::onEvent)
+            // The demo build can be screen-recorded (D-103); every other build keeps FLAG_SECURE on private screens.
+            CompositionLocalProvider(LocalSecureScreens provides !BuildConfig.DEMO) {
+                ThelpyApp(uiState = uiState, lockState = lockState, onLockEvent = lockViewModel::onEvent)
+            }
         }
     }
 

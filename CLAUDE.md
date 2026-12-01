@@ -66,6 +66,7 @@ If SPEC and PLAN disagree, SPEC wins and you log the conflict in DECISIONS.md.
 ./gradlew :wear:assembleSamsungDebug   # real trackers; needs wear/libs/samsung-health-sensor-api-1.4.1.aar
 ./gradlew :wear:assembleSimRelease     # minified watch release (R8); unsigned unless thelpy.signing.* is set
 ./scripts/check-signing.sh            # phone and watch debug APKs share one signing cert? MATCH / DIFFERENT
+./gradlew :app:installMockRelease -Pthelpy.demo=true   # demo build for recording (real watch, no FLAG_SECURE, D-103)
 ```
 
 The Samsung Health Sensor SDK `.aar` is never committed (`wear/libs/*.aar` is gitignored); without it the `samsung`

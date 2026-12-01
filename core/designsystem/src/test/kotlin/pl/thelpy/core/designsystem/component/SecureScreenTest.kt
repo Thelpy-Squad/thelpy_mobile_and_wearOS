@@ -2,6 +2,7 @@ package pl.thelpy.core.designsystem.component
 
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -44,6 +45,17 @@ class SecureScreenTest {
 
         privateScreens = 0
         composeRule.waitForIdle()
+        assertFalse(isSecure())
+    }
+
+    /** D-103: only the demo build provides `false`; the default keeps every private screen secure. */
+    @Test
+    fun demoBuildCanTurnTheFlagOff() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalSecureScreens provides false) { SecureScreen() }
+        }
+        composeRule.waitForIdle()
+
         assertFalse(isSecure())
     }
 }

@@ -14,6 +14,7 @@ import pl.thelpy.convention.configureDetekt
 import pl.thelpy.convention.configureKotlinAndroid
 import pl.thelpy.convention.configureThelpyLint
 import pl.thelpy.convention.configureWearCompose
+import pl.thelpy.convention.demo.configureDemoSigning
 import pl.thelpy.convention.lib
 import pl.thelpy.convention.libs
 import pl.thelpy.convention.pluginId
@@ -54,6 +55,8 @@ class WearApplicationConventionPlugin : Plugin<Project> {
                 configureWearReleaseBuild(this)
                 // Debug builds share one certificate with :app when thelpy.debugKeystore is set (W-002).
                 configureDebugSigning(this)
+                // -Pthelpy.demo=true: release signed with the debug key, like the other app (D-103).
+                configureDemoSigning(this)
 
                 lint {
                     configureThelpyLint(this)

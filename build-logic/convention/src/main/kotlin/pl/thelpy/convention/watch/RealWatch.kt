@@ -9,6 +9,11 @@ import org.gradle.api.Project
 import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.withType
+import pl.thelpy.convention.demo.DEMO_APP_NAME
+import pl.thelpy.convention.demo.DEMO_PROPERTY
+import pl.thelpy.convention.demo.DEMO_SOURCE_DIR
+import pl.thelpy.convention.demo.demoApplies
+import pl.thelpy.convention.demo.demoEnabled
 import pl.thelpy.convention.release.RELEASE_CHECK_BUILD_TYPE
 
 /**
@@ -61,15 +66,20 @@ fun realWatchSwitchApplies(
     realWatch: Boolean,
 ): Boolean = realWatch && flavor == MOCK_FLAVOR && buildType == DEBUG_BUILD_TYPE
 
-/** The watch source of a variant: remote always talks to the real watch; mock only with the switch, debug only. */
+/**
+ * The watch source of a variant: remote always talks to the real watch; mock only with the switch (debug) or in the
+ * demo build (mockRelease with `thelpy.demo`, D-103).
+ */
 fun watchSourceOf(
     flavor: String?,
     buildType: String?,
     realWatch: Boolean,
+    demo: Boolean = false,
 ): WatchSource =
     when {
         flavor == REMOTE_FLAVOR -> WatchSource.REAL
         realWatchSwitchApplies(flavor, buildType, realWatch) -> WatchSource.REAL
+        demoApplies(flavor, buildType, demo) -> WatchSource.REAL
         else -> WatchSource.SIMULATED
     }
 
@@ -83,7 +93,11 @@ fun applicationIdOverride(
     buildType: String?,
     realWatch: Boolean,
     baseApplicationId: String,
-): String? = baseApplicationId.takeIf { realWatchSwitchApplies(flavor, buildType, realWatch) }
+    demo: Boolean = false,
+): String? =
+    baseApplicationId.takeIf {
+        realWatchSwitchApplies(flavor, buildType, realWatch) || demoApplies(flavor, buildType, demo)
+    }
 
 /**
  * Wires [WatchSource] per variant through source sets (KSP/Hilt see them like any flavor source): the remote flavor
@@ -93,6 +107,12 @@ fun applicationIdOverride(
  */
 internal fun Project.configureRealWatch(android: ApplicationExtension) {
     val realWatch = parseRealWatch(providers.gradleProperty(REAL_WATCH_PROPERTY).orNull)
+    val demo = demoEnabled()
+    if (demo) {
+        logger.lifecycle(
+            "$DEMO_PROPERTY=true: mockRelease is the demo build (real watch, pl.thelpy.app, sample data, D-103).",
+        )
+    }
     if (realWatch) {
         logger.lifecycle(
             "$REAL_WATCH_PROPERTY=true: mockDebug uses the real watch (applicationId without .mock, D-082).",
@@ -118,7 +138,10 @@ internal fun Project.configureRealWatch(android: ApplicationExtension) {
         // No mockReleaseCheck variant (ReleaseBuild disables it), so no such source set either.
         (buildTypes.names - RELEASE_CHECK_BUILD_TYPE).forEach { buildType ->
             val mockVariant = MOCK_FLAVOR + buildType.capitalized()
-            addSources(mockVariant, watchSourceOf(MOCK_FLAVOR, buildType, realWatch))
+            addSources(mockVariant, watchSourceOf(MOCK_FLAVOR, buildType, realWatch, demo))
+            if (demoApplies(MOCK_FLAVOR, buildType, demo)) {
+                sourceSets.maybeCreate(mockVariant).kotlin.srcDir("src/$DEMO_SOURCE_DIR/kotlin")
+            }
             if (realWatchSwitchApplies(MOCK_FLAVOR, buildType, realWatch)) {
                 sourceSets.maybeCreate("test${mockVariant.capitalized()}").kotlin.srcDir(
                     "src/$REAL_WATCH_TEST_DIR/kotlin",
@@ -135,7 +158,18 @@ internal fun Project.configureRealWatch(android: ApplicationExtension) {
                 BuildConfigField("boolean", applies.toString(), "mockDebug with -P$REAL_WATCH_PROPERTY=true (D-082)"),
             )
             val baseApplicationId = requireNotNull(android.defaultConfig.applicationId) { "applicationId is not set" }
-            applicationIdOverride(variant.flavorName, variant.buildType, realWatch, baseApplicationId)?.let {
+            val isDemo = demoApplies(variant.flavorName, variant.buildType, demo)
+            variant.buildConfigFields?.put(
+                "DEMO",
+                BuildConfigField("boolean", isDemo.toString(), "mockRelease with -P$DEMO_PROPERTY=true (D-103)"),
+            )
+            if (isDemo) {
+                variant.resValues.put(
+                    variant.makeResValueKey("string", "app_name"),
+                    ResValue(DEMO_APP_NAME, "demo build (D-103)"),
+                )
+            }
+            applicationIdOverride(variant.flavorName, variant.buildType, realWatch, baseApplicationId, demo)?.let {
                 variant.applicationId.set(it)
             }
             if (applies) {

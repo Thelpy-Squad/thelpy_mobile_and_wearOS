@@ -7,6 +7,7 @@ import pl.thelpy.convention.configureAndroidCompose
 import pl.thelpy.convention.configureDetekt
 import pl.thelpy.convention.configureKotlinAndroid
 import pl.thelpy.convention.configureThelpyLint
+import pl.thelpy.convention.demo.configureDemoSigning
 import pl.thelpy.convention.libs
 import pl.thelpy.convention.pluginId
 import pl.thelpy.convention.release.configureReleaseBuild
@@ -44,6 +45,8 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                 configureReleaseBuild(this)
                 // Debug builds share one certificate with :wear when thelpy.debugKeystore is set (W-002).
                 configureDebugSigning(this)
+                // -Pthelpy.demo=true: release signed with the debug key, like the other app (D-103).
+                configureDemoSigning(this)
                 // Watch source per variant: simulated (mock) or the real watch (remote; mockDebug with
                 // -Pthelpy.realWatch=true, D-082). After configureReleaseBuild: needs every build type.
                 configureRealWatch(this)
