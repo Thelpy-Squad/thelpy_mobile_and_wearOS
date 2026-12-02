@@ -4,7 +4,8 @@
         Wear Data Layer capability of the phone app (W-004, WatchPaths.CAP_PHONE). The watch app sends sensor batches
         and moment marks only to a nearby node advertising it. src/realWatch: the remote flavor and mockDebug with
         -Pthelpy.realWatch=true (D-082); the default mock flavor (pl.thelpy.app.mock) can never talk to the watch app.
-        Read by Play Services, not by our code.
+        Read by Play Services, not by our code: `res/raw/keep_wear_capabilities.xml` keeps it in release
+        (resource shrinking removed it from the watch release, so the phone never saw the watch).
     -->
     <string-array name="android_wear_capabilities" translatable="false" tools:ignore="UnusedResources">
         <item>thelpy_phone</item>

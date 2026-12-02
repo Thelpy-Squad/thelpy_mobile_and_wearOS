@@ -2,7 +2,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!--
         Wear Data Layer capability of the watch app (WatchPaths.CAP_WATCH). The phone shows the watch as connected
-        only when a node advertises it (W-004). Read by Play Services, not by our code.
+        only when a node advertises it (W-004). Read by Play Services, not by our code: `res/raw/keep_wear_capabilities.xml` keeps it in release
+        (resource shrinking removed it from the watch release, so the phone never saw the watch).
     -->
     <string-array name="android_wear_capabilities" translatable="false" tools:ignore="UnusedResources">
         <item>thelpy_watch</item>
