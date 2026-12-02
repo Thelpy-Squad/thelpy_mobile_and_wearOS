@@ -12,13 +12,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import pl.thelpy.core.designsystem.component.LeafIllustration
+import pl.thelpy.core.designsystem.component.LogoIllustration
 import pl.thelpy.core.designsystem.component.ThelpyButton
 import pl.thelpy.core.designsystem.theme.ThelpyTheme
 import pl.thelpy.feature.onboarding.R
 import pl.thelpy.feature.onboarding.ui.OnboardingScaffold
 
-/** P01 Powitanie (SPEC §5.2): wordmark, tagline, illustration, "Zaczynamy". Static, so it has no ViewModel. */
+/** P01 Powitanie (SPEC §5.2): logo, wordmark, tagline, "Zaczynamy". Static, so it has no ViewModel. */
 @Composable
 internal fun WelcomeScreen(
     onStart: () -> Unit,
@@ -32,7 +32,7 @@ internal fun WelcomeScreen(
             ThelpyButton(text = stringResource(R.string.onboarding_welcome_start), onClick = onStart, fullWidth = true)
         },
     ) {
-        LeafIllustration(
+        LogoIllustration(
             modifier =
                 Modifier
                     .align(Alignment.CenterHorizontally)

@@ -33,6 +33,16 @@ fun demoApplies(
     demo: Boolean,
 ): Boolean = demo && flavor == DEMO_FLAVOR && buildType == DEMO_BUILD_TYPE
 
+/**
+ * `true` for every release variant of `:app` with the property set (mockRelease and remoteRelease): `FLAG_SECURE` is
+ * off, so the screen can be recorded, also against the real backend (D-104). The other demo changes stay
+ * mockRelease-only ([demoApplies]).
+ */
+fun screenRecordingApplies(
+    buildType: String?,
+    demo: Boolean,
+): Boolean = demo && buildType == DEMO_BUILD_TYPE
+
 /** Kotlin sources (sample data) that exist only in the demo build. */
 const val DEMO_SOURCE_DIR: String = "demo"
 

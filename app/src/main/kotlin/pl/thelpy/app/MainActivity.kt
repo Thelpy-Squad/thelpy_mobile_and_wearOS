@@ -74,7 +74,7 @@ internal class MainActivity : FragmentActivity() {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val lockState by lockViewModel.uiState.collectAsStateWithLifecycle()
             // The demo build can be screen-recorded (D-103); every other build keeps FLAG_SECURE on private screens.
-            CompositionLocalProvider(LocalSecureScreens provides !BuildConfig.DEMO) {
+            CompositionLocalProvider(LocalSecureScreens provides !BuildConfig.SCREEN_RECORDING) {
                 ThelpyApp(uiState = uiState, lockState = lockState, onLockEvent = lockViewModel::onEvent)
             }
         }

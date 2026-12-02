@@ -197,7 +197,7 @@ All take `modifier: Modifier = Modifier` and have previews (light, dark, fontSca
 | C18 | `HelplineRow` | `name`, `number`, `availability?`, `emphasized`, `chatLabel?`, `onCall`, `onChat` | Number 28 sp semibold tabular; call button min 56 dp |
 | C19 | `ToggleRow` | `title`, `description?`, `checked`, `onCheckedChange`, `locked`, `lockedLabel` | Locked → disabled switch + lock icon + "Ustawia terapeuta" |
 | C20 | `CodeInput` | `value`, `onValueChange`, `state: Empty/Filled/Error/Expired`, `onScanQr?` | 6 cells shown as 3+3; uppercase alnum; error message text (not only color) |
-| C21 | `EmptyState` | `title`, `body?`, `actionLabel?`, `onAction` | Leaf illustration; never blaming copy |
+| C21 | `EmptyState` | `title`, `body?`, `actionLabel?`, `onAction` | Logo illustration (D-104); never blaming copy |
 | C22 | `ThelpyBanner` | `tone: Neutral/Privacy/Learning`, `title?`, `text` | Privacy uses Lock icon |
 | C23 | `ThelpySnackbarHost` | host styling | inverseSurface; action underlined |
 | C24 | `StepDots` | `count`, `current` | Active = wide pill primary |

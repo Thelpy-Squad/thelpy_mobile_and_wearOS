@@ -47,4 +47,12 @@ class DemoBuildTest {
         assertEquals(WatchSource.SIMULATED, watchSourceOf("mock", "release", realWatch = false, demo = false))
         assertNull(applicationIdOverride("mock", "release", false, "pl.thelpy.app", demo = false))
     }
+
+    @Test
+    fun `screen recording is allowed in every release with the property, never in debug or without it`() {
+        assertTrue(screenRecordingApplies("release", demo = true))
+        assertFalse(screenRecordingApplies("release", demo = false))
+        assertFalse(screenRecordingApplies("debug", demo = true))
+        assertFalse(screenRecordingApplies("releaseCheck", demo = true))
+    }
 }

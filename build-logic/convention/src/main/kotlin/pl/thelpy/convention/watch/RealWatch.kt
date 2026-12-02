@@ -14,6 +14,7 @@ import pl.thelpy.convention.demo.DEMO_PROPERTY
 import pl.thelpy.convention.demo.DEMO_SOURCE_DIR
 import pl.thelpy.convention.demo.demoApplies
 import pl.thelpy.convention.demo.demoEnabled
+import pl.thelpy.convention.demo.screenRecordingApplies
 import pl.thelpy.convention.release.RELEASE_CHECK_BUILD_TYPE
 
 /**
@@ -162,6 +163,14 @@ internal fun Project.configureRealWatch(android: ApplicationExtension) {
             variant.buildConfigFields?.put(
                 "DEMO",
                 BuildConfigField("boolean", isDemo.toString(), "mockRelease with -P$DEMO_PROPERTY=true (D-103)"),
+            )
+            variant.buildConfigFields?.put(
+                "SCREEN_RECORDING",
+                BuildConfigField(
+                    "boolean",
+                    screenRecordingApplies(variant.buildType, demo).toString(),
+                    "release with -P$DEMO_PROPERTY=true: no FLAG_SECURE (D-104)",
+                ),
             )
             if (isDemo) {
                 variant.resValues.put(
