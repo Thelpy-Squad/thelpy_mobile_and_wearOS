@@ -19,8 +19,9 @@ import kotlin.math.max
  * End-to-end parity of ArousalStepper with the replay (the golden `<scenario>.steps.csv.gz` files of generate_golden.py): every golden
  * step of every scenario through the real model asset, the person baseline (steps mode, the scenario's refresh) and
  * the scorer. Features (base, _pdev, _excess) within 1e-6, probability within 1e-6 end to end, identical fired,
- * imputed, worn and motion. Scoring the golden features directly must give the golden probability within 1e-9.
- * The hour scenario is also run with a FilePdevStore that is reopened mid-way (a watch restart).
+ * imputed, worn and motion. The on-wrist flag of each step is the golden `on_wrist` column, so the off-wrist steps (no
+ * record into the person baseline) are checked too. Scoring the golden features directly must give the golden
+ * probability within 1e-9. The hour scenario is also run with a FilePdevStore that is reopened mid-way (a watch restart).
  */
 class EngineParityTest {
     @get:Rule
@@ -50,11 +51,13 @@ class EngineParityTest {
             }
         }
         println(
-            "e2e: steps=${stats.steps} worn=${stats.worn} fired=${stats.fired} " +
-                "maxFeatureAbs=${stats.featureAbs} maxFeatureRel=${stats.featureRel} maxProbDiff=${stats.prob}",
+            "e2e: steps=${stats.steps} worn=${stats.worn} onWrist=${stats.onWristSteps} " +
+                "offWrist=${stats.offWristSteps} fired=${stats.fired} maxFeatureAbs=${stats.featureAbs} " +
+                "maxFeatureRel=${stats.featureRel} maxProbDiff=${stats.prob}",
         )
         assertTrue(stats.mismatches.take(MAX_LISTED).joinToString("\n"), stats.mismatches.isEmpty())
         assertTrue("some golden steps must fire", stats.fired > 0)
+        assertTrue("the golden data must hold off-wrist steps", stats.offWristSteps > 0)
     }
 
     @Test
@@ -107,8 +110,10 @@ class EngineParityTest {
         val expected = scenario.stepAt(t)
         val where = "${scenario.name} t=$t"
         val worn = Worn.isWorn(minuteStarts, t)
-        val result = stepper.step(buffer, t, worn, onWrist = true)
+        val onWrist = expected["on_wrist"] == 1.0
+        val result = stepper.step(buffer, t, worn, onWrist = onWrist)
         stats.steps++
+        if (onWrist) stats.onWristSteps++ else stats.offWristSteps++
         if (worn != (expected["worn"] == 1.0)) stats.mismatches += "$where worn"
         for (name in spec.featureOrder) stats.feature("$where $name", result.features.getValue(name), expected[name])
         stats.motion("$where motion", result.motion, expected["motion"])
@@ -142,6 +147,8 @@ class EngineParityTest {
     private class Stats {
         var steps = 0
         var worn = 0
+        var onWristSteps = 0
+        var offWristSteps = 0
         var fired = 0
         var featureAbs = 0.0
         var featureRel = 0.0
