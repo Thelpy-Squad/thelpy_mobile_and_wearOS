@@ -12,6 +12,7 @@ internal const val STEP_INTERVAL_MS: Long = 30_000L
 
 /**
  * The outcome of one step. [probability] is null when not [worn]; [fired] = worn and probability >= threshold.
+ * [worn] means the recorder was running (see [Worn]), so it is true on the charger too; it is not the on-body signal.
  * [imputed] counts the missing feature_order values before imputation. [motion] is NaN when there is no
  * accelerometer sample in the 60 s before t. [features] holds every feature_order value before imputation (base,
  * `_pdev` and `_excess`; NaN = missing). [computeNanos] is the time spent in [ArousalStepper.step]. [hrBpm] is the mean
