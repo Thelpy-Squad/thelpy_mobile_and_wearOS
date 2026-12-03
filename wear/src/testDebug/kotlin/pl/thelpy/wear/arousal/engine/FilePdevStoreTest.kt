@@ -12,6 +12,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.io.IOException
 import kotlin.random.Random
 
 /** The file store: what survives a restart, what a torn, foreign or corrupt file does, and what is left behind. */
@@ -333,6 +334,36 @@ internal class FilePdevStoreTest {
     }
 
     @Test
+    fun aFormatOneResetThatCrashedAfterDeletingTheValuesRunsAgainCleanly() {
+        val dir = folder.newFolder("format-1-crashed")
+        writeFormatOneMeta(dir)
+        File(dir, "pdev-medians.bin").writeBytes(record(1L, doubleArrayOf(0.5, 0.5, 0.5)))
+
+        val reopened = FilePdevStore(dir, columns)
+
+        assertNull(reopened.anchorMs())
+        assertEquals(0, reopened.rowCount)
+        assertNull(reopened.cachedMedians())
+        assertTrue(dir.list().orEmpty().none { it.contains(".corrupt-") })
+        assertFalse(File(dir, "pdev-medians.bin").exists())
+        assertTrue(File(dir, "pdev-meta.txt").readText().startsWith("format=2\n"))
+    }
+
+    @Test
+    fun aFormatOneResetThatCannotDeleteAFileFailsAndKeepsTheFormatOneMeta() {
+        val dir = folder.newFolder("format-1-undeletable")
+        writeFormatOneMeta(dir)
+        val values = File(dir, "pdev-values.bin")
+        assertTrue(values.mkdir())
+        File(values, "stuck.bin").writeBytes(ByteArray(1))
+
+        val error = assertThrows(IOException::class.java) { FilePdevStore(dir, columns) }
+
+        assertEquals("cannot delete pdev-values.bin", error.message)
+        assertTrue(File(dir, "pdev-meta.txt").readText().startsWith("format=1\n"))
+    }
+
+    @Test
     fun aForeignFormatMetaIsMovedAsideAndNotDeleted() {
         val dir = folder.newFolder("format-7")
         val meta = "format=7\nanchor=$ANCHOR_MS\n" + columns.joinToString("") { "column=$it\n" }
@@ -348,11 +379,15 @@ internal class FilePdevStoreTest {
 
     /** A format-1 store as the field test left it: a meta with an anchor, three rows and one medians record. */
     private fun writeFormatOneStore(dir: File) {
-        val meta = "format=1\nanchor=$ANCHOR_MS\n" + columns.joinToString("") { "column=$it\n" }
-        File(dir, "pdev-meta.txt").writeText(meta)
+        writeFormatOneMeta(dir)
         val rows = (0 until 3).map { record(ANCHOR_MS + it * STEP_MS, doubleArrayOf(1.0, 2.0, 3.0)) }
         File(dir, "pdev-values.bin").writeBytes(rows.reduce { all, row -> all + row })
         File(dir, "pdev-medians.bin").writeBytes(record(1L, doubleArrayOf(0.5, 0.5, 0.5)))
+    }
+
+    private fun writeFormatOneMeta(dir: File) {
+        val meta = "format=1\nanchor=$ANCHOR_MS\n" + columns.joinToString("") { "column=$it\n" }
+        File(dir, "pdev-meta.txt").writeText(meta)
     }
 
     private fun steps(): List<Long> =

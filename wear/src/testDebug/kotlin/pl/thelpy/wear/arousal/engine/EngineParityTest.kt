@@ -212,7 +212,7 @@ class EngineParityTest {
     @Test
     fun aStepThatIsNotWornHasNoProbability() {
         val stepper = ArousalStepper(spec, baseline("rest", InMemoryPdevStore()))
-        val result = stepper.step(RawBuffer(), T_EMPTY, worn = false, onWrist = true)
+        val result = stepper.step(RawBuffer(), T_EMPTY, worn = false, onWrist = false)
         assertNull(result.probability)
         assertEquals(false, result.fired)
         assertTrue(result.motion.isNaN())

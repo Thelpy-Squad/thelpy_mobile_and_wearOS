@@ -116,7 +116,7 @@ internal class FilePdevStore(
     /** A usable store: its files are read. Otherwise (no meta, or one that does not fit) the files are set aside. */
     private fun load() {
         if (isOutdatedFormat()) {
-            clearFiles()
+            deleteOutdatedFiles()
             writeMeta()
             return
         }
@@ -257,6 +257,21 @@ internal class FilePdevStore(
             file.delete()
             File(file.path + TMP_SUFFIX).delete()
         }
+    }
+
+    /**
+     * The format-1 reset: the values, the medians and every `.tmp` go first, the meta last. A crash before the meta is
+     * deleted leaves a format-1 meta, so the reset runs again on the next open instead of the files being set aside.
+     */
+    private fun deleteOutdatedFiles() {
+        val dataFiles = listOf(valuesFile, mediansFile)
+        (dataFiles + dataFiles.map { File(it.path + TMP_SUFFIX) } + File(metaFile.path + TMP_SUFFIX))
+            .forEach { deleteFile(it) }
+        deleteFile(metaFile)
+    }
+
+    private fun deleteFile(file: File) {
+        if (file.exists() && !file.delete()) throw IOException("cannot delete ${file.name}")
     }
 
     private companion object {
