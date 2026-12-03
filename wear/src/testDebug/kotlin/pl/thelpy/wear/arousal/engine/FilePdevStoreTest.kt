@@ -49,13 +49,20 @@ internal class FilePdevStoreTest {
         val values = randomValues(times.size)
         for (refreshMs in listOf(REFRESH_3_MIN, REFRESH_60_MIN)) {
             val uninterrupted = PersonBaseline(columns, MIN_PRIOR, refreshMs, InMemoryPdevStore())
-            val expected = times.indices.map { uninterrupted.deviationsAndRecord(times[it], values[it]) }
+            val expected = times.indices.map { uninterrupted.deviationsAndRecord(times[it], values[it], record = true) }
 
             val dir = folder.newFolder("refresh-$refreshMs")
             val before = PersonBaseline(columns, MIN_PRIOR, refreshMs, FilePdevStore(dir, columns))
-            val first = (0 until SPLIT).map { before.deviationsAndRecord(times[it], values[it]) }
+            val first = (0 until SPLIT).map { before.deviationsAndRecord(times[it], values[it], record = true) }
             val after = PersonBaseline(columns, MIN_PRIOR, refreshMs, FilePdevStore(dir, columns))
-            val second = (SPLIT until times.size).map { after.deviationsAndRecord(times[it], values[it]) }
+            val second =
+                (SPLIT until times.size).map {
+                    after.deviationsAndRecord(
+                        times[it],
+                        values[it],
+                        record = true,
+                    )
+                }
 
             val actual = first + second
             for (i in times.indices) assertSameValues(expected[i], actual[i])

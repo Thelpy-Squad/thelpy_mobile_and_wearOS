@@ -321,7 +321,8 @@ internal class ArousalRunner
                 } else if (!worn && !buffer.hasSamplesIn(t - RawBuffer.WINDOW_MS, t)) {
                     skipped++
                 } else {
-                    val result = loaded.stepper.step(buffer, t, worn)
+                    val onWrist = onWrist(t)
+                    val result = loaded.stepper.step(buffer, t, worn, onWrist)
                     val computeMs = Math.round(result.computeNanos / NANOS_PER_MS)
                     verdicts.add(
                         WireVerdict(
@@ -329,7 +330,7 @@ internal class ArousalRunner
                             p = result.probability,
                             fired = result.fired,
                             worn = worn,
-                            onWrist = onWrist(t),
+                            onWrist = onWrist,
                             imputed = result.imputed,
                             motion = result.motion.takeUnless { it.isNaN() },
                             model = loaded.spec.name,

@@ -24,8 +24,11 @@ class StepBenchmarkTest {
                 val baseline =
                     PersonBaseline(spec.personBaseline?.columns.orEmpty(), MIN_PRIOR, REFRESH_MS, InMemoryPdevStore())
                 val stepper = ArousalStepper(spec, baseline)
-                repeat(WARM_UP) { stepper.step(buffer, t, worn = true) }
-                for (i in 0 until MEASURED) timings[i] = stepper.step(buffer, t, worn = true).computeNanos
+                repeat(WARM_UP) { stepper.step(buffer, t, worn = true, onWrist = true) }
+                for (i in 0 until MEASURED) {
+                    timings[i] =
+                        stepper.step(buffer, t, worn = true, onWrist = true).computeNanos
+                }
             }
         }
         timings.sort()

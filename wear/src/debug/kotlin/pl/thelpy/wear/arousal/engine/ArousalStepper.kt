@@ -31,8 +31,9 @@ internal data class StepResult(
 
 /**
  * Scores steps with [spec] and the person [baseline] (whose columns must be the model's person_baseline columns).
- * Every step records its base values into the baseline, worn or not, as the replay's steps mode uses every earlier
- * grid step. The caller passes increasing [step] times (multiples of 30 s).
+ * Only the on-wrist steps record their base values into the baseline (the replay's `pdev_record = "on_wrist"`): an
+ * off-wrist step gets its deviations against the current medians and is not recorded. The caller passes increasing
+ * [step] times (multiples of 30 s).
  */
 internal class ArousalStepper(
     private val spec: ModelSpec,
@@ -49,6 +50,8 @@ internal class ArousalStepper(
 
     /**
      * The step whose window is [tMs] - 150 s until [tMs]. [worn]: a raw minute started in the 90 s before it.
+     * [onWrist]: the step is on the wrist, so its base values are recorded into the baseline; an off-wrist step is
+     * scored with the same medians but leaves no trace in the baseline.
      * [tMs] must be a multiple of [STEP_INTERVAL_MS]. The step records into the baseline, which writes its store (the
      * file store can throw an IOException): callers catch it, the engine does not swallow it.
      */
@@ -56,13 +59,14 @@ internal class ArousalStepper(
         buffer: RawBuffer,
         tMs: Long,
         worn: Boolean,
+        onWrist: Boolean,
     ): StepResult {
         require(tMs % STEP_INTERVAL_MS == 0L) { "step time $tMs ms is not a whole 30 s step" }
         val start = nanoTime()
         val inputs = HashMap<String, Double>(WindowFeatures.compute(buffer, tMs))
         val hrBpm = inputs.getValue(FeatureNames.HR_MEAN)
         val values = DoubleArray(columns.size) { inputs.getValue(columns[it]) }
-        val deviations = baseline.deviationsAndRecord(tMs, values)
+        val deviations = baseline.deviationsAndRecord(tMs, values, record = onWrist)
         columns.forEachIndexed { i, column -> inputs[column + FeatureNames.PDEV_SUFFIX] = deviations[i] }
         val score = Scorer.score(spec, inputs)
         spec.hrExcess?.hrCols?.forEachIndexed { i, h -> inputs[h + FeatureNames.EXCESS_SUFFIX] = score.excess[i] }

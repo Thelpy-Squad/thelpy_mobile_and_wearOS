@@ -3,7 +3,9 @@ package pl.thelpy.wear.arousal.engine
 /*
  * Arousal field test (debug builds only): the person baseline of `uni-ml-project/replay/pdev.py` (`_step_baseline`,
  * steps mode). Each value minus the median of the same person's earlier steps, with the medians refreshed at fixed
- * instants. The rows and the medians sit in a [PdevStore], so a restart carries on where it stopped.
+ * instants. Only the on-wrist steps feed the medians (the replay's `record` mask, `model.pdev_record = "on_wrist"`): an
+ * off-wrist step gets its deviation, but its values are never stored. The rows and the medians sit in a [PdevStore],
+ * so a restart carries on where it stopped.
  */
 
 /** One recorded step: its time (epoch ms) and its base values, in the column order of the baseline. */
@@ -187,7 +189,8 @@ internal class InMemoryPdevStore : PdevStore {
  *
  * A step that is not after the last recorded one is skipped when it is within [CLOCK_TOLERANCE_MS] of it (a repeat or
  * jitter). When the clock has moved back further than that, the rows from the new time on are dropped and the step is
- * recorded as the new present ([clockResets] counts these).
+ * recorded as the new present ([clockResets] counts these). [minPrior] counts the recorded (on-wrist) values only, and
+ * the refresh instants do not depend on which steps were recorded.
  */
 internal class PersonBaseline(
     val columns: List<String>,
@@ -211,16 +214,22 @@ internal class PersonBaseline(
     /** The last recorded time: a step at or before it is not recorded again. */
     private var lastRecordedMs: Long? = lastStoredMs()
 
-    /** c - median(slot of tMs) per column (NaN where c or the median is NaN), then records [values] for tMs. */
+    /**
+     * c - median(slot of tMs) per column (NaN where c or the median is NaN). When [record] is true (an on-wrist step),
+     * [values] are then stored for tMs; when false (off the wrist) the store is left as it is, so the step does not
+     * enter any later median. The clock check and the slot's medians run either way, so the anchor and the refreshes
+     * do not depend on the wrist.
+     */
     fun deviationsAndRecord(
         tMs: Long,
         values: DoubleArray,
+        record: Boolean,
     ): DoubleArray {
         require(values.size == columns.size) { "expected ${columns.size} values, got ${values.size}" }
         if (movedBack(tMs)) resetClock(tMs)
         val medians = mediansFor(tMs)
         val deviations = DoubleArray(columns.size) { values[it] - medians[it] }
-        record(tMs, values)
+        if (record) recordStep(tMs, values)
         return deviations
     }
 
@@ -284,7 +293,7 @@ internal class PersonBaseline(
         lastRecordedMs = lastStoredMs()
     }
 
-    private fun record(
+    private fun recordStep(
         tMs: Long,
         values: DoubleArray,
     ) {

@@ -107,7 +107,7 @@ class EngineParityTest {
         val expected = scenario.stepAt(t)
         val where = "${scenario.name} t=$t"
         val worn = Worn.isWorn(minuteStarts, t)
-        val result = stepper.step(buffer, t, worn)
+        val result = stepper.step(buffer, t, worn, onWrist = true)
         stats.steps++
         if (worn != (expected["worn"] == 1.0)) stats.mismatches += "$where worn"
         for (name in spec.featureOrder) stats.feature("$where $name", result.features.getValue(name), expected[name])
@@ -205,7 +205,7 @@ class EngineParityTest {
     @Test
     fun aStepThatIsNotWornHasNoProbability() {
         val stepper = ArousalStepper(spec, baseline("rest", InMemoryPdevStore()))
-        val result = stepper.step(RawBuffer(), T_EMPTY, worn = false)
+        val result = stepper.step(RawBuffer(), T_EMPTY, worn = false, onWrist = true)
         assertNull(result.probability)
         assertEquals(false, result.fired)
         assertTrue(result.motion.isNaN())

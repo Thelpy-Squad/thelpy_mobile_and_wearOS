@@ -18,14 +18,14 @@ internal class ArousalStepperTest {
         val stepper = stepper()
         val error =
             assertThrows(IllegalArgumentException::class.java) {
-                stepper.step(RawBuffer(), T_STEP + 1, worn = false)
+                stepper.step(RawBuffer(), T_STEP + 1, worn = false, onWrist = false)
             }
         assertTrue(error.message.orEmpty().contains("30 s"))
     }
 
     @Test
     fun stepAcceptsAWhole30SecondStep() {
-        val result = stepper().step(RawBuffer(), T_STEP, worn = false)
+        val result = stepper().step(RawBuffer(), T_STEP, worn = false, onWrist = false)
         assertEquals(T_STEP, result.tMs)
     }
 
@@ -37,7 +37,7 @@ internal class ArousalStepperTest {
             buffer.add1(RawStream.PPG, ts, PPG_BASE + PPG_AMPLITUDE * sin(2 * PI * PULSE_HZ * ts / 1_000.0))
         }
 
-        val result = stepper().step(buffer, T_STEP, worn = true)
+        val result = stepper().step(buffer, T_STEP, worn = true, onWrist = true)
 
         assertEquals(result.features.getValue(FeatureNames.HR_MEAN), result.hrBpm, 0.0)
         assertTrue("${result.hrBpm} bpm", abs(result.hrBpm - KNOWN_BPM) < BPM_TOLERANCE)
@@ -45,7 +45,7 @@ internal class ArousalStepperTest {
 
     @Test
     fun aWindowWithoutPpgHasNoHeartRate() {
-        val result = stepper().step(RawBuffer(), T_STEP, worn = false)
+        val result = stepper().step(RawBuffer(), T_STEP, worn = false, onWrist = false)
 
         assertTrue(result.hrBpm.isNaN())
     }

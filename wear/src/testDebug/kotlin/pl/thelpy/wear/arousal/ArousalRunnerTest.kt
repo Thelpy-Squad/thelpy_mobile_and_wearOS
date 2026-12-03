@@ -284,7 +284,7 @@ class ArousalRunnerTest {
             val dir = folder.newFolder()
             val columns = personColumns()
             val first = Rig(dir)
-            first.play(accel(0, 400_000), untilMs = 580_000)
+            first.play(accel(0, 400_000) + heartRateEvery30s(0, 400_000), untilMs = 580_000)
             assertTrue(first.queue.stored.size >= MIN_COMPUTED_STEPS)
 
             val before = storedRows(dir, columns)
@@ -293,11 +293,37 @@ class ArousalRunnerTest {
             assertNotNull(anchor)
 
             val second = Rig(dir)
-            second.play(accel(600_000, 700_000), untilMs = 800_000)
+            second.play(accel(600_000, 700_000) + heartRateEvery30s(600_000, 700_000), untilMs = 800_000)
             val after = storedRows(dir, columns)
             assertTrue(after.size > before.size)
             assertEquals(before, after.take(before.size))
             assertEquals(anchor, FilePdevStore(dir, columns).anchorMs())
+        }
+
+    @Test
+    fun stepsOffTheWristDoNotGrowTheBaselineStoreButOnWristStepsDo() =
+        runTest {
+            val dir = folder.newFolder()
+            val columns = personColumns()
+            // Charging, with heart rates: verdicts are queued, but no step is on the wrist, so none is recorded.
+            val charging = Rig(dir, initialBattery = BatteryState(80, charging = true))
+            charging.play(accel(0, 400_000) + heartRateEvery30s(0, 400_000), untilMs = 420_000)
+            assertFalse(charging.queue.stored.isEmpty())
+            assertTrue(charging.queue.stored.none { it.onWrist })
+            assertEquals(0, FilePdevStore(dir, columns).rowCount)
+
+            // Not charging, but no valid heart rate: still off the wrist.
+            val bare = Rig(dir)
+            bare.play(accel(420_000, 820_000), untilMs = 840_000)
+            assertFalse(bare.queue.stored.isEmpty())
+            assertTrue(bare.queue.stored.none { it.onWrist })
+            assertEquals(0, FilePdevStore(dir, columns).rowCount)
+
+            // Not charging, with heart rates: the steps are on the wrist and are recorded.
+            val worn = Rig(dir)
+            worn.play(accel(840_000, 1_240_000) + heartRateEvery30s(840_000, 1_240_000), untilMs = 1_260_000)
+            assertTrue(worn.queue.stored.any { it.onWrist })
+            assertTrue(FilePdevStore(dir, columns).rowCount > 0)
         }
 
     @Test
@@ -332,7 +358,7 @@ class ArousalRunnerTest {
         runTest {
             val dir = folder.newFolder()
             val rig = Rig(dir)
-            rig.play(accel(0, 400_000), untilMs = 420_000)
+            rig.play(accel(0, 400_000) + heartRateEvery30s(0, 400_000), untilMs = 420_000)
             File(dir, "pdev-values.bin.tmp").writeBytes(ByteArray(1))
             File(dir, "pdev-values.bin.corrupt-1").writeBytes(ByteArray(1))
             File(dir, "verdicts.log").writeText("kept")
@@ -384,7 +410,8 @@ class ArousalRunnerTest {
             val columns = personColumns()
             val rig = Rig(dir)
             // The first reading is at 10 s, so the first whole window starts at 10 s: the step at 180 s, due at 210 s.
-            rig.play(accel(FIRST_READING_MS, 209_000), untilMs = 209_000)
+            // The heart rates make the steps on the wrist, so they are recorded.
+            rig.play(accel(FIRST_READING_MS, 209_000) + heartRateEvery30s(FIRST_READING_MS, 209_000), untilMs = 209_000)
             assertTrue(rig.queue.stored.isEmpty())
             assertEquals(0, FilePdevStore(dir, columns).rowCount)
 
@@ -651,8 +678,16 @@ private fun hr(
     ibi: List<Int> = listOf(IBI_MS),
 ): HrReading = HrReading(instant(atMs), ibi, ibi.map { QUALITY_OK }, bpm, status)
 
+/** A valid heart-rate reading every 30 s from [fromMs] to [untilMs] (exclusive): the steps between are on the wrist. */
+private fun heartRateEvery30s(
+    fromMs: Long,
+    untilMs: Long,
+): List<Pair<Long, SensorReading>> =
+    (fromMs until untilMs step HR_PERIOD_MS).map { atMs -> atMs to hr(atMs, bpm = 72, status = 1) }
+
 private fun instant(atMs: Long): Instant = Instant.ofEpochMilli(TEST_EPOCH_MS + atMs)
 
+private const val HR_PERIOD_MS: Long = 30_000L
 private const val ACCEL_PERIOD_MS: Long = 40L
 private const val PPG_PERIOD_MS: Long = 40L
 private const val PULSE_HZ: Double = 1.2

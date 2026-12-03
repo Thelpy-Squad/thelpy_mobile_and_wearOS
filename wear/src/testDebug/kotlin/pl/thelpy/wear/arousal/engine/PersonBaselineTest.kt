@@ -1,5 +1,6 @@
 package pl.thelpy.wear.arousal.engine
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -16,7 +17,7 @@ internal class PersonBaselineTest {
         val values = randomValues(times.size, seed = 7)
         for (refreshMs in listOf(REFRESH_3_MIN, REFRESH_60_MIN)) {
             val baseline = PersonBaseline(columns, MIN_PRIOR, refreshMs, InMemoryPdevStore())
-            val actual = times.indices.map { baseline.deviationsAndRecord(times[it], values[it]) }
+            val actual = times.indices.map { baseline.deviationsAndRecord(times[it], values[it], record = true) }
             val expected = reference(times, values, MIN_PRIOR, refreshMs)
             for (i in times.indices) assertSameValues(expected[i], actual[i])
         }
@@ -31,7 +32,7 @@ internal class PersonBaselineTest {
         val firstSlot = times.indices.takeWhile { times[it] - anchor < REFRESH_3_MIN }
         assertTrue(firstSlot.size > 1)
         for (i in firstSlot) {
-            assertTrue(baseline.deviationsAndRecord(times[i], values[i]).all { it.isNaN() })
+            assertTrue(baseline.deviationsAndRecord(times[i], values[i], record = true).all { it.isNaN() })
         }
     }
 
@@ -39,7 +40,7 @@ internal class PersonBaselineTest {
     fun anchorIsTheFlooredMinute() {
         val store = InMemoryPdevStore()
         val baseline = PersonBaseline(columns, MIN_PRIOR, REFRESH_3_MIN, store)
-        baseline.deviationsAndRecord(START_MS, doubleArrayOf(1.0, 2.0, 3.0))
+        baseline.deviationsAndRecord(START_MS, doubleArrayOf(1.0, 2.0, 3.0), record = true)
         assertEquals(minuteOf(START_MS), store.anchorMs())
         assertEquals(0L, minuteOf(START_MS) % MINUTE_MS)
     }
@@ -49,9 +50,9 @@ internal class PersonBaselineTest {
         val store = InMemoryPdevStore()
         val baseline = PersonBaseline(columns, MIN_PRIOR, REFRESH_3_MIN, store)
         val values = doubleArrayOf(1.0, 2.0, 3.0)
-        baseline.deviationsAndRecord(START_MS, values)
-        baseline.deviationsAndRecord(START_MS, values)
-        baseline.deviationsAndRecord(START_MS - STEP_MS, values)
+        baseline.deviationsAndRecord(START_MS, values, record = true)
+        baseline.deviationsAndRecord(START_MS, values, record = true)
+        baseline.deviationsAndRecord(START_MS - STEP_MS, values, record = true)
         assertEquals(1, store.rowCount)
     }
 
@@ -60,10 +61,10 @@ internal class PersonBaselineTest {
         val store = InMemoryPdevStore()
         val baseline = PersonBaseline(columns, MIN_PRIOR, REFRESH_3_MIN, store)
         val values = doubleArrayOf(1.0, 2.0, 3.0)
-        baseline.deviationsAndRecord(START_MS, values)
-        baseline.deviationsAndRecord(START_MS + STEP_MS, values)
-        baseline.deviationsAndRecord(START_MS + STEP_MS - 5 * MINUTE_MS, values)
-        baseline.deviationsAndRecord(START_MS + STEP_MS - PersonBaseline.CLOCK_TOLERANCE_MS, values)
+        baseline.deviationsAndRecord(START_MS, values, record = true)
+        baseline.deviationsAndRecord(START_MS + STEP_MS, values, record = true)
+        baseline.deviationsAndRecord(START_MS + STEP_MS - 5 * MINUTE_MS, values, record = true)
+        baseline.deviationsAndRecord(START_MS + STEP_MS - PersonBaseline.CLOCK_TOLERANCE_MS, values, record = true)
         assertEquals(2, store.rowCount)
         assertEquals(START_MS + STEP_MS, store.timeAt(1))
         assertEquals(0, baseline.clockResets)
@@ -81,16 +82,16 @@ internal class PersonBaselineTest {
         for (refreshMs in listOf(REFRESH_3_MIN, REFRESH_60_MIN)) {
             val store = InMemoryPdevStore()
             val baseline = PersonBaseline(columns, MIN_PRIOR, refreshMs, store)
-            (0 until BEFORE_GAP).forEach { baseline.deviationsAndRecord(times[it], values[it]) }
+            (0 until BEFORE_GAP).forEach { baseline.deviationsAndRecord(times[it], values[it], record = true) }
             val actual =
-                listOf(baseline.deviationsAndRecord(jumpAt, jumpValues)) +
-                    after.indices.map { baseline.deviationsAndRecord(after[it], afterValues[it]) }
+                listOf(baseline.deviationsAndRecord(jumpAt, jumpValues, record = true)) +
+                    after.indices.map { baseline.deviationsAndRecord(after[it], afterValues[it], record = true) }
 
             val reference = PersonBaseline(columns, MIN_PRIOR, refreshMs, InMemoryPdevStore())
-            prefix.forEach { reference.deviationsAndRecord(times[it], values[it]) }
+            prefix.forEach { reference.deviationsAndRecord(times[it], values[it], record = true) }
             val expected =
-                listOf(reference.deviationsAndRecord(jumpAt, jumpValues)) +
-                    after.indices.map { reference.deviationsAndRecord(after[it], afterValues[it]) }
+                listOf(reference.deviationsAndRecord(jumpAt, jumpValues, record = true)) +
+                    after.indices.map { reference.deviationsAndRecord(after[it], afterValues[it], record = true) }
 
             assertEquals(1, baseline.clockResets)
             assertEquals(prefix.size + 1 + after.size, store.rowCount)
@@ -104,9 +105,9 @@ internal class PersonBaselineTest {
         val store = InMemoryPdevStore()
         val baseline = PersonBaseline(columns, MIN_PRIOR, REFRESH_3_MIN, store)
         val values = doubleArrayOf(1.0, 2.0, 3.0)
-        baseline.deviationsAndRecord(START_MS, values)
+        baseline.deviationsAndRecord(START_MS, values, record = true)
         val back = START_MS - HOUR_MS + 1_234L
-        baseline.deviationsAndRecord(back, values)
+        baseline.deviationsAndRecord(back, values, record = true)
         assertEquals(1, baseline.clockResets)
         assertEquals(1, store.rowCount)
         assertEquals(back, store.timeAt(0))
@@ -117,20 +118,118 @@ internal class PersonBaselineTest {
     fun deviationsAreStillReturnedForAStepThatIsNotRecorded() {
         val store = InMemoryPdevStore()
         val baseline = PersonBaseline(columns, 1, REFRESH_3_MIN, store)
-        baseline.deviationsAndRecord(START_MS, doubleArrayOf(1.0, 2.0, 3.0))
+        baseline.deviationsAndRecord(START_MS, doubleArrayOf(1.0, 2.0, 3.0), record = true)
         val later = START_MS + REFRESH_3_MIN
-        baseline.deviationsAndRecord(later, doubleArrayOf(4.0, 5.0, 6.0))
-        val again = baseline.deviationsAndRecord(later, doubleArrayOf(9.0, 9.0, 9.0))
+        baseline.deviationsAndRecord(later, doubleArrayOf(4.0, 5.0, 6.0), record = true)
+        val again = baseline.deviationsAndRecord(later, doubleArrayOf(9.0, 9.0, 9.0), record = true)
         assertEquals(2, store.rowCount)
         // the slot of `later` has the single earlier value 1.0 in column a
         assertEquals(9.0 - 1.0, again[0], 0.0)
     }
 
     @Test
+    fun offWristStepsNeverChangeTheMedians() {
+        val times = steps()
+        val values = randomValues(times.size, seed = 13)
+        val reference = PersonBaseline(columns, MIN_PRIOR, REFRESH_3_MIN, InMemoryPdevStore())
+        val expected = times.indices.map { reference.deviationsAndRecord(times[it], values[it], record = true) }
+
+        val baseline = PersonBaseline(columns, MIN_PRIOR, REFRESH_3_MIN, InMemoryPdevStore())
+        val extreme = DoubleArray(columns.size) { EXTREME_VALUE }
+        val actual =
+            times.indices.map { i ->
+                val deviations = baseline.deviationsAndRecord(times[i], values[i], record = true)
+                baseline.deviationsAndRecord(times[i] + OFF_WRIST_OFFSET_MS, extreme, record = false)
+                deviations
+            }
+        for (i in times.indices) assertSameValues(expected[i], actual[i])
+    }
+
+    @Test
+    fun anOffWristStepIsScoredAgainstTheCurrentMediansAndNotRecorded() {
+        val store = InMemoryPdevStore()
+        val baseline = PersonBaseline(columns, 1, REFRESH_3_MIN, store)
+        baseline.deviationsAndRecord(START_MS, doubleArrayOf(1.0, 2.0, 3.0), record = true)
+        val deviations =
+            baseline.deviationsAndRecord(START_MS + REFRESH_3_MIN, doubleArrayOf(10.0, 20.0, 30.0), record = false)
+        assertArrayEquals(doubleArrayOf(9.0, 18.0, 27.0), deviations, 0.0)
+        assertEquals(1, store.rowCount)
+    }
+
+    @Test
+    fun minPriorCountsOnlyTheOnWristValues() {
+        val baseline = PersonBaseline(columns, 3, REFRESH_60_MIN, InMemoryPdevStore())
+        baseline.deviationsAndRecord(START_MS, doubleArrayOf(1.0, 1.0, 1.0), record = true)
+        baseline.deviationsAndRecord(START_MS + STEP_MS, doubleArrayOf(2.0, 2.0, 2.0), record = true)
+        val extreme = DoubleArray(columns.size) { EXTREME_VALUE }
+        // Twenty off-wrist steps in the first hour: they count for nothing towards minPrior.
+        repeat(OFF_WRIST_STEPS) { i ->
+            baseline.deviationsAndRecord(START_MS + (i + 2) * STEP_MS, extreme, record = false)
+        }
+
+        // Two on-wrist values are fewer than minPrior, so the next slot has no medians yet.
+        val nextHour = START_MS + REFRESH_60_MIN
+        val twoOnWrist = baseline.deviationsAndRecord(nextHour, doubleArrayOf(3.0, 3.0, 3.0), record = true)
+        assertTrue(twoOnWrist.all { it.isNaN() })
+
+        // The third on-wrist value (3.0) makes the median of 1, 2, 3 (2.0) available to the slot after.
+        val afterNextHour = START_MS + 2 * REFRESH_60_MIN
+        val threeOnWrist =
+            baseline.deviationsAndRecord(afterNextHour, doubleArrayOf(5.0, 5.0, 5.0), record = true)
+        assertArrayEquals(doubleArrayOf(3.0, 3.0, 3.0), threeOnWrist, 0.0)
+    }
+
+    @Test
+    fun theStoreGrowsOnlyOnOnWristSteps() {
+        val times = steps()
+        val values = randomValues(times.size, seed = 17)
+        val store = InMemoryPdevStore()
+        val baseline = PersonBaseline(columns, MIN_PRIOR, REFRESH_3_MIN, store)
+        var recorded = 0
+        times.indices.forEach { i ->
+            val onWrist = i % 3 != 1
+            baseline.deviationsAndRecord(times[i], values[i], record = onWrist)
+            if (onWrist) recorded++
+            assertEquals("after step $i", recorded, store.rowCount)
+        }
+        assertTrue(recorded < times.size)
+    }
+
+    @Test
+    fun aSlotThatStartsDuringAnOffWristRunUsesTheOnWristRowsBeforeIt() {
+        val store = InMemoryPdevStore()
+        val baseline = PersonBaseline(columns, MIN_PRIOR, REFRESH_3_MIN, store)
+        // Ten on-wrist steps, then an off-wrist run of thirty-one steps. The slot that starts at the 11th step is
+        // taken by the off-wrist run; its medians come from the ten on-wrist rows before it (1 to 10, median 5.5).
+        for (k in 0 until ON_WRIST_BEFORE_RUN) {
+            baseline.deviationsAndRecord(START_MS + k * STEP_MS, DoubleArray(columns.size) { k + 1.0 }, record = true)
+        }
+        val extreme = DoubleArray(columns.size) { EXTREME_VALUE }
+        val offWrist =
+            (ON_WRIST_BEFORE_RUN..OFF_WRIST_LAST_STEP).associateWith { k ->
+                baseline.deviationsAndRecord(START_MS + k * STEP_MS, extreme, record = false)
+            }
+        assertArrayEquals(
+            DoubleArray(columns.size) { EXTREME_VALUE - MEDIAN_OF_TEN },
+            offWrist.getValue(FIRST_SLOT_IN_RUN),
+            0.0,
+        )
+
+        val back =
+            baseline.deviationsAndRecord(
+                START_MS + (OFF_WRIST_LAST_STEP + 1) * STEP_MS,
+                DoubleArray(columns.size) { 7.0 },
+                record = true,
+            )
+        assertArrayEquals(DoubleArray(columns.size) { 7.0 - MEDIAN_OF_TEN }, back, 0.0)
+        assertEquals(ON_WRIST_BEFORE_RUN + 1, store.rowCount)
+    }
+
+    @Test
     fun valueCountMustMatchTheColumns() {
         val baseline = PersonBaseline(columns, MIN_PRIOR, REFRESH_3_MIN, InMemoryPdevStore())
         assertThrows(IllegalArgumentException::class.java) {
-            baseline.deviationsAndRecord(START_MS, doubleArrayOf(1.0))
+            baseline.deviationsAndRecord(START_MS, doubleArrayOf(1.0), record = true)
         }
     }
 
@@ -210,5 +309,12 @@ internal class PersonBaselineTest {
         const val START_MS = 1_700_000_000_000L + 17_000L
         const val MISSING_SHARE = 0.1
         const val SCALE = 10.0
+        const val EXTREME_VALUE = 1_000_000.0
+        const val OFF_WRIST_OFFSET_MS = 10_000L
+        const val OFF_WRIST_STEPS = 20
+        const val ON_WRIST_BEFORE_RUN = 10
+        const val OFF_WRIST_LAST_STEP = 40
+        const val FIRST_SLOT_IN_RUN = 11
+        const val MEDIAN_OF_TEN = 5.5
     }
 }
