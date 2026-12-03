@@ -297,6 +297,64 @@ internal class FilePdevStoreTest {
         assertRows(listOf(PdevRow(ANCHOR_MS, doubleArrayOf(1.0, 2.0, 3.0))), FilePdevStore(dir, columns))
     }
 
+    @Test
+    fun aFormatOneStoreIsDiscardedOnceAndTheVerdictOutboxIsKept() {
+        val dir = folder.newFolder("format-1")
+        writeFormatOneStore(dir)
+        val outbox = "{\"t\":1}\n".toByteArray()
+        File(dir, "verdicts.json").writeBytes(outbox)
+
+        val reopened = FilePdevStore(dir, columns)
+
+        assertEquals(0, reopened.rowCount)
+        assertNull(reopened.anchorMs())
+        assertNull(reopened.cachedMedians())
+        assertTrue(dir.list().orEmpty().none { it.contains(".corrupt-") })
+        assertTrue(File(dir, "pdev-meta.txt").readText().startsWith("format=2\n"))
+        assertFalse(File(dir, "pdev-values.bin").exists())
+        assertFalse(File(dir, "pdev-medians.bin").exists())
+        assertArrayEquals(outbox, File(dir, "verdicts.json").readBytes())
+    }
+
+    @Test
+    fun theFormatOneResetHappensOnceAndLaterRowsAreKept() {
+        val dir = folder.newFolder("format-1-once")
+        writeFormatOneStore(dir)
+        val first = FilePdevStore(dir, columns)
+        first.setAnchorMs(ANCHOR_MS)
+        val row = PdevRow(ANCHOR_MS, doubleArrayOf(1.0, 2.0, 3.0))
+        first.append(row)
+
+        val reopened = FilePdevStore(dir, columns)
+
+        assertEquals(ANCHOR_MS, reopened.anchorMs())
+        assertRows(listOf(row), reopened)
+        assertTrue(File(dir, "pdev-meta.txt").readText().startsWith("format=2\n"))
+    }
+
+    @Test
+    fun aForeignFormatMetaIsMovedAsideAndNotDeleted() {
+        val dir = folder.newFolder("format-7")
+        val meta = "format=7\nanchor=$ANCHOR_MS\n" + columns.joinToString("") { "column=$it\n" }
+        File(dir, "pdev-meta.txt").writeText(meta)
+
+        val reopened = FilePdevStore(dir, columns)
+
+        assertNull(reopened.anchorMs())
+        assertEquals(0, reopened.rowCount)
+        assertEquals(meta, File(dir, "pdev-meta.txt.corrupt-1").readText())
+        assertTrue(File(dir, "pdev-meta.txt").readText().startsWith("format=2\n"))
+    }
+
+    /** A format-1 store as the field test left it: a meta with an anchor, three rows and one medians record. */
+    private fun writeFormatOneStore(dir: File) {
+        val meta = "format=1\nanchor=$ANCHOR_MS\n" + columns.joinToString("") { "column=$it\n" }
+        File(dir, "pdev-meta.txt").writeText(meta)
+        val rows = (0 until 3).map { record(ANCHOR_MS + it * STEP_MS, doubleArrayOf(1.0, 2.0, 3.0)) }
+        File(dir, "pdev-values.bin").writeBytes(rows.reduce { all, row -> all + row })
+        File(dir, "pdev-medians.bin").writeBytes(record(1L, doubleArrayOf(0.5, 0.5, 0.5)))
+    }
+
     private fun steps(): List<Long> =
         (0 until BEFORE_GAP).map { ANCHOR_MS + it * STEP_MS } +
             (0 until AFTER_GAP).map { ANCHOR_MS + GAP_MS + it * STEP_MS }

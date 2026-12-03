@@ -22,8 +22,10 @@ import java.io.RandomAccessFile
 
 /**
  * [PdevStore] in [dir]: `pdev-meta.txt` (format, columns, anchor), `pdev-medians.bin` (slot and medians) and
- * `pdev-values.bin` (append-only rows). A meta that is missing its format line, unreadable, or for other columns
- * (another model) is never deleted: the store's files are moved aside as `*.corrupt-<n>` and the store starts empty.
+ * `pdev-values.bin` (append-only rows), format 2. A format-1 store is discarded once on open: its medians were recorded
+ * off the wrist (every step went in), so its files are deleted and the store starts empty. A meta that is missing its
+ * format line, unreadable, or for other columns (another model) is never deleted: the store's files are moved aside as
+ * `*.corrupt-<n>` and the store starts empty.
  *
  * On open, rows are read in order while they are valid: times strictly increasing, whole 30 s steps, and from the
  * anchor for less than [MAX_SPAN_MS]. The first invalid row and everything after it, and a torn trailing record, are
@@ -113,6 +115,11 @@ internal class FilePdevStore(
 
     /** A usable store: its files are read. Otherwise (no meta, or one that does not fit) the files are set aside. */
     private fun load() {
+        if (isOutdatedFormat()) {
+            clearFiles()
+            writeMeta()
+            return
+        }
         val meta = if (metaFile.isFile) parseMeta() else null
         if (meta == null) {
             if (storeFiles().any { it.exists() }) moveAside()
@@ -123,6 +130,12 @@ internal class FilePdevStore(
         medians = readMedians()
         readRows()
     }
+
+    /** Whether the meta is the format-1 meta of a store recorded under the old every-step rule. */
+    private fun isOutdatedFormat(): Boolean =
+        metaFile.isFile &&
+            metaFile.canRead() &&
+            metaFile.readLines(Charsets.UTF_8).firstOrNull() == OUTDATED_FORMAT_LINE
 
     /** The meta for these columns; null when it is unreadable, empty, of another format, or for other columns. */
     private fun parseMeta(): Meta? {
@@ -252,7 +265,8 @@ internal class FilePdevStore(
         const val VALUES_NAME = "pdev-values.bin"
         const val TMP_SUFFIX = ".tmp"
         const val CORRUPT_INFIX = ".corrupt-"
-        const val FORMAT_LINE = "format=1"
+        const val FORMAT_LINE = "format=2"
+        const val OUTDATED_FORMAT_LINE = "format=1"
         const val ANCHOR_PREFIX = "anchor="
         const val COLUMN_PREFIX = "column="
 
