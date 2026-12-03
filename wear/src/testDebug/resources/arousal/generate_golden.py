@@ -229,7 +229,7 @@ def write_part1() -> None:
 # ---------------------------------------------------------------------------------------------------------------------
 # Part 2: synthetic raw scenarios through the real replay code (RawStore, raw_features, pdev, model_spec)
 # ---------------------------------------------------------------------------------------------------------------------
-MODEL_PATH = Path("/home/orion/Work/thelpy/arousal-wt/engine/wear/src/debug/assets/arousal/app_field.json")
+MODEL_PATH = Path(__file__).resolve().parents[3] / "debug" / "assets" / "arousal" / "app_field.json"
 WARSAW = "Europe/Warsaw"
 MINUTE_MS = 60_000
 STEP_MS = 30_000
@@ -246,6 +246,8 @@ PPG_REACH = 12  # samples either side of a beat that get its bump (4.5 sigma at 
 DUP_DELTA = {"acc": 0.37, "acc_s": 0.37, "gyr": 0.37, "grav": 0.37, "ppg": 11.0, "prs": 0.25, "lux": 3.0,
              "stp": 1.0}  # value change of a same-timestamp duplicate
 HOUR_BURSTS = tuple((m * 60.0, m * 60.0 + 180.0) for m in (0, 12, 24, 36, 48, 60, 72))
+CHARGER_OFF_WRIST = ((240.0, 600.0),)  # the charger plan's off-wrist span (seconds from its first file minute)
+CHARGER_WALKS = ((60.0, 90.0), (660.0, 690.0))
 Spans = tuple[tuple[float, float], ...]
 
 
@@ -349,6 +351,8 @@ class Plan:
     exact_spans: Spans = ()  # rows sent twice in the same file
     exact_late_spans: Spans = ()  # rows sent again in the next file
     late_spans: Spans = ()  # rows that arrive in the next file, last first
+    off_wrist: Spans = ()  # spans off the wrist, seconds from the first file minute, [start, stop): a step t is off the
+    # wrist when (t - first) / 1000 lies in one of them; only on-wrist steps feed the person baseline (record)
 
 
 def _add(rec: Recorder, plan: Plan, t0: int, stream: str, ms: np.ndarray, columns: list) -> None:
@@ -566,6 +570,12 @@ def _during(spans: Spans, amp: float) -> Callable[[np.ndarray], np.ndarray]:
     return lambda t: np.where(_spans_in(t, spans), amp, 0.0)
 
 
+def _junk_during(spans: Spans, junk: float,
+                 base: Callable[[np.ndarray], np.ndarray]) -> Callable[[np.ndarray], np.ndarray]:
+    """base by time, except where the time lies in one of the spans: there the value is junk (a pulse off the wrist)."""
+    return lambda t: np.where(_spans_in(t, spans), junk, base(t))
+
+
 def _hour_walk(t: np.ndarray) -> np.ndarray:
     """Walking in every other burst of the hour (bursts 0, 2, 4, 6)."""
     return np.where(_spans_in(t, HOUR_BURSTS[0::2]), 1.0, 0.0)
@@ -609,6 +619,13 @@ def _plans() -> list[Plan]:
              day="2026-12-06", start="09:00", minutes=75, refresh_ms=3_600_000, walk=_hour_walk, hr=_hour_hr,
              stp_base=1000, stp_rate=0.5, lux=tuple((300.0 * k + 7.0, None) for k in range(15)),
              dense=HOUR_BURSTS),
+        Plan(name="charger", description="13 min, refresh 2 min: on the wrist at ~70 bpm with short walks, 6 min off "
+                                         "the wrist (still, junk 130 bpm pulse) from 4 to 10 min, then on the wrist "
+                                         "again",
+             day="2026-12-07", start="21:00", minutes=13, refresh_ms=120_000,
+             walk=_during(CHARGER_WALKS, 0.6), hr=_junk_during(CHARGER_OFF_WRIST, 130.0, _sine(70.0, 3.0, 600.0)),
+             stp_base=2000, stp_rate=0.3, lux=tuple((60.0 * k + 4.0, None) for k in range(13)),
+             off_wrist=CHARGER_OFF_WRIST),
     ]
 
 
@@ -633,9 +650,15 @@ def _scenario(plan: Plan, seed: int, spec, names39: list[str]) -> dict:
     refresh_ns = plan.refresh_ms * 1_000_000
     columns = list(spec.person_baseline["columns"])
     pdev_names = [f"{c}{model_spec.PDEV_SUFFIX}" for c in columns]
-    dev = {name: pdev_mod.deviation(base[c].to_numpy(float), grid_ns, None, None, mode="steps",
-                                    min_prior=spec.person_baseline["min_prior"], refresh_ns=refresh_ns)
-           for c, name in zip(columns, pdev_names)}
+
+    def deviations(record: np.ndarray | None) -> dict[str, np.ndarray]:
+        return {name: pdev_mod.deviation(base[c].to_numpy(float), grid_ns, None, None, mode="steps",
+                                         min_prior=spec.person_baseline["min_prior"], refresh_ns=refresh_ns,
+                                         record=record)
+                for c, name in zip(columns, pdev_names)}
+
+    on_wrist = ~_spans_in((grid_ms - first_ms) / 1000.0, plan.off_wrist)
+    dev = deviations(on_wrist)
     full = pd.concat([base, pd.DataFrame(dev, index=base.index)], axis=1)
     excess_names = [f"{h}{model_spec.EXCESS_SUFFIX}" for h in spec.hr_excess["hr_cols"]]
     excess = model_spec._hr_excess_values(spec.hr_excess, full)
@@ -645,13 +668,23 @@ def _scenario(plan: Plan, seed: int, spec, names39: list[str]) -> dict:
     imputed = np.isnan(full[spec.input_features].to_numpy(float)).sum(axis=1) + np.isnan(excess).sum(axis=1)
     p = np.where(worn, p_all, np.nan)
     fired = worn & (p_all >= spec.threshold)
+    if plan.off_wrist:
+        # the off-wrist steps must really change the medians, and must still be scored
+        unrecorded = deviations(None)
+        differs = np.zeros(grid_ms.size, dtype=bool)
+        for name in pdev_names:
+            both = np.isfinite(dev[name]) & np.isfinite(unrecorded[name])
+            differs |= both & (dev[name] != unrecorded[name])
+        after_span = grid_ms >= first_ms + round(plan.off_wrist[0][1] * 1000)
+        assert (differs & on_wrist & after_span).sum() >= 5, plan.name
+        assert (~on_wrist & worn & np.isfinite(p)).sum() >= 10, plan.name
 
-    header = ",".join(["t", "worn", "motion", *names39, *pdev_names, *excess_names,
+    header = ",".join(["t", "worn", "on_wrist", "motion", *names39, *pdev_names, *excess_names,
                        "imputed", "logit", "p_all", "p", "fired"])
     values = full[[*names39, *pdev_names, *excess_names]].to_numpy(float)
     body = []
     for i, t_ms in enumerate(grid_ms.tolist()):
-        cells = [str(t_ms), str(int(worn[i])), _cell(motion[i]), *(_cell(v) for v in values[i]),
+        cells = [str(t_ms), str(int(worn[i])), str(int(on_wrist[i])), _cell(motion[i]), *(_cell(v) for v in values[i]),
                  str(int(imputed[i])), _cell(logit[i]), _cell(p_all[i]), _cell(p[i]), str(int(fired[i]))]
         body.append(",".join(cells))
     raw_gz = gzip.compress(("\n".join([RAW_HEADER, *_raw_lines(table)]) + "\n").encode("utf-8"), mtime=0)
@@ -673,7 +706,8 @@ def _scenario(plan: Plan, seed: int, spec, names39: list[str]) -> dict:
     if plan.refresh_ms == 3_600_000:
         assert late_hour.sum() >= 3, plan.name
     stats = {"name": plan.name, "rows": int(len(table)), "files": int(table["file_ms"].nunique()),
-             "steps": int(grid_ms.size), "worn": int(worn.sum()), "fired": int(fired.sum()),
+             "steps": int(grid_ms.size), "worn": int(worn.sum()), "on_wrist": int(on_wrist.sum()),
+             "fired": int(fired.sum()),
              "full_window": int(full_window.sum()), "pdev_finite": int(motion_dev.sum()),
              "late_hour": int(late_hour.sum()), "parsed": parsed, "light_with_rows": light_with_rows,
              "nan_counts": nan_counts, "raw_kb": round(len(raw_gz) / 1024, 1),
@@ -701,7 +735,8 @@ def write_part2() -> None:
     assert sum(s["fired"] for s in stats) > 0 and sum(s["steps"] - s["fired"] for s in stats) > 0
     total = sum(path.stat().st_size for path in OUT.iterdir() if path.is_file())
     print(f"total golden size: {total / 1024 / 1024:.2f} MB")
-    assert total < 5 * 1024 * 1024, total
+    # 6 MiB: the off-wrist (charger) scenario needs dense streams for its whole span (D-101).
+    assert total < 6 * 1024 * 1024, total
 
 
 def main() -> None:
