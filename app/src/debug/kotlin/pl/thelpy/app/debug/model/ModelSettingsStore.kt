@@ -25,13 +25,20 @@ private val NOTIFICATIONS = booleanPreferencesKey("notifications")
 private val MUTE = booleanPreferencesKey("mute")
 private val PERSISTENCE = booleanPreferencesKey("persistence")
 private val COOLDOWN = booleanPreferencesKey("cooldown")
+private val DAILY_LIMIT = booleanPreferencesKey("daily_limit")
+private val SURVEY_GAP = booleanPreferencesKey("survey_gap")
 
-/** The debug menu's "Model" switches. Notifications default OFF; the three filters default ON. */
+/**
+ * The debug menu's "Model" switches. Notifications, the daily limit and the survey gap default OFF; the three filters
+ * default ON.
+ */
 internal data class ModelSwitches(
     val notifications: Boolean = false,
     val mute: Boolean = true,
     val persistence: Boolean = true,
     val cooldown: Boolean = true,
+    val dailyLimit: Boolean = false,
+    val surveyGap: Boolean = false,
 ) {
     fun filters(): FilterSwitches = FilterSwitches(mute, persistence, cooldown)
 }
@@ -79,6 +86,8 @@ private fun Preferences.toSwitches(): ModelSwitches {
         mute = this[MUTE] ?: defaults.mute,
         persistence = this[PERSISTENCE] ?: defaults.persistence,
         cooldown = this[COOLDOWN] ?: defaults.cooldown,
+        dailyLimit = this[DAILY_LIMIT] ?: defaults.dailyLimit,
+        surveyGap = this[SURVEY_GAP] ?: defaults.surveyGap,
     )
 }
 
@@ -87,4 +96,6 @@ private fun MutablePreferences.write(switches: ModelSwitches) {
     this[MUTE] = switches.mute
     this[PERSISTENCE] = switches.persistence
     this[COOLDOWN] = switches.cooldown
+    this[DAILY_LIMIT] = switches.dailyLimit
+    this[SURVEY_GAP] = switches.surveyGap
 }

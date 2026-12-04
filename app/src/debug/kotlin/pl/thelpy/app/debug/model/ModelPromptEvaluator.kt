@@ -34,10 +34,15 @@ internal enum class ModelPromptOutcome {
     /** The newest kept alert falls into the quiet hours of the moment prompt settings. */
     QUIET_HOURS,
 
-    /** The alert's Warsaw day already has `dailyPromptLimit` MODEL prompts. */
+    /**
+     * The alert's Warsaw day already has `dailyPromptLimit` MODEL prompts. Checked only with the daily-limit switch on.
+     */
     DAILY_LIMIT,
 
-    /** A survey prompt of any trigger was posted less than [ModelPromptEvaluator.PROMPT_COOLDOWN] ago. */
+    /**
+     * A survey prompt of any trigger was posted less than [ModelPromptEvaluator.PROMPT_COOLDOWN] ago. Checked only with
+     * the survey-gap switch on.
+     */
     COOLDOWN,
 
     /** No notification consent, or the system does not allow posting. */
@@ -55,8 +60,9 @@ internal enum class ModelPromptOutcome {
  * verdicts the message inserted that are on the wrist and within [FRESHNESS] of now. The enabled filters run over the
  * on-wrist verdicts up to the newest candidate (every filter is causal, so one pass serves all candidates), and the
  * newest kept alert is the only one that goes on to the remaining checks: at most one prompt per message. Quiet hours,
- * the daily limit and the cooldown are checked in the order of [decide]. `onlyRecordMode` and the MOMENTS widget do not
- * apply: they are about moments, and a MODEL prompt is not one. Exceptions propagate; the ingest guards the call.
+ * the daily limit and the 30-min gap are checked in the order of [decide]; the daily limit and the gap only with their
+ * switch on, quiet hours always. `onlyRecordMode` and the MOMENTS widget do not apply: they are about moments, and a
+ * MODEL prompt is not one. Exceptions propagate; the ingest guards the call.
  *
  * Known limit: a verdict that arrives after a later one (out of order, e.g. the step t−30 s delivered after t) can make
  * t look like a rising edge that it would not be with the full history. There is deliberately no delay to wait for
@@ -107,12 +113,15 @@ internal class ModelPromptEvaluator
             val day = latest.t.warsawDate()
             val dayStart = day.atStartOfDay(WARSAW_ZONE).toInstant()
             val nextDayStart = day.plusDays(1).atStartOfDay(WARSAW_ZONE).toInstant()
-            if (arousalTest.modelPromptsBetween(dayStart, nextDayStart) >= prompt.dailyPromptLimit) {
+            if (switches.dailyLimit &&
+                arousalTest.modelPromptsBetween(dayStart, nextDayStart) >= prompt.dailyPromptLimit
+            ) {
                 return ModelPromptOutcome.DAILY_LIMIT
             }
 
-            val last = arousalTest.lastPromptedAt()
-            // The cooldown compares app times: the prompts it reads were stored with the app clock.
+            // Read only with the survey gap on. The cooldown compares app times: the prompts it reads were stored with
+            // the app clock.
+            val last = if (switches.surveyGap) arousalTest.lastPromptedAt() else null
             if (last != null && clock.instant() < last.plus(PROMPT_COOLDOWN)) return ModelPromptOutcome.COOLDOWN
             if (!settings.consents.notifications || !poster.canPost()) return ModelPromptOutcome.NOTIFICATIONS_OFF
 
@@ -144,7 +153,10 @@ internal class ModelPromptEvaluator
             /** How far back the filters look: mute and persistence need the verdicts before the newest one. */
             val LOOKBACK: Duration = Duration.ofHours(24)
 
-            /** No MODEL prompt within this time after any survey prompt of any trigger. */
+            /**
+             * No MODEL prompt within this time after any survey prompt of any trigger. Only with the survey-gap switch
+             * on.
+             */
             val PROMPT_COOLDOWN: Duration = Duration.ofMinutes(30)
         }
     }

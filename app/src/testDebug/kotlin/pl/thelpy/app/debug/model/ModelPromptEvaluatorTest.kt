@@ -323,6 +323,16 @@ class ModelPromptEvaluatorTest {
         }
 
     @Test
+    fun quietHoursBlockTheAlertWithBothGateSwitchesOffAndWithBothOn() =
+        runTest {
+            switches.update { it.copy(persistence = false) }
+            assertEquals(QUIET_HOURS, singleAlertAt(warsaw(2026, 11, 10, 23, 30)))
+
+            switches.update { it.copy(dailyLimit = true, surveyGap = true) }
+            assertEquals(QUIET_HOURS, singleAlertAt(warsaw(2026, 11, 10, 23, 30)))
+        }
+
+    @Test
     fun onlyRecordModeDoesNotSilenceAModelPrompt() =
         runTest {
             val inserted = store(burst())
@@ -334,6 +344,7 @@ class ModelPromptEvaluatorTest {
     @Test
     fun threeModelPromptsOfTheDayReachTheDailyLimit() =
         runTest {
+            switches.update { it.copy(dailyLimit = true) }
             listOf(8, 9, 10).forEach { hour -> repository.onModelPrompted(warsaw(2026, 11, 10, hour, 0)) }
             val inserted = store(burst())
 
@@ -342,8 +353,19 @@ class ModelPromptEvaluatorTest {
         }
 
     @Test
+    fun withTheDailyLimitSwitchOffThreeModelPromptsDoNotStopTheModelPrompt() =
+        runTest {
+            listOf(8, 9, 10).forEach { hour -> repository.onModelPrompted(warsaw(2026, 11, 10, hour, 0)) }
+            val inserted = store(burst())
+
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
+            assertEquals(listOf("model-${end.toEpochMilli()}"), poster.shown)
+        }
+
+    @Test
     fun alertAndRandomPromptsDoNotCountTowardTheDailyLimit() =
         runTest {
+            switches.update { it.copy(dailyLimit = true) }
             repository.onAlertPrompted("moment-1", warsaw(2026, 11, 10, 8, 0))
             repository.onAlertPrompted("moment-2", warsaw(2026, 11, 10, 8, 30))
             repository.onRandomPrompted("random-2026-11-10-1", warsaw(2026, 11, 10, 9, 0))
@@ -357,6 +379,7 @@ class ModelPromptEvaluatorTest {
     @Test
     fun modelPromptsOfThePreviousDayDoNotCount() =
         runTest {
+            switches.update { it.copy(dailyLimit = true) }
             listOf(warsaw(2026, 11, 9, 23, 0), warsaw(2026, 11, 9, 23, 15), warsaw(2026, 11, 9, 23, 30))
                 .forEach { repository.onModelPrompted(it) }
             val inserted = store(burst())
@@ -367,6 +390,7 @@ class ModelPromptEvaluatorTest {
     @Test
     fun theDayIsTheWarsawDayNotTheUtcDay() =
         runTest {
+            switches.update { it.copy(dailyLimit = true) }
             // 00:30–01:30 Warsaw on 10 November is 23:30–00:30 UTC on 9 November: they belong to the verdict's day.
             listOf(warsaw(2026, 11, 10, 0, 30), warsaw(2026, 11, 10, 1, 0), warsaw(2026, 11, 10, 1, 30))
                 .forEach { repository.onModelPrompted(it) }
@@ -378,6 +402,7 @@ class ModelPromptEvaluatorTest {
     @Test
     fun theDailyLimitDayIsDstSafe() =
         runTest {
+            switches.update { it.copy(dailyLimit = true) }
             // 29 March 2026 has 23 hours in Warsaw (CET to CEST at 02:00). The verdict is at 20:50 (CEST) and counts
             // the prompts at 00:30 and 01:30 (CET), which a UTC day would drop, and at 19:30 (CEST): three of them.
             val verdict = warsaw(2026, 3, 29, 20, 50)
@@ -392,6 +417,7 @@ class ModelPromptEvaluatorTest {
     @Test
     fun aRandomPromptTwentyNineMinutesAgoBlocksTheModelPrompt() =
         runTest {
+            switches.update { it.copy(surveyGap = true) }
             val inserted = store(burst())
             repository.onRandomPrompted("random-2026-11-10-1", clock.instant().minus(Duration.ofMinutes(29)))
 
@@ -402,6 +428,7 @@ class ModelPromptEvaluatorTest {
     @Test
     fun aRandomPromptThirtyMinutesAgoDoesNotBlockTheModelPrompt() =
         runTest {
+            switches.update { it.copy(surveyGap = true) }
             val inserted = store(burst())
             repository.onRandomPrompted("random-2026-11-10-1", clock.instant().minus(Duration.ofMinutes(30)))
 
@@ -409,12 +436,66 @@ class ModelPromptEvaluatorTest {
         }
 
     @Test
+    fun withTheSurveyGapSwitchOffARandomPromptTwentyNineMinutesAgoDoesNotBlock() =
+        runTest {
+            val inserted = store(burst())
+            repository.onRandomPrompted("random-2026-11-10-1", clock.instant().minus(Duration.ofMinutes(29)))
+
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
+            assertEquals(listOf("model-${end.toEpochMilli()}"), poster.shown)
+        }
+
+    @Test
+    fun bothSwitchesOffAModelPromptAfterTheLimitAndAMinuteAfterAnotherSurveyIsPrompted() =
+        runTest {
+            listOf(8, 9, 10).forEach { hour -> repository.onModelPrompted(warsaw(2026, 11, 10, hour, 0)) }
+            repository.onRandomPrompted("random-2026-11-10-1", clock.instant().minus(Duration.ofMinutes(1)))
+            val inserted = store(burst())
+
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
+        }
+
+    @Test
+    fun bothSwitchesOnTheLimitReachedGivesDailyLimit() =
+        runTest {
+            switches.update { it.copy(dailyLimit = true, surveyGap = true) }
+            listOf(8, 9, 10).forEach { hour -> repository.onModelPrompted(warsaw(2026, 11, 10, hour, 0)) }
+            val inserted = store(burst())
+
+            assertEquals(DAILY_LIMIT, evaluator().evaluate(inserted))
+            assertTrue(poster.shown.isEmpty())
+        }
+
+    @Test
+    fun bothSwitchesOnUnderTheLimitAPromptTwentyNineMinutesAgoGivesCooldown() =
+        runTest {
+            switches.update { it.copy(dailyLimit = true, surveyGap = true) }
+            repository.onModelPrompted(warsaw(2026, 11, 10, 8, 0))
+            repository.onRandomPrompted("random-2026-11-10-1", clock.instant().minus(Duration.ofMinutes(29)))
+            val inserted = store(burst())
+
+            assertEquals(COOLDOWN, evaluator().evaluate(inserted))
+            assertTrue(poster.shown.isEmpty())
+        }
+
+    @Test
     fun aSecondEvaluationOfTheSameVerdictIsCooldownAndNotifiesOnce() =
         runTest {
+            switches.update { it.copy(surveyGap = true) }
             val inserted = store(burst())
 
             assertEquals(PROMPTED, evaluator().evaluate(inserted))
             assertEquals(COOLDOWN, evaluator().evaluate(inserted))
+            assertEquals(1, poster.shown.size)
+        }
+
+    @Test
+    fun withTheSurveyGapSwitchOffASecondEvaluationOfTheSameVerdictIsAlreadyPromptedAndNotifiesOnce() =
+        runTest {
+            val inserted = store(burst())
+
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
+            assertEquals(ALREADY_PROMPTED, evaluator().evaluate(inserted))
             assertEquals(1, poster.shown.size)
         }
 

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -44,15 +45,26 @@ class DataStoreModelSettingsStoreTest {
     fun defaultsWhenNothingIsStored() =
         runTest {
             val job = Job()
+            val switches = DataStoreModelSettingsStore(dataStore(job)).switches.first()
 
-            assertEquals(ModelSwitches(), DataStoreModelSettingsStore(dataStore(job)).switches.first())
+            assertEquals(ModelSwitches(), switches)
+            assertFalse(switches.dailyLimit)
+            assertFalse(switches.surveyGap)
             job.cancelAndJoin()
         }
 
     @Test
     fun anUpdateIsReadBackAndSurvivesARestart() =
         runTest {
-            val changed = ModelSwitches(notifications = true, mute = false, persistence = false, cooldown = false)
+            val changed =
+                ModelSwitches(
+                    notifications = true,
+                    mute = false,
+                    persistence = false,
+                    cooldown = false,
+                    dailyLimit = true,
+                    surveyGap = true,
+                )
             val first = Job()
             val store = DataStoreModelSettingsStore(dataStore(first))
             store.update { changed }
@@ -72,6 +84,32 @@ class DataStoreModelSettingsStoreTest {
             raw.edit { it[booleanPreferencesKey("mute")] = false }
 
             assertEquals(ModelSwitches(mute = false), DataStoreModelSettingsStore(raw).switches.first())
+            job.cancelAndJoin()
+        }
+
+    @Test
+    fun aFileWithOnlyTheFourOldKeysReadsTheNewSwitchesOff() =
+        runTest {
+            val job = Job()
+            val raw = dataStore(job)
+            raw.edit {
+                it[booleanPreferencesKey("notifications")] = true
+                it[booleanPreferencesKey("mute")] = true
+                it[booleanPreferencesKey("persistence")] = true
+                it[booleanPreferencesKey("cooldown")] = true
+            }
+
+            assertEquals(
+                ModelSwitches(
+                    notifications = true,
+                    mute = true,
+                    persistence = true,
+                    cooldown = true,
+                    dailyLimit = false,
+                    surveyGap = false,
+                ),
+                DataStoreModelSettingsStore(raw).switches.first(),
+            )
             job.cancelAndJoin()
         }
 

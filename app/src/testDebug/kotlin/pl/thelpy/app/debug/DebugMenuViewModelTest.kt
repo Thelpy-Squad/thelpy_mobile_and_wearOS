@@ -589,6 +589,29 @@ internal class DebugMenuViewModelTest {
             )
             contentWithConfirmation(null)
         }
+
+    @Test
+    fun modelGateSwitchesStartOffAndApplyAtOnce() =
+        runTest {
+            val initial = modelSettings.switches.first()
+            assertFalse(initial.dailyLimit)
+            assertFalse(initial.surveyGap)
+
+            viewModel.onEvent(DebugMenuEvent.SetModelSwitch(ModelSwitch.DAILY_LIMIT, on = true))
+            viewModel.onEvent(DebugMenuEvent.SetModelSwitch(ModelSwitch.SURVEY_GAP, on = true))
+            assertEquals(
+                ModelSwitches(notifications = true, dailyLimit = true, surveyGap = true),
+                modelSettings.switches.first(),
+            )
+            viewModel.onEvent(DebugMenuEvent.SetModelSwitch(ModelSwitch.DAILY_LIMIT, on = false))
+            assertEquals(
+                ModelSwitches(notifications = true, surveyGap = true),
+                modelSettings.switches.first(),
+            )
+            viewModel.onEvent(DebugMenuEvent.SetModelSwitch(ModelSwitch.SURVEY_GAP, on = false))
+            assertEquals(ModelSwitches(notifications = true), modelSettings.switches.first())
+            contentWithConfirmation(null)
+        }
 }
 
 private val EFFECT_TIMEOUT = 10.seconds

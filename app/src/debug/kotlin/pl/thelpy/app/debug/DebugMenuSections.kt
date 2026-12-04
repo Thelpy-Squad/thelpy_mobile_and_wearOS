@@ -203,9 +203,10 @@ internal fun WatchFilesSection(
 }
 
 /**
- * "Model" (arousal test): the four switches that decide when a model notification comes, then today's counts through
- * every filter stage, the newest verdict and the last raw signals. The counts ignore the switches and always show every
- * stage; they score on-wrist steps only (spec §2.7). The times are in [zone] (Europe/Warsaw).
+ * "Model" (arousal test): the six switches that decide when a model notification comes (the filters decide which
+ * verdicts are signals, the last two whether a MODEL prompt respects the daily limit and the 30-min gap), then today's
+ * counts through every filter stage, the newest verdict and the last raw signals. The counts ignore the switches and
+ * always show every stage; they score on-wrist steps only (spec §2.7). The times are in [zone] (Europe/Warsaw).
  */
 @Composable
 internal fun ModelSection(
@@ -245,6 +246,18 @@ internal fun ModelSection(
             checked = switches.cooldown,
             onCheckedChange = { onEvent(DebugMenuEvent.SetModelSwitch(ModelSwitch.COOLDOWN, it)) },
             description = stringResource(R.string.debug_menu_model_cooldown_caption),
+        )
+        ToggleRow(
+            title = stringResource(R.string.debug_menu_model_daily_limit),
+            checked = switches.dailyLimit,
+            onCheckedChange = { onEvent(DebugMenuEvent.SetModelSwitch(ModelSwitch.DAILY_LIMIT, it)) },
+            description = stringResource(R.string.debug_menu_model_daily_limit_caption),
+        )
+        ToggleRow(
+            title = stringResource(R.string.debug_menu_model_survey_gap),
+            checked = switches.surveyGap,
+            onCheckedChange = { onEvent(DebugMenuEvent.SetModelSwitch(ModelSwitch.SURVEY_GAP, it)) },
+            description = stringResource(R.string.debug_menu_model_survey_gap_caption),
         )
         ModelCounts(section, zone)
     }

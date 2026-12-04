@@ -85,7 +85,7 @@ internal data class DebugModelSection(
 )
 
 /** The "Model" switches of the debug menu, one per [ModelSwitches] field. */
-internal enum class ModelSwitch { NOTIFICATIONS, MUTE, PERSISTENCE, COOLDOWN }
+internal enum class ModelSwitch { NOTIFICATIONS, MUTE, PERSISTENCE, COOLDOWN, DAILY_LIMIT, SURVEY_GAP }
 
 internal sealed interface DebugMenuUiState {
     data object Loading : DebugMenuUiState
@@ -335,6 +335,8 @@ internal class DebugMenuViewModel
                         ModelSwitch.MUTE -> current.copy(mute = on)
                         ModelSwitch.PERSISTENCE -> current.copy(persistence = on)
                         ModelSwitch.COOLDOWN -> current.copy(cooldown = on)
+                        ModelSwitch.DAILY_LIMIT -> current.copy(dailyLimit = on)
+                        ModelSwitch.SURVEY_GAP -> current.copy(surveyGap = on)
                     }
                 }
             }
