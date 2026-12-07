@@ -29,6 +29,11 @@ import pl.thelpy.app.R
 import pl.thelpy.app.debug.model.InMemoryModelSettingsStore
 import pl.thelpy.app.debug.model.ModelSettingsStore
 import pl.thelpy.app.debug.model.ModelSwitches
+import pl.thelpy.app.debug.model.PersonalOffset
+import pl.thelpy.app.debug.model.PersonalOffsetSource
+import pl.thelpy.app.debug.model.PersonalStatus
+import pl.thelpy.app.debug.model.StoredPersonalFit
+import pl.thelpy.app.debug.model.answeredRandomSurvey
 import pl.thelpy.app.debug.model.modelVerdict
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.data.repository.ArousalTestRepository
@@ -112,6 +117,7 @@ internal class DebugMenuViewModelTest {
             baselineShortcut,
             arousal,
             settings,
+            PersonalOffsetSource(arousal, settings, menuClock),
         )
 
     /** Thursday 2026-03-05 12:00 Europe/Warsaw. */
@@ -499,6 +505,51 @@ internal class DebugMenuViewModelTest {
         }
 
     @Test
+    fun personalSwitchStartsOffAndAppliesAtOnce() =
+        runTest {
+            assertFalse(modelSettings.switches.first().personal)
+
+            viewModel.onEvent(DebugMenuEvent.SetModelSwitch(ModelSwitch.PERSONAL, on = true))
+            assertEquals(ModelSwitches(notifications = true, personal = true), modelSettings.switches.first())
+            viewModel.onEvent(DebugMenuEvent.SetModelSwitch(ModelSwitch.PERSONAL, on = false))
+            assertEquals(ModelSwitches(notifications = true), modelSettings.switches.first())
+            contentWithConfirmation(null)
+        }
+
+    @Test
+    fun theModelSectionCarriesThePersonalStatusWhateverTheSwitch() =
+        runTest {
+            val arousal = FakeArousalTestRepository()
+            val survey = answeredRandomSurvey(index = 0, refAt = thursdayNoon.minusSeconds(HOUR_SECONDS))
+            arousal.responses.value = mapOf(survey.id to survey)
+
+            val section = model(viewModelWith(arousal, modelSettings)) { it.personal != null }
+
+            assertFalse(section.switches.personal)
+            assertEquals(PersonalStatus.Collecting(labelled = 1), section.personal)
+        }
+
+    @Test
+    fun aStoredFitReachesTheModelSection() =
+        runTest {
+            val arousal = FakeArousalTestRepository()
+            arousal.responses.value =
+                (0 until PersonalOffset.N_SURVEYS).associate { index ->
+                    val survey = answeredRandomSurvey(index, thursdayNoon.minus(Duration.ofHours(2L + index)))
+                    survey.id to survey
+                }
+            val fitTime = thursdayNoon.minusSeconds(HOUR_SECONDS)
+            val stored = StoredPersonalFit(offset = 0.184, fitTimeMs = fitTime.toEpochMilli(), used = 18)
+            modelSettings.savePersonalFit(stored)
+
+            val section = model(viewModelWith(arousal, modelSettings)) { it.personal != null }
+
+            val labelled = PersonalOffset.N_SURVEYS
+            val expected = PersonalStatus.Fitted(labelled, used = 18, offset = 0.184, fitTime = fitTime)
+            assertEquals(expected, section.personal)
+        }
+
+    @Test
     fun modelDayFollowsTheDebugClock() =
         runTest {
             assertEquals(LocalDate.of(2026, 3, 5), model { it.stats != null }.today)
@@ -615,6 +666,8 @@ internal class DebugMenuViewModelTest {
 }
 
 private val EFFECT_TIMEOUT = 10.seconds
+
+private const val HOUR_SECONDS = 3_600L
 
 /** Bursts of three fired steps, 30 s apart, every [spacingMinutes] from 22:15 on 2026-03-04 (Warsaw). */
 private fun burstHistory(spacingMinutes: Long): List<ModelVerdict> {

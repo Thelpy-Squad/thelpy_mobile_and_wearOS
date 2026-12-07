@@ -70,6 +70,8 @@ class DebugMenuNotInReleaseTest {
                 "VerdictCodec",
                 "DebugModelModule",
                 "DataStoreModelSettingsStore",
+                "PersonalOffset",
+                "PersonalOffsetSource",
                 "DayChartViewModel",
                 "DayChartScreen",
                 "DayChartRoute",

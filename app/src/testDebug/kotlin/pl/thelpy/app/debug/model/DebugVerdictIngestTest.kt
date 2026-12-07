@@ -38,7 +38,16 @@ class DebugVerdictIngestTest {
     private fun TestScope.ingest(repository: ArousalTestRepository = fake): DebugVerdictIngest =
         DebugVerdictIngest(
             repository,
-            ModelPromptEvaluator(repository, switches, settings, FakeConfigRepository(), poster, clock, clock),
+            ModelPromptEvaluator(
+                repository,
+                switches,
+                PersonalOffsetSource(repository, switches, clock),
+                settings,
+                FakeConfigRepository(),
+                poster,
+                clock,
+                clock,
+            ),
             clock,
             this,
         )

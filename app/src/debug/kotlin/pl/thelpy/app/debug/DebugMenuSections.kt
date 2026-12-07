@@ -14,6 +14,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import pl.thelpy.app.R
 import pl.thelpy.app.debug.catalog.CatalogRow
+import pl.thelpy.app.debug.model.PersonalOffset
+import pl.thelpy.app.debug.model.PersonalStatus
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.designsystem.component.EmotionChip
 import pl.thelpy.core.designsystem.component.ThelpyButton
@@ -203,10 +205,11 @@ internal fun WatchFilesSection(
 }
 
 /**
- * "Model" (arousal test): the six switches that decide when a model notification comes (the filters decide which
- * verdicts are signals, the last two whether a MODEL prompt respects the daily limit and the 30-min gap), then today's
- * counts through every filter stage, the newest verdict and the last raw signals. The counts ignore the switches and
- * always show every stage; they score on-wrist steps only (spec §2.7). The times are in [zone] (Europe/Warsaw).
+ * "Model" (arousal test): the seven switches that decide when a model notification comes (the filters decide which
+ * verdicts are signals, the last three whether a MODEL prompt respects the daily limit and the 30-min gap and uses the
+ * per-person offset), then the offset's status, today's counts through every filter stage, the newest verdict and the
+ * last raw signals. The counts ignore the switches and always show every stage; they score on-wrist steps only (spec
+ * §2.7). The times are in [zone] (Europe/Warsaw).
  */
 @Composable
 internal fun ModelSection(
@@ -259,8 +262,44 @@ internal fun ModelSection(
             onCheckedChange = { onEvent(DebugMenuEvent.SetModelSwitch(ModelSwitch.SURVEY_GAP, it)) },
             description = stringResource(R.string.debug_menu_model_survey_gap_caption),
         )
+        ToggleRow(
+            title = stringResource(R.string.debug_menu_model_personal),
+            checked = switches.personal,
+            onCheckedChange = { onEvent(DebugMenuEvent.SetModelSwitch(ModelSwitch.PERSONAL, it)) },
+            description = stringResource(R.string.debug_menu_model_personal_caption),
+        )
+        section.personal?.let { PersonalLine(it, section.today, zone) }
         ModelCounts(section, zone)
     }
+}
+
+/** The per-person offset's status, whatever its switch: the labelled surveys, then the fit or when it will be ready. */
+@Composable
+private fun PersonalLine(
+    personal: PersonalStatus,
+    today: LocalDate,
+    zone: ZoneId,
+) {
+    val labelled = personal.labelled
+    val needed = PersonalOffset.N_SURVEYS
+    ModelLine(
+        when (personal) {
+            is PersonalStatus.Collecting -> {
+                stringResource(R.string.debug_menu_model_personal_collecting, labelled, needed)
+            }
+
+            is PersonalStatus.Pending -> {
+                val readyAt = formatArrival(personal.readyAt, today, zone, "HH:mm")
+                stringResource(R.string.debug_menu_model_personal_pending, labelled, needed, readyAt)
+            }
+
+            is PersonalStatus.Fitted -> {
+                val fitTime = formatArrival(personal.fitTime, today, zone, "HH:mm")
+                val offset = signedOffset(personal.offset)
+                stringResource(R.string.debug_menu_model_personal_fitted, personal.used, offset, fitTime)
+            }
+        },
+    )
 }
 
 /** Today's counts, the newest verdict and the raw signals; loading is one caption line, as in the watch files. */
@@ -418,6 +457,10 @@ private fun decimal(
     digits: Int,
 ): String = String.format(MODEL_LOCALE, "%.${digits}f", value)
 
+/** The offset with an explicit sign and three decimals: "+0,184"; a negative one keeps the sign of [decimal]. */
+private fun signedOffset(offset: Double): String =
+    if (offset >= 0) "+${decimal(offset, OFFSET_DIGITS)}" else decimal(offset, OFFSET_DIGITS)
+
 @Composable
 internal fun ClockSection(
     clock: DebugClockSection,
@@ -493,3 +536,4 @@ private val CLOCK_FORMAT: DateTimeFormatter =
 private val MODEL_LOCALE: Locale = Locale.forLanguageTag("pl-PL")
 private const val PROBABILITY_DIGITS = 2
 private const val HOURS_DIGITS = 1
+private const val OFFSET_DIGITS = 3

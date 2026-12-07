@@ -28,6 +28,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import pl.thelpy.app.R
 import pl.thelpy.app.debug.catalog.CatalogRow
 import pl.thelpy.app.debug.model.ModelSwitches
+import pl.thelpy.app.debug.model.PersonalStatus
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.designsystem.component.ThelpyBanner
 import pl.thelpy.core.designsystem.component.ThelpySnackbarHost
@@ -242,6 +243,7 @@ internal fun sampleModelSection(): DebugModelSection {
                 receivedAt = at(13, 59, 31),
             ),
         today = LocalDate.of(2026, 3, 5),
+        personal = PersonalStatus.Fitted(labelled = 24, used = 20, offset = 0.184, fitTime = at(9, 42)),
     )
 }
 

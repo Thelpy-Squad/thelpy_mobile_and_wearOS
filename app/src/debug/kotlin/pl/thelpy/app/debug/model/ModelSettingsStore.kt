@@ -6,8 +6,11 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -27,10 +30,14 @@ private val PERSISTENCE = booleanPreferencesKey("persistence")
 private val COOLDOWN = booleanPreferencesKey("cooldown")
 private val DAILY_LIMIT = booleanPreferencesKey("daily_limit")
 private val SURVEY_GAP = booleanPreferencesKey("survey_gap")
+private val PERSONAL = booleanPreferencesKey("personal")
+private val PERSONAL_OFFSET = doublePreferencesKey("personal_offset")
+private val PERSONAL_FIT_TIME = longPreferencesKey("personal_fit_time")
+private val PERSONAL_USED = intPreferencesKey("personal_used")
 
 /**
- * The debug menu's "Model" switches. Notifications, the daily limit and the survey gap default OFF; the three filters
- * default ON.
+ * The debug menu's "Model" switches. Notifications, the daily limit, the survey gap and the personal offset default
+ * OFF; the three filters default ON.
  */
 internal data class ModelSwitches(
     val notifications: Boolean = false,
@@ -39,16 +46,30 @@ internal data class ModelSwitches(
     val cooldown: Boolean = true,
     val dailyLimit: Boolean = false,
     val surveyGap: Boolean = false,
+    val personal: Boolean = false,
 ) {
     fun filters(): FilterSwitches = FilterSwitches(mute, persistence, cooldown)
 }
 
-/** The model switches, read and written as one value. */
+/** The per-person offset once fitted (see [PersonalOffsetSource]): frozen, so it is stored and not refitted. */
+internal data class StoredPersonalFit(
+    val offset: Double,
+    val fitTimeMs: Long,
+    val used: Int,
+)
+
+/** The model switches and the stored personal fit, read and written here. */
 internal interface ModelSettingsStore {
     val switches: Flow<ModelSwitches>
 
+    /** The stored fit, `null` until one is saved (or after [savePersonalFit] with `null`). */
+    val personalFit: Flow<StoredPersonalFit?>
+
     /** Atomic read-modify-write, like `SettingsRepository.update`. */
     suspend fun update(transform: (ModelSwitches) -> ModelSwitches)
+
+    /** Stores [fit]; `null` removes it. */
+    suspend fun savePersonalFit(fit: StoredPersonalFit?)
 }
 
 /**
@@ -74,8 +95,18 @@ internal class DataStoreModelSettingsStore private constructor(
                 .catch { failure -> if (failure is IOException) emit(emptyPreferences()) else throw failure }
                 .map { it.toSwitches() }
 
+    override val personalFit: Flow<StoredPersonalFit?>
+        get() =
+            store.value.data
+                .catch { failure -> if (failure is IOException) emit(emptyPreferences()) else throw failure }
+                .map { it.toPersonalFit() }
+
     override suspend fun update(transform: (ModelSwitches) -> ModelSwitches) {
         store.value.edit { preferences -> preferences.write(transform(preferences.toSwitches())) }
+    }
+
+    override suspend fun savePersonalFit(fit: StoredPersonalFit?) {
+        store.value.edit { preferences -> preferences.writePersonalFit(fit) }
     }
 }
 
@@ -88,7 +119,17 @@ private fun Preferences.toSwitches(): ModelSwitches {
         cooldown = this[COOLDOWN] ?: defaults.cooldown,
         dailyLimit = this[DAILY_LIMIT] ?: defaults.dailyLimit,
         surveyGap = this[SURVEY_GAP] ?: defaults.surveyGap,
+        personal = this[PERSONAL] ?: defaults.personal,
     )
+}
+
+/** The fit is read only when all three keys are there: a partial write reads as no fit. */
+private fun Preferences.toPersonalFit(): StoredPersonalFit? {
+    val offset = this[PERSONAL_OFFSET]
+    val fitTimeMs = this[PERSONAL_FIT_TIME]
+    val used = this[PERSONAL_USED]
+    if (offset == null || fitTimeMs == null || used == null) return null
+    return StoredPersonalFit(offset = offset, fitTimeMs = fitTimeMs, used = used)
 }
 
 private fun MutablePreferences.write(switches: ModelSwitches) {
@@ -98,4 +139,17 @@ private fun MutablePreferences.write(switches: ModelSwitches) {
     this[COOLDOWN] = switches.cooldown
     this[DAILY_LIMIT] = switches.dailyLimit
     this[SURVEY_GAP] = switches.surveyGap
+    this[PERSONAL] = switches.personal
+}
+
+private fun MutablePreferences.writePersonalFit(fit: StoredPersonalFit?) {
+    if (fit == null) {
+        remove(PERSONAL_OFFSET)
+        remove(PERSONAL_FIT_TIME)
+        remove(PERSONAL_USED)
+    } else {
+        this[PERSONAL_OFFSET] = fit.offset
+        this[PERSONAL_FIT_TIME] = fit.fitTimeMs
+        this[PERSONAL_USED] = fit.used
+    }
 }

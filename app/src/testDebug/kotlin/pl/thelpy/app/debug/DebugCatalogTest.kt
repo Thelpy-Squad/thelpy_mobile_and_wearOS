@@ -121,8 +121,7 @@ internal class DebugMenuActionsTest {
 
     @Test
     fun simulateMoment_showsConfirmation() {
-        composeRule.onNodeWithTag(DEBUG_MENU_LIST_TAG).performScrollToNode(hasText("Symuluj moment"))
-        composeRule.onNodeWithText("Symuluj moment").performClick()
+        clickInMenu("Symuluj moment", expectDialog = "Dodać udawany moment?")
         composeRule.onNodeWithText("Dodać udawany moment?").assertIsDisplayed()
         composeRule.onNodeWithText("Dodaj").assertIsNotEnabled()
         composeRule.waitUntil(timeoutMillis = 5_000) {
@@ -138,13 +137,41 @@ internal class DebugMenuActionsTest {
 
     @Test
     fun clearData_cancel_keepsData() {
-        composeRule.onNodeWithTag(DEBUG_MENU_LIST_TAG).performScrollToNode(hasText("Wyczyść dane"))
-        composeRule.onNodeWithText("Wyczyść dane").performClick()
+        clickInMenu("Wyczyść dane", expectDialog = "Usunąć wszystkie dane z telefonu?")
         composeRule.onNodeWithText("Usunąć wszystkie dane z telefonu?").assertIsDisplayed()
         composeRule.onNodeWithText("Anuluj").performClick()
 
         composeRule.onAllNodesWithText("Usunąć wszystkie dane z telefonu?").assertCountEquals(0)
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText("Dane wyczyszczone").assertCountEquals(0)
+    }
+
+    /**
+     * Scrolls to [action] and clicks it until [expectDialog] shows. The menu's sections load asynchronously (the Model
+     * section reads verdicts, surveys and its stored fit), so a section that finishes loading after the scroll can
+     * move the action away and the click lands elsewhere; the scroll and click are then repeated.
+     */
+    private fun clickInMenu(
+        action: String,
+        expectDialog: String,
+    ) {
+        repeat(CLICK_ATTEMPTS) {
+            composeRule.onNodeWithTag(DEBUG_MENU_LIST_TAG).performScrollToNode(hasText(action))
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(DEBUG_MENU_LIST_TAG).performScrollToNode(hasText(action))
+            composeRule.onNodeWithText(action).performClick()
+            val shown =
+                runCatching {
+                    composeRule.waitUntil(timeoutMillis = DIALOG_WAIT_MS) {
+                        composeRule.onAllNodesWithText(expectDialog).fetchSemanticsNodes().isNotEmpty()
+                    }
+                }.isSuccess
+            if (shown) return
+        }
+    }
+
+    private companion object {
+        const val CLICK_ATTEMPTS = 3
+        const val DIALOG_WAIT_MS = 2_000L
     }
 }

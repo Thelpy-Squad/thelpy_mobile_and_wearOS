@@ -3,6 +3,7 @@ package pl.thelpy.app.debug.model
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import pl.thelpy.app.debug.daychart.MODEL_THRESHOLD
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.warsawDate
 import pl.thelpy.core.data.di.SystemClock
@@ -61,8 +62,9 @@ internal enum class ModelPromptOutcome {
  * on-wrist verdicts up to the newest candidate (every filter is causal, so one pass serves all candidates), and the
  * newest kept alert is the only one that goes on to the remaining checks: at most one prompt per message. Quiet hours,
  * the daily limit and the 30-min gap are checked in the order of [decide]; the daily limit and the gap only with their
- * switch on, quiet hours always. `onlyRecordMode` and the MOMENTS widget do not apply: they are about moments, and a
- * MODEL prompt is not one. Exceptions propagate; the ingest guards the call.
+ * switch on, quiet hours always. With the personal switch on and a fitted offset, the on-wrist steps are personalised
+ * ([PersonalOffsetSource]) before the filters. `onlyRecordMode` and the MOMENTS widget do not apply: they are about
+ * moments, and a MODEL prompt is not one. Exceptions propagate; the ingest guards the call.
  *
  * Known limit: a verdict that arrives after a later one (out of order, e.g. the step t−30 s delivered after t) can make
  * t look like a rising edge that it would not be with the full history. There is deliberately no delay to wait for
@@ -76,6 +78,7 @@ internal class ModelPromptEvaluator
     constructor(
         private val arousalTest: ArousalTestRepository,
         private val modelSettings: ModelSettingsStore,
+        private val personal: PersonalOffsetSource,
         private val settingsRepository: SettingsRepository,
         private val configRepository: ConfigRepository,
         private val poster: SurveyPromptPoster,
@@ -101,7 +104,8 @@ internal class ModelPromptEvaluator
                     candidates.first().t.minus(LOOKBACK),
                     candidates.last().t.plusMillis(1),
                 )
-            val alerts = ModelFilters.alerts(history.onWristSteps(), switches.filters()).toSet()
+            val steps = if (switches.personal) personalSteps(history) else history.onWristSteps()
+            val alerts = ModelFilters.alerts(steps, switches.filters()).toSet()
             val kept = candidates.filter { it.t.toEpochMilli() in alerts }
             val latest = kept.lastOrNull()
             if (latest == null) return ModelPromptOutcome.NOT_AN_ALERT
@@ -129,6 +133,17 @@ internal class ModelPromptEvaluator
             if (!arousalTest.onModelPrompted(latest.t)) return ModelPromptOutcome.ALREADY_PROMPTED
             poster.showSurveyPrompt("model-${latest.t.toEpochMilli()}")
             return ModelPromptOutcome.PROMPTED
+        }
+
+        /**
+         * The on-wrist steps with the per-person offset applied after its fit time, once the offset is fitted. Read
+         * only with the personal switch on.
+         */
+        private suspend fun personalSteps(history: List<ModelVerdict>): List<FilterStep> {
+            val steps = history.onWristSteps()
+            val status = personal.status() as? PersonalStatus.Fitted ?: return steps
+            val fit = PersonalFit(status.labelled, status.used, status.offset, status.fitTime.toEpochMilli())
+            return PersonalOffset.personalise(steps, fit, MODEL_THRESHOLD)
         }
 
         /** The verdicts [inserted] on the wrist and within [FRESHNESS] of [now] (either side), oldest first. */

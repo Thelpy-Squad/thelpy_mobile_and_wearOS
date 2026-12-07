@@ -44,6 +44,11 @@
     <string name="debug_menu_model_daily_limit_caption">Najwyżej tyle ankiet modelu dziennie, ile wynosi dzienny limit z ustawień powiadomień.</string>
     <string name="debug_menu_model_survey_gap">Odstęp 30 min od innych ankiet</string>
     <string name="debug_menu_model_survey_gap_caption">Ankieta modelu najwcześniej 30 min po poprzedniej ankiecie dowolnego rodzaju (modelu, momentu lub losowej).</string>
+    <string name="debug_menu_model_personal">Dopasowanie do osoby</string>
+    <string name="debug_menu_model_personal_caption">Dodaje do wyniku modelu osobistą poprawkę dopasowaną do pierwszych 20 ankiet z oceną pobudzenia (bez 50, bez ankiet modelu). Zmienia tylko to, które werdykty wywołują powiadomienie modelu.</string>
+    <string name="debug_menu_model_personal_collecting">Ankiety z oceną pobudzenia: %1$d z %2$d. Przesunięcie: jeszcze brak.</string>
+    <string name="debug_menu_model_personal_pending">Ankiety z oceną pobudzenia: %1$d z %2$d. Dopasowanie o %3$s.</string>
+    <string name="debug_menu_model_personal_fitted">Ankiety użyte do dopasowania: %1$d. Przesunięcie: %2$s (od %3$s).</string>
     <string name="debug_menu_model_loading">Wczytywanie werdyktów…</string>
     <string name="debug_menu_model_empty">Dziś nie ma jeszcze werdyktów z zegarka.</string>
     <plurals name="debug_menu_model_today">

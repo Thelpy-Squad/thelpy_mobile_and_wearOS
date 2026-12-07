@@ -5,7 +5,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -50,6 +53,16 @@ class DataStoreModelSettingsStoreTest {
             assertEquals(ModelSwitches(), switches)
             assertFalse(switches.dailyLimit)
             assertFalse(switches.surveyGap)
+            assertFalse(switches.personal)
+            job.cancelAndJoin()
+        }
+
+    @Test
+    fun noPersonalFitIsStoredByDefault() =
+        runTest {
+            val job = Job()
+
+            assertNull(DataStoreModelSettingsStore(dataStore(job)).personalFit.first())
             job.cancelAndJoin()
         }
 
@@ -64,6 +77,7 @@ class DataStoreModelSettingsStoreTest {
                     cooldown = false,
                     dailyLimit = true,
                     surveyGap = true,
+                    personal = true,
                 )
             val first = Job()
             val store = DataStoreModelSettingsStore(dataStore(first))
@@ -114,9 +128,41 @@ class DataStoreModelSettingsStoreTest {
         }
 
     @Test
+    fun aStoredPersonalFitSurvivesARestartAndIsClearedByNull() =
+        runTest {
+            val fit = StoredPersonalFit(offset = -0.25, fitTimeMs = FIT_TIME_MS, used = 18)
+            val first = Job()
+            DataStoreModelSettingsStore(dataStore(first)).savePersonalFit(fit)
+            first.cancelAndJoin()
+
+            val restarted = Job()
+            val store = DataStoreModelSettingsStore(dataStore(restarted))
+            assertEquals(fit, store.personalFit.first())
+
+            store.savePersonalFit(null)
+            assertNull(store.personalFit.first())
+            restarted.cancelAndJoin()
+        }
+
+    @Test
+    fun aPartialPersonalFitReadsAsNone() =
+        runTest {
+            val job = Job()
+            val raw = dataStore(job)
+            raw.edit {
+                it[doublePreferencesKey("personal_offset")] = 0.5
+                it[longPreferencesKey("personal_fit_time")] = FIT_TIME_MS
+            }
+
+            assertNull(DataStoreModelSettingsStore(raw).personalFit.first())
+            job.cancelAndJoin()
+        }
+
+    @Test
     fun aFailedReadEmitsTheDefaults() =
         runTest {
             assertEquals(ModelSwitches(), DataStoreModelSettingsStore(FailingDataStore).switches.first())
+            assertNull(DataStoreModelSettingsStore(FailingDataStore).personalFit.first())
         }
 
     @Test
@@ -126,6 +172,10 @@ class DataStoreModelSettingsStoreTest {
 
             assertEquals(ModelSwitches(), DataStoreModelSettingsStore(context).switches.first())
         }
+
+    private companion object {
+        const val FIT_TIME_MS = 1_795_000_000_000L
+    }
 
     /** Every read and write fails with an I/O error, as on a full or unreadable disk. */
     private object FailingDataStore : DataStore<Preferences> {

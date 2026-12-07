@@ -24,6 +24,8 @@ import pl.thelpy.app.R
 import pl.thelpy.app.debug.model.ModelPromptEvaluator
 import pl.thelpy.app.debug.model.ModelSettingsStore
 import pl.thelpy.app.debug.model.ModelSwitches
+import pl.thelpy.app.debug.model.PersonalOffsetSource
+import pl.thelpy.app.debug.model.PersonalStatus
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.common.nowInWarsaw
 import pl.thelpy.core.data.repository.ArousalTestRepository
@@ -76,16 +78,20 @@ internal data class DebugWatchFilesSection(
     val today: LocalDate,
 )
 
-/** "Model" (arousal test): switches, today's counts and the newest verdict. [stats] null while loading. */
+/**
+ * "Model" (arousal test): switches, today's counts, the newest verdict and the per-person offset's status. [stats] and
+ * [personal] are null while loading.
+ */
 internal data class DebugModelSection(
     val switches: ModelSwitches,
     val stats: ModelDayStats?,
     val latest: ModelVerdict?,
     val today: LocalDate,
+    val personal: PersonalStatus? = null,
 )
 
 /** The "Model" switches of the debug menu, one per [ModelSwitches] field. */
-internal enum class ModelSwitch { NOTIFICATIONS, MUTE, PERSISTENCE, COOLDOWN, DAILY_LIMIT, SURVEY_GAP }
+internal enum class ModelSwitch { NOTIFICATIONS, MUTE, PERSISTENCE, COOLDOWN, DAILY_LIMIT, SURVEY_GAP, PERSONAL }
 
 internal sealed interface DebugMenuUiState {
     data object Loading : DebugMenuUiState
@@ -184,6 +190,7 @@ internal class DebugMenuViewModel
         private val baselineShortcut: BaselineShortcut,
         private val arousalTest: ArousalTestRepository,
         private val modelSettings: ModelSettingsStore,
+        private val personalOffset: PersonalOffsetSource,
     ) : ViewModel() {
         private val busy = MutableStateFlow(false)
         private val pending = MutableStateFlow<DebugConfirmation?>(null)
@@ -268,7 +275,7 @@ internal class DebugMenuViewModel
         /**
          * The "Model" section, or `null` when the arousal test is off. It starts as a loading section until the
          * verdicts are read, so the menu shows at once. Emits again on every stored verdict, on a switch change, when
-         * the debug clock moves, and at midnight.
+         * the debug clock moves, and at midnight. The personal offset's status is read with each emission.
          */
         private val model: Flow<DebugModelSection?> =
             if (arousalTest.enabled) {
@@ -277,7 +284,13 @@ internal class DebugMenuViewModel
                     arousalTest.observeLatestVerdict(),
                     modelWindow(),
                 ) { switches, latest, (today, verdicts) ->
-                    DebugModelSection(switches, modelDayStats(verdicts, today), latest, today)
+                    DebugModelSection(
+                        switches = switches,
+                        stats = modelDayStats(verdicts, today),
+                        latest = latest,
+                        today = today,
+                        personal = personalOffset.status(),
+                    )
                 }.onStart<DebugModelSection?> { emit(loadingModel()) }
             } else {
                 flowOf(null)
@@ -337,6 +350,7 @@ internal class DebugMenuViewModel
                         ModelSwitch.COOLDOWN -> current.copy(cooldown = on)
                         ModelSwitch.DAILY_LIMIT -> current.copy(dailyLimit = on)
                         ModelSwitch.SURVEY_GAP -> current.copy(surveyGap = on)
+                        ModelSwitch.PERSONAL -> current.copy(personal = on)
                     }
                 }
             }

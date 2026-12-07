@@ -47,7 +47,17 @@ class ModelPromptEvaluatorTest {
     private fun evaluator(
         appClock: Clock = clock,
         realClock: Clock = clock,
-    ): ModelPromptEvaluator = ModelPromptEvaluator(repository, switches, settings, config, poster, appClock, realClock)
+    ): ModelPromptEvaluator =
+        ModelPromptEvaluator(
+            repository,
+            switches,
+            PersonalOffsetSource(repository, switches, appClock),
+            settings,
+            config,
+            poster,
+            appClock,
+            realClock,
+        )
 
     /** Stores one message as the ingest does and returns the times it inserted. */
     private suspend fun store(verdicts: List<ModelVerdict>): List<Instant> = repository.storeVerdicts(verdicts).inserted
@@ -156,7 +166,8 @@ class ModelPromptEvaluatorTest {
                 object : ArousalTestRepository by repository {
                     override suspend fun onModelPrompted(t: Instant): Boolean = false
                 }
-            val decision = ModelPromptEvaluator(erased, switches, settings, config, poster, clock, clock)
+            val personal = PersonalOffsetSource(erased, switches, clock)
+            val decision = ModelPromptEvaluator(erased, switches, personal, settings, config, poster, clock, clock)
 
             assertEquals(ALREADY_PROMPTED, decision.evaluate(inserted))
             assertTrue(poster.shown.isEmpty())
@@ -539,9 +550,76 @@ class ModelPromptEvaluatorTest {
             assertTrue(poster.shown.isEmpty())
         }
 
+    /** Twenty labelled surveys well before [end], and the stored fit of [offset] at [fitTime] (ready, frozen). */
+    private suspend fun fittedOn(
+        fitTime: Instant,
+        offset: Double = FITTED_OFFSET,
+    ) {
+        repository.responses.value =
+            (0 until PersonalOffset.N_SURVEYS).associate { index ->
+                val refAt = end.minus(Duration.ofHours(LABELS_HOURS_BEFORE_END + index.toLong()))
+                val survey = answeredRandomSurvey(index, refAt)
+                survey.id to survey
+            }
+        switches.savePersonalFit(StoredPersonalFit(offset, fitTime.toEpochMilli(), PersonalOffset.N_SURVEYS))
+    }
+
+    /** Three steps the watch did not fire (p = 0.4), the last at [end]: only the personal offset can make an alert. */
+    private fun unfiredBurst(): List<ModelVerdict> =
+        listOf(60L, 30L, 0L).map { before ->
+            modelVerdict(end.minusSeconds(before), fired = false).copy(probability = UNFIRED_P)
+        }
+
+    @Test
+    fun aFittedOffsetPromptsABurstTheWatchDidNotFire() =
+        runTest {
+            fittedOn(fitTime = end.minus(Duration.ofMinutes(FIT_BEFORE_MINUTES)))
+            switches.update { it.copy(personal = true) }
+            val inserted = store(unfiredBurst())
+
+            // p = 0.4 is logit -0.41; the offset 2.0 lifts each step to 0.83, over the 0.51 threshold.
+            assertEquals(PROMPTED, evaluator().evaluate(inserted))
+            assertEquals(listOf("model-${end.toEpochMilli()}"), poster.shown)
+        }
+
+    @Test
+    fun withThePersonalSwitchOffTheSameBurstIsNotAnAlert() =
+        runTest {
+            fittedOn(fitTime = end.minus(Duration.ofMinutes(FIT_BEFORE_MINUTES)))
+            val inserted = store(unfiredBurst())
+
+            assertEquals(NOT_AN_ALERT, evaluator().evaluate(inserted))
+            assertTrue(poster.shown.isEmpty())
+        }
+
+    @Test
+    fun stepsAtOrBeforeTheFitTimeKeepTheWatchFlag() =
+        runTest {
+            fittedOn(fitTime = end)
+            switches.update { it.copy(personal = true) }
+            val inserted = store(unfiredBurst())
+
+            assertEquals(NOT_AN_ALERT, evaluator().evaluate(inserted))
+            assertTrue(poster.shown.isEmpty())
+        }
+
+    @Test
+    fun withThePersonalSwitchOnButNoFitYetTheWatchFlagStands() =
+        runTest {
+            switches.update { it.copy(personal = true) }
+            val inserted = store(unfiredBurst())
+
+            assertEquals(NOT_AN_ALERT, evaluator().evaluate(inserted))
+            assertTrue(poster.shown.isEmpty())
+        }
+
     private companion object {
         const val ONE_MINUTE: Long = 60
         const val JUST_FRESH_SECONDS: Long = 299
         const val HIGH_MOTION: Double = 11.0
+        const val UNFIRED_P: Double = 0.4
+        const val FITTED_OFFSET: Double = 2.0
+        const val LABELS_HOURS_BEFORE_END: Long = 24
+        const val FIT_BEFORE_MINUTES: Long = 5
     }
 }

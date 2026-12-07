@@ -144,7 +144,7 @@ internal class DebugCatalogScreenshotTest {
         const val MENU_HEIGHT_DP = 2600
 
         /** The Model section alone: switches, counts, newest verdict and the signal list. */
-        const val MODEL_HEIGHT_DP = 1100
+        const val MODEL_HEIGHT_DP = 1300
 
         /** Tall enough for the whole list, so one image documents every entry. */
         const val CATALOG_HEIGHT_DP = 2400

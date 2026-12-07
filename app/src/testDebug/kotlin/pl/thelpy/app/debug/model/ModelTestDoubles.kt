@@ -5,20 +5,53 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import pl.thelpy.core.common.WARSAW_ZONE
 import pl.thelpy.core.model.ModelVerdict
+import pl.thelpy.core.model.SurveyResponse
+import pl.thelpy.core.model.SurveyTrigger
 import java.time.Instant
 import java.time.LocalDateTime
 
-/** In-memory [ModelSettingsStore] for the decision and ingest tests. */
+/** In-memory [ModelSettingsStore] for the decision, ingest and personal offset tests. */
 internal class InMemoryModelSettingsStore(
     initial: ModelSwitches = ModelSwitches(notifications = true),
 ) : ModelSettingsStore {
     private val state = MutableStateFlow(initial)
     override val switches: Flow<ModelSwitches> = state
 
+    private val storedFit = MutableStateFlow<StoredPersonalFit?>(null)
+    override val personalFit: Flow<StoredPersonalFit?> = storedFit
+
     override suspend fun update(transform: (ModelSwitches) -> ModelSwitches) {
         state.update(transform)
     }
+
+    override suspend fun savePersonalFit(fit: StoredPersonalFit?) {
+        storedFit.value = fit
+    }
 }
+
+/**
+ * An answered RANDOM survey of [refAt] (its planned time) with the arousal slider at [arousal], answered at
+ * [answeredAt] (two minutes after the prompt by default).
+ */
+internal fun answeredRandomSurvey(
+    index: Int,
+    refAt: Instant,
+    arousal: Int = 70,
+    answeredAt: Instant? = refAt.plusSeconds(ANSWER_DELAY_SECONDS),
+): SurveyResponse =
+    SurveyResponse(
+        id = "random-$index",
+        trigger = SurveyTrigger.RANDOM,
+        momentId = null,
+        scheduledAt = refAt,
+        promptedAt = refAt,
+        answeredAt = answeredAt,
+        updatedAt = answeredAt,
+        arousal = arousal,
+        valence = 50,
+    )
+
+private const val ANSWER_DELAY_SECONDS = 120L
 
 /** Records every survey notification the decision asks for; [allowed] stands for the system's permission. */
 internal class RecordingSurveyPromptPoster(
